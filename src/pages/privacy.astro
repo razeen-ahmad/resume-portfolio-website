@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import { content } from '../lib/site.ts';
+const { name, contact } = content.profile;
+---
+<Base title="Privacy" description="What this site collects, and what it doesn't.">
+  <h1>Privacy policy</h1>
+  <p class="muted">Last updated: December 5, 2026</p>
+  <p>
+    This website is a personal portfolio operated by {name}. It collects as little as possible: no accounts,
+    no forms, no advertising, and no tracking cookies set by this site.
+  </p>
+
+  <h2>Hosting and security</h2>
+  <p>
+    This site is hosted and protected by Cloudflare. To deliver pages and block malicious traffic, Cloudflare
+    processes technical network data, such as your IP address, and may set strictly necessary security cookies.
+    Request logs (time, page requested and technical details) are kept briefly to debug problems.
+    See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> for details.
+  </p>
+
+  <h2>The MCP server</h2>
+  <p>
+    The <a href="/mcp/">MCP server</a> answers requests from AI assistants with public facts from this site.
+    It doesn’t ask for or store anything about you. Requests to it appear only in the same short-lived request
+    logs described above.
+  </p>
+
+  <h2>Contact</h2>
+  <p>If you email me, I use your email address and message only to reply to you.</p>
+
+  <h2>Questions</h2>
+  <p>
+    For questions about this policy, or to have anything you sent me deleted, email
+    <a href={`mailto:${contact.email}`}>{contact.email}</a>.
+  </p>
+</Base>
