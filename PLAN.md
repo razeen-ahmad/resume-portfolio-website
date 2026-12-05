@@ -58,7 +58,7 @@ through a project's `case_study` field. A by-hand piece gets proposed again at t
 
 ## Open items
 
-- [ ] Cloudflare Web Analytics: the last v1 item. Turn it on, then add a paragraph to the privacy page
+- [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
 - [ ] Add the stress-test bullet to the PDF résumé so the site and PDF match
 - [ ] Full LinkedIn archive (positions, skills, recommendations)
 - [ ] Chapter summaries (Razeen's, whenever he wants)
