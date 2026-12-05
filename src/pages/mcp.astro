@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+const url = 'https://razeenahmad.com/mcp';
+const tools = [
+  ['get_profile', 'Headline, summary, target roles, education, skills'],
+  ['get_project', 'The full write-up of one project'],
+  ['find_experience', 'Search for a technology or kind of work, e.g. “Java” or “agents”'],
+  ['get_resume', 'Full career history with sources, plus education and skills'],
+  ['get_contact', 'How to reach me and what I’m open to'],
+];
+---
+<Base title="MCP server" description="Query my background from your AI assistant.">
+  <h1>Ask your AI assistant about me</h1>
+  <p>
+    This site runs a remote <a href="https://modelcontextprotocol.io">MCP</a> server. Connect it to Claude,
+    ChatGPT or any MCP client, then ask things like <em>“Has Razeen built agents in production?”</em>
+  </p>
+  <pre><code>{url}</code></pre>
+  <h2>Connect</h2>
+  <ul>
+    <li><strong>Claude:</strong> Settings → Connectors → Add custom connector, and paste the URL.</li>
+    <li><strong>Claude Code:</strong> <code>claude mcp add --transport http razeen {url}</code></li>
+    <li><strong>Other clients:</strong> add it as a Streamable HTTP server. No sign-in needed.</li>
+  </ul>
+  <h2>Tools</h2>
+  <dl class="tools">{tools.map(([n, d]) => (<><dt><code>{n}</code></dt><dd>{d}</dd></>))}</dl>
+  <h2>How it’s built</h2>
+  <p>
+    Read-only and stateless, with no AI model in the loop. Every tool reads the same sourced facts as this
+    website, and every fact says where it came from: my résumé, my LinkedIn, or written by me.
+  </p>
+</Base>

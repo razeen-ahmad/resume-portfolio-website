@@ -1,0 +1,122 @@
+# Chapter → role → project. Every highlight and project point is a claim with a source.
+# Chapter summaries are Razeen's to write; they stay empty until he does.
+chapters:
+  - id: amazon-payments
+    title: Amazon payments
+    roles:
+      - id: amazon-sde2
+        company: Amazon
+        title: Software Development Engineer II
+        period: { start: 2026-04 }
+        highlights:
+          - text: Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase
+            source: resume
+          - text: Accelerated reconciliation of $100M in misreported transactions with autonomous investigation agent
+            source: resume
+          - text: Reduced a 12-hour code-change cycle to 5-minute rule updates by shipping a configurable rules-engine platform, enabling real-time response to regulatory/customer escalations
+            source: resume
+          - text: Unblocked a contested architecture decision among senior engineers by scoring options across 8 weighted criteria using stress-test data, keeping the project on its 7-week delivery timeline
+            source: resume
+          - text: Built automated stress testing for a business-critical payments platform, diagnosed a cascading overload failure and shipped load shedding and health-check isolation with daily regression detection
+            source: razeen
+        projects:
+          - id: stress-testing
+            title: Automated stress testing for a business-critical payments platform
+            period: { start: "2026", end: "2026-12" }
+            system: payments-platform
+            context:
+              text: New client use cases and onboarding meant the service would face larger traffic peaks, but it had never been stress tested. How it failed under overload, and whether it could recover, were unknown. To protect success rates as volume grew, we took on automated stress testing, and I led it end to end.
+              source: razeen
+            sections:
+              - heading: Platform choice
+                points:
+                  - text: Scored three load-testing platforms and secured alignment at a 14-person design review, surfacing the main risk up front.
+                    source: razeen
+              - heading: Isolation model
+                points:
+                  - text: The real service and its own data stores ran in a dedicated stage under a scoped IAM role. All nine downstream dependencies were mocked, so test load never reached other teams' environments.
+                    source: razeen
+                  - text: Built a configurable mock engine that makes each dependency succeed, fail or time out at set rates, calibrated to mirror production.
+                    source: razeen
+                  - text: Delivered 84+ code changes across 9 packages.
+                    source: razeen
+              - heading: What the first run showed
+                points:
+                  - text: The service collapsed under overload and never recovered. I traced it to two causes and a cascade.
+                    source: razeen
+                  - text: "Nothing rejected excess load: the proxy in front of the service allowed about twice as many connections as the application server had threads. Under overload every thread blocked, and health checks queued behind real traffic until they timed out."
+                    source: razeen
+                  - text: "Logging capped throughput: each request wrote about 37 KB of logs under a single lock. Past a threshold, threads waited on that lock and latency rose from about 0.1 s to over 4 s. Nearly half the log volume came from debug payload dumps and a serialization bug."
+                    source: razeen
+                  - text: "Then it cascaded: failed health checks caused ECS to replace the task. With no healthy targets, the load balancer sent all traffic to the newest task, which was overwhelmed before it could pass its own health check. No task was healthy for 40 minutes, and the service recovered only after the load stopped."
+                    source: razeen
+              - heading: What I changed
+                points:
+                  - text: Added load shedding that rejects excess requests immediately with HTTP 429 instead of letting them queue.
+                    source: razeen
+                  - text: Sized connection limits to reserve headroom for health checks.
+                    source: razeen
+                  - text: Gave health checks a dedicated, prioritized listener so they never wait behind traffic.
+                    source: razeen
+              - heading: Result
+                points:
+                  - text: After nine further runs, the service passed all four test phases, and the team had its first measured capacity limits.
+                    source: razeen
+              - heading: Running it daily
+                points:
+                  - text: The stress test runs in the deployment pipeline once a day. A capacity or recovery regression surfaces within a day of the change that caused it, while load on the stage and infrastructure spend stay bounded.
+                    source: razeen
+              - heading: Follow-up work
+                points:
+                  - text: Put the logging bottleneck on the team's backlog as the next source of capacity gains, setting direction for work beyond this project.
+                    source: razeen
+            skills: [load testing, resilience, AWS, ECS, DynamoDB, system design]
+      - id: amazon-sde1
+        company: Amazon
+        title: Software Development Engineer I
+        period: { start: 2024-01, end: 2026-04 }
+        highlights:
+          - text: Drove zero-downtime JDK 17 migration for $800B/year payments platform, cutting memory 30%, GC pause times 60%, and API latency 16%
+            source: resume
+          - text: Prevented $2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams
+            source: resume
+          - text: Received "Invent and Simplify" award by designing event-driven AWS CloudTrail monitoring infrastructure which achieved organization-wide adoption for $0.10/month
+            source: resume
+          - text: Cut oncall incident response time 50% and shift handovers 30 min by authoring 15+ runbooks and automations
+            source: resume
+        # Projects and case studies (Razeen's posts) get added here later; a project links its post via `case_study`.
+  - id: att
+    title: AT&T
+    roles:
+      - id: att-tdp
+        company: AT&T
+        title: TDP Software Engineer
+        period: { start: 2023-08, end: 2023-12 }
+        highlights:
+          - text: Reduced fiber network repairs 5%, a projected $10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)
+            source: resume
+          - text: Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows
+            source: resume
+  - id: early
+    title: Early experience
+    # Grouped under one range on purpose: no per-role dates here (decided 2026-12-05).
+    period: { start: "2020", end: "2022" }
+    roles:
+      - id: amazon-intern
+        company: Amazon
+        title: SDE Intern
+        highlights:
+          - text: Shipped extendible data aggregation tool to reduce incoming tickets by 12%
+            source: resume
+      - id: usbank
+        company: U.S. Bancorp
+        title: Information Security Intern
+        highlights:
+          - text: Authored 30 compliance documents to align development team with NIST cybersecurity framework best practices; earned (ISC)² security certification
+            source: resume
+      - id: carlson-funds
+        company: Carlson Funds
+        title: Equity Research
+        highlights:
+          - text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
+            source: resume

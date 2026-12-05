@@ -1,0 +1,6 @@
+---
+// Small tag showing where a fact comes from.
+interface Props { source: 'resume' | 'linkedin' | 'razeen' }
+const label = { resume: 'résumé', linkedin: 'LinkedIn', razeen: 'written by Razeen' }[Astro.props.source];
+---
+<span class="source" title={`Source: ${label}`}>{label}</span>

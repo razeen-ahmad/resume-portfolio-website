@@ -1,0 +1,59 @@
+---
+import '../styles/site.css';
+import { content } from '../lib/site.ts';
+interface Props { title?: string; description?: string }
+const { title, description = content.profile.headline } = Astro.props;
+const name = content.profile.name;
+const path = Astro.url.pathname;
+const nav = [
+  ['/resume/', 'Résumé'],
+  ['/mcp/', 'MCP'],
+  ['/contact/', 'Contact'],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · ${name}` : name}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <script is:inline>
+      // Apply the saved light/dark choice before first paint.
+      const d = document.documentElement;
+      const m = localStorage.getItem('mode'); if (m) d.dataset.mode = m;
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">{name}</a>
+      <nav>
+        {nav.map(([href, label]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>)}
+        <button class="mode-toggle" id="mode-toggle" type="button" aria-label="Color mode">Auto</button>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer class="site-footer">
+      <a href={`mailto:${content.profile.contact.email}`}>{content.profile.contact.email}</a>
+      {content.profile.contact.linkedin && <a href={content.profile.contact.linkedin}>LinkedIn</a>}
+      <span>Every fact on this site is tagged with its source.</span>
+    </footer>
+    <script is:inline>
+      (() => {
+        const d = document.documentElement, b = document.getElementById('mode-toggle');
+        const order = ['auto', 'light', 'dark'];
+        const label = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+        const show = () => { b.textContent = label[d.dataset.mode || 'auto']; };
+        show();
+        b.addEventListener('click', () => {
+          const next = order[(order.indexOf(d.dataset.mode || 'auto') + 1) % 3];
+          if (next === 'auto') { delete d.dataset.mode; localStorage.removeItem('mode'); }
+          else { d.dataset.mode = next; localStorage.setItem('mode', next); }
+          show();
+        });
+      })();
+    </script>
+  </body>
+</html>

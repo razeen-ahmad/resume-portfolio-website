@@ -1,0 +1,70 @@
+# Portfolio site: plan
+
+## Thesis
+
+The site is a product, and the product is me. It shows that I can ship an AI-native product that
+serves its users (recruiters, hiring managers, engineers) and improves from how they use it. The
+résumé content is what that product runs on.
+
+**Positioning:** an engineer who takes AI into production at tier-1 scale and gets people to
+adopt it. Main target: AI product engineer (B). Also fits forward-deployed roles (A). Long-term
+direction: technical/AI PM (C).
+
+## Phases
+
+| Phase | Scope | Done when |
+|---|---|---|
+| **v1: static + signal** | Home, résumé page + PDF, contact, read-only MCP, page analytics (timeline page dropped 2026-12-05; revisit with real usage) | Live on the domain; MCP connects from Claude |
+| **v2: ask** | First: flesh out a project entry (context, what I did, outcomes, skills tags) for each major bullet, with Razeen supplying the facts. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
+| **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
+| **later** | Demo video or talk; posts as I write them | |
+
+## Rules the system keeps
+
+- AI never changes résumé content or approved answers without my approval (merging the PR is the approval).
+- Posts are 100% written by me. They only enter the site through commits I make.
+- Every fact shown anywhere (page, chatbot, MCP) traces to a claim that names its source.
+- No location or pay on the site. One line: "Open to remote or relocation."
+- No Amazon-internal names, IDs, links or incident data. Everything is rewritten in public terms.
+
+## Architecture (v1)
+
+- **Astro** static site with MDX, deployed to **Cloudflare** (Workers static assets). Domain moves
+  from Namecheap to Cloudflare DNS. Cost: $0/month plus the domain.
+- **Content as data**, in `content/`, checked at build time:
+  - `profile.yaml`: headline, summary, education, skills, links, the "outside work" line
+  - `timeline.yaml`: chapter → role → project. A project has a summary, my part, outcomes as
+    claims with sources, skills, and an optional case-study link
+  - `posts/*.mdx`: empty for now; the nav link stays hidden until the first post exists
+- **Pages:** `/`, `/resume` (HTML
+  generated from the content files, plus a PDF without phone or city), `/contact` (Cal.com embed),
+  `/mcp` (how to connect, what the tools do)
+- **MCP:** remote server at `/mcp` (Streamable HTTP) in the same Worker. Read-only tools over the
+  same content, compiled to JSON at build time: `get_profile`, `get_project`,
+  `find_projects` (by skill or keyword), `get_resume`, `get_contact`. No LLM, no state.
+- **Analytics:** Cloudflare Web Analytics (free, no cookies).
+
+### Checks (decided by the agent, listed here)
+
+- The build fails if a claim has no source, a project points at a role that doesn't exist, or
+  content contains a phone number, street address or zip code.
+- MCP tool tests: every tool's output matches the content, and unknown IDs return clean errors.
+- Résumé PDFs, LinkedIn exports and `.env` are in `.gitignore`.
+
+## By hand
+
+Skipped for v1 (Razeen's call, 2026-12-05). Case studies he writes later plug into the career data
+through a project's `case_study` field. A by-hand piece gets proposed again at the start of v2.
+
+## Open items
+
+- [x] Domain: `razeenahmad.com`
+- [x] Figure: $800B
+- [x] "Outside work" line: keep it, in a short About section on the home page only (not on the résumé, timeline or MCP)
+- [x] Contact: email for now, using a forwarding address on the domain (Cloudflare Email Routing, free) so the Gmail address isn't exposed, plus LinkedIn
+- [x] Stress-test entry: complete
+- [ ] Chapter summaries (Razeen's, whenever he wants)
+- [ ] Carlson Funds: AI version's single line or FT version's three bullets
+- [ ] Approve the site copy (home "built to be asked" section, MCP page)
+- [ ] Full LinkedIn archive (positions, skills, recommendations), expected in about 24h
+- [x] Node 22 via nvm

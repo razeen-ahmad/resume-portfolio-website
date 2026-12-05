@@ -1,0 +1,13 @@
+# Private source material: never committed
+*.pdf
+*.zip
+.private-terms
+.env
+.dev.vars
+
+# Build output
+node_modules/
+dist/
+.astro/
+.wrangler/
+generated/

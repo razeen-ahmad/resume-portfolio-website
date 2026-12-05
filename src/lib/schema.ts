@@ -1,0 +1,67 @@
+import { z } from 'zod';
+
+// Where a fact comes from. Every claim on the site, in the MCP and (later) in the chatbot
+// must name one of these.
+export const Source = z.enum([
+  'resume', // Razeen's résumé (Sep 2026 version)
+  'linkedin', // LinkedIn profile export
+  'razeen', // written or approved by Razeen directly
+]);
+
+export const Claim = z.object({
+  text: z.string().min(1),
+  source: Source,
+});
+
+const YearMonth = z.string().regex(/^\d{4}(-\d{2})?$/, 'use YYYY-MM or YYYY');
+
+export const Project = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string(),
+  period: z.object({ start: YearMonth, end: YearMonth.optional() }),
+  // Projects on the same system share a `system` id, so the timeline can show the thread.
+  system: z.string().optional(),
+  context: Claim,
+  sections: z.array(z.object({ heading: z.string(), points: z.array(Claim).min(1) })).min(1),
+  skills: z.array(z.string()).default([]),
+  case_study: z.string().optional(), // slug of a post, once one exists
+});
+
+export const Role = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  company: z.string(),
+  title: z.string(),
+  // Optional: roles in a chapter that has its own period (early experience) show no dates.
+  period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
+  highlights: z.array(Claim).default([]),
+  projects: z.array(Project).default([]),
+});
+
+export const Chapter = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string(),
+  period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
+  // One line in Razeen's own words. Left empty until he writes it; never generated.
+  summary: z.string().optional(),
+  roles: z.array(Role).min(1),
+});
+
+export const Timeline = z.object({ chapters: z.array(Chapter).min(1) });
+
+export const Profile = z.object({
+  name: z.string(),
+  headline: z.string(),
+  summary: z.array(Claim),
+  open_to: z.string(),
+  target_roles: z.array(z.string()),
+  outside_work: Claim.optional(),
+  contact: z.object({ email: z.email(), linkedin: z.url().optional() }),
+  education: z.array(z.object({ school: z.string(), degree: z.string(), honors: z.string().optional() })),
+  skills: z.record(z.string(), z.array(z.string())),
+});
+
+export const Content = z.object({ profile: Profile, timeline: Timeline });
+export type Content = z.infer<typeof Content>;
+export type Project = z.infer<typeof Project>;
+export type Role = z.infer<typeof Role>;
+export type Claim = z.infer<typeof Claim>;
