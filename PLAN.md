@@ -14,7 +14,7 @@ direction: technical/AI PM (C).
 
 | Phase | Scope | Done when |
 |---|---|---|
-| **v1: static + signal** | Home, résumé page + PDF, contact, read-only MCP, page analytics (timeline page dropped 2026-12-05; revisit with real usage) | Live on the domain; MCP connects from Claude |
+| **v1: static + signal** ✅ live 2026-12-05 | Home, résumé page + PDF, contact, privacy, read-only MCP (timeline page dropped; revisit with real usage) | Live on the domain; MCP connects from Claude: done |
 | **v2: ask** | First: flesh out a project entry (context, what I did, outcomes, skills tags) for each major bullet, with Razeen supplying the facts. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
 | **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
 | **later** | Demo video or talk; posts as I write them | |
@@ -58,13 +58,8 @@ through a project's `case_study` field. A by-hand piece gets proposed again at t
 
 ## Open items
 
-- [x] Domain: `razeenahmad.com`
-- [x] Figure: $800B
-- [x] "Outside work" line: keep it, in a short About section on the home page only (not on the résumé, timeline or MCP)
-- [x] Contact: email for now, using a forwarding address on the domain (Cloudflare Email Routing, free) so the Gmail address isn't exposed, plus LinkedIn
-- [x] Stress-test entry: complete
+- [ ] Cloudflare Web Analytics: the last v1 item. Turn it on, then add a paragraph to the privacy page
+- [ ] Add the stress-test bullet to the PDF résumé so the site and PDF match
+- [ ] Full LinkedIn archive (positions, skills, recommendations)
 - [ ] Chapter summaries (Razeen's, whenever he wants)
-- [ ] Carlson Funds: AI version's single line or FT version's three bullets
-- [ ] Approve the site copy (home "built to be asked" section, MCP page)
-- [ ] Full LinkedIn archive (positions, skills, recommendations), expected in about 24h
-- [x] Node 22 via nvm
+- [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts
