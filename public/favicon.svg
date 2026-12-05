@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#1f3a5f"/><text x="16" y="22" font-family="Georgia,serif" font-size="16" fill="#fff" text-anchor="middle">RA</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Mono theme: square corners, monospace, green accent on black. -->
+  <rect width="32" height="32" fill="#0a0a0a"/>
+  <text x="16" y="21.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#4ade80" text-anchor="middle" letter-spacing="-0.5">RA</text>
+</svg>
