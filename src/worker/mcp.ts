@@ -75,7 +75,7 @@ export function buildServer(c: Content): McpServer {
   );
 
   server.registerTool('get_contact', meta('get_contact'), async () =>
-    json({ ...c.profile.contact, open_to: c.profile.open_to, target_roles: c.profile.target_roles }),
+    json({ ...c.profile.contact, looking_for: c.profile.looking_for, open_to: c.profile.open_to }),
   );
 
   return server;

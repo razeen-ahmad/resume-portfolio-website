@@ -11,8 +11,10 @@ central piece by hand per slice, so I keep learning instead of handing off the t
 should show that with evidence (decisions, commits, the pieces I wrote), not claim it.
 
 **Positioning:** the headline in `content/profile.yaml`: an engineer who takes AI into production on
-business-critical systems at $800B/year scale, and brings teams along with it. Main target: AI product engineer (B). Also fits forward-deployed roles (A). Long-term
-direction: technical/AI PM (C).
+business-critical systems at $800B/year scale, and brings teams along with it. Target widened
+(2026-12-06) to AI and product engineering roles, described by the work (own systems end to end,
+present and build, work directly with the people who use it) rather than titles. Forward-deployed
+roles: undecided, not named. Long-term direction: technical/AI PM.
 
 ## Phases
 

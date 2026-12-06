@@ -53,7 +53,7 @@ export const Profile = z.object({
   headline: z.string(),
   summary: z.array(Claim),
   open_to: z.string(),
-  target_roles: z.array(z.string()),
+  looking_for: Claim,
   outside_work: Claim.optional(),
   contact: z.object({ email: z.email(), linkedin: z.url().optional() }),
   education: z.array(z.object({ school: z.string(), degree: z.string(), honors: z.string().optional() })),

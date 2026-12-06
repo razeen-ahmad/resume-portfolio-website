@@ -7,7 +7,7 @@ const p = content.profile;
   <section class="hero">
     <h1>{p.name}</h1>
     <p class="lede">{p.headline}</p>
-    <p class="muted">Interested in {p.target_roles.join(' and ')} roles. {p.open_to}</p>
+    <p class="muted">{p.looking_for.text} {p.open_to}</p>
     <p class="actions">
       <a class="button" href="/resume/">Résumé</a>
       <a class="button secondary" href="/contact/">Get in touch</a>

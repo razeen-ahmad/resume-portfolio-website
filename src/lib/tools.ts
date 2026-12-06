@@ -3,8 +3,8 @@
 export const TOOLS = {
   get_profile: {
     title: 'Profile',
-    forAgents: 'Headline, summary, target roles, availability, education and skills.',
-    forPeople: 'Headline, summary, target roles, education, skills',
+    forAgents: 'Headline, summary, what kind of work he is looking for, location and availability, education and skills.',
+    forPeople: 'Headline, summary, what I’m looking for, education, skills',
   },
   get_project: {
     title: 'Project detail',
