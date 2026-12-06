@@ -6,6 +6,10 @@ The site is a product, and the product is me. It shows that I can ship an AI-nat
 serves its users (recruiters, hiring managers, engineers) and improves from how they use it. The
 résumé content is what that product runs on.
 
+**How it's built:** AI-first. Agents do most of the building; I make the decisions and write one
+central piece by hand per slice, so I keep learning instead of handing off the thinking. The site
+should show that with evidence (decisions, commits, the pieces I wrote), not claim it.
+
 **Positioning:** the headline in `content/profile.yaml`: an engineer who takes AI into production on
 business-critical systems at $800B/year scale, and brings teams along with it. Main target: AI product engineer (B). Also fits forward-deployed roles (A). Long-term
 direction: technical/AI PM (C).
@@ -15,7 +19,7 @@ direction: technical/AI PM (C).
 | Phase | Scope | Done when |
 |---|---|---|
 | **v1: static + signal** ✅ live 2026-12-05 | Home, résumé page + PDF, contact, privacy, read-only MCP (timeline page dropped; revisit with real usage) | Live on the domain; MCP connects from Claude: done |
-| **v2: ask** | First: flesh out a project entry (context, what I did, outcomes, skills tags) for each major bullet, with Razeen supplying the facts. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
+| **v2: ask** | First: project entries for the work I choose to highlight, Amazon agent work first (context, what I did, outcomes, skills), with Razeen supplying the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval sits behind a switch: whole record in the prompt vs. RAG, compared by the eval set (accuracy, cost, latency), default set by the result. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
 | **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
 | **later** | Demo video or talk; posts as I write them | |
 
