@@ -46,3 +46,23 @@ export function checkPrivateText(text: string, allowedEmail: string, privateTerm
   }
   return errors;
 }
+
+// The site and the PDF résumé must not drift: every highlight on the site has to appear, word for
+// word, in the LaTeX source. Returns the highlights that don't. Text is compared after undoing
+// LaTeX markup (\$, \textbf{…}, ``quotes'', --) and ignoring case and punctuation.
+export function missingFromResume(content: Content, tex: string): string[] {
+  const norm = (s: string) =>
+    s
+      .replace(/\\(?:textbf|textit|textsuperscript)\{([^}]*)\}/g, '$1')
+      .replace(/\\([$%&])/g, '$1')
+      .replace(/``|''/g, '"')
+      .replace(/²/g, '2')
+      .toLowerCase()
+      .replace(/[^a-z0-9$%]+/g, ' ')
+      .trim();
+  const source = norm(tex);
+  return content.timeline.chapters
+    .flatMap((ch) => ch.roles.flatMap((r) => r.highlights))
+    .map((h) => h.text)
+    .filter((text) => !source.includes(norm(text)));
+}

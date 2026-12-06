@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { checkContent } from '../src/lib/checks.ts';
+import { checkContent, missingFromResume } from '../src/lib/checks.ts';
 
 const real = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
 const clone = () => structuredClone(real);
@@ -51,5 +51,20 @@ describe('content checks', () => {
     const c = clone();
     c.timeline.chapters[1].roles[0].id = c.timeline.chapters[0].roles[0].id;
     expect(checkContent(c).errors.join()).toMatch(/duplicate id/);
+  });
+});
+
+describe('site and PDF résumé stay in step', () => {
+  const tex = "\\cvitem{Cut costs 50\\% for \\$2M by shipping ``Fast Path'' -- with (ISC)\\textsuperscript{2}}";
+  const withHighlight = (text: string) => {
+    const c = clone();
+    c.timeline.chapters = [{ ...c.timeline.chapters[0], roles: [{ ...c.timeline.chapters[0].roles[0], highlights: [{ text, source: 'resume' }] }] }];
+    return c;
+  };
+  it('matches a highlight through LaTeX markup', () => {
+    expect(missingFromResume(withHighlight('Cut costs 50% for $2M by shipping "Fast Path" - with (ISC)²'), tex)).toEqual([]);
+  });
+  it('reports a highlight the .tex lacks', () => {
+    expect(missingFromResume(withHighlight('Shipped something else'), tex)).toEqual(['Shipped something else']);
   });
 });

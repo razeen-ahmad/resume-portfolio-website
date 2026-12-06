@@ -1,13 +1,14 @@
 // Builds the résumé PDF from resume/*.tex with Tectonic (brew install tectonic).
 //   node scripts/build-resume.ts           → public/resume.pdf, the website copy (public.tex)
 //   node scripts/build-resume.ts --private → resume/Razeen Ahmad Resume.pdf, your copy (private.tex)
-// The website copy is checked for private data first, with the same checks as the site content.
+// The website copy is checked first: no private data (the same checks as the site content), and
+// every bullet on the site must also be in the PDF.
 import { readFileSync, existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPrivateText } from '../src/lib/checks.ts';
+import { checkPrivateText, missingFromResume } from '../src/lib/checks.ts';
 import { loadPrivateTerms } from './private-terms.ts';
 
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -23,9 +24,13 @@ for (const f of [entry, 'websiteresume.tex']) {
 }
 
 if (!isPrivate) {
-  const { profile } = JSON.parse(readFileSync(path('generated/content.json'), 'utf8'));
-  const source = ['public.tex', 'websiteresume.tex'].map((f) => readFileSync(path(`resume/${f}`), 'utf8')).join('\n');
-  const errors = checkPrivateText(source, profile.contact.email, loadPrivateTerms());
+  const content = JSON.parse(readFileSync(path('generated/content.json'), 'utf8'));
+  const body = readFileSync(path('resume/websiteresume.tex'), 'utf8');
+  const source = readFileSync(path('resume/public.tex'), 'utf8') + '\n' + body;
+  const errors = [
+    ...checkPrivateText(source, content.profile.contact.email, loadPrivateTerms()),
+    ...missingFromResume(content, body).map((t) => `on the site but not in websiteresume.tex: "${t.slice(0, 70)}…"`),
+  ];
   if (errors.length) {
     console.error(`Résumé checks failed:\n  ${errors.join('\n  ')}`);
     process.exit(1);

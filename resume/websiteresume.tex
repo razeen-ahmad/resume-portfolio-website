@@ -1,0 +1,167 @@
+%------------------------
+% Ethan's Résumé Template
+% Author: necusjz
+% License: CC-BY-4.0
+%------------------------
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{fontawesome5}
+\usepackage{ragged2e}
+\usepackage{etoolbox}
+\usepackage{tikz}
+\ifdefined\pdfgentounicode\input{glyphtounicode}\fi  % pdfLaTeX only
+
+% font options
+\usepackage{newpxtext}
+\linespread{1.05}  % palladio needs more leading (space between lines)
+\usepackage[T1]{fontenc}
+
+\pagestyle{fancy}
+\fancyhf{}  % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+\setlength{\footskip}{5pt}
+
+% sections formatting
+\titleformat{\section}{
+  \vspace{-2pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule\vspace{-5pt}]
+
+% ensure that generate pdf is machine readable/ATS parsable
+\ifdefined\pdfgentounicode\pdfgentounicode=1\fi
+
+% custom commands
+\newcommand{\cvitem}[1]{
+  \item\small{
+    {#1\vspace{-2pt}}
+  }
+}
+
+\newcommand{\cvheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \small\textit{#3} & \small#4 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+% Sub-role command for promotions within the same company
+\newcommand{\cvrole}[2]{%
+  \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}%
+    \small\textit{#1} & \small#2 \\%
+  \end{tabular*}\vspace{-6pt}%
+}
+
+
+\newcommand{\cvheadingstart}{\begin{itemize}[leftmargin=0in, label={}]}
+\newcommand{\cvheadingend}{\end{itemize}}
+\newcommand{\cvitemstart}{\begin{itemize}[label=\textopenbullet]\justifying}
+\newcommand{\cvitemend}{\end{itemize}\vspace{-5pt}}
+
+\newcommand{\cvskillstart}{\begin{itemize}[leftmargin=0in, label={}, itemsep=1pt, parsep=0pt]\justifying}
+\newcommand{\cvskillend}{\end{itemize}}
+\newcommand{\cvskill}[2]{
+  \item \textcolor{black}{\textbf{#1}: }{#2}
+}
+
+\newcommand{\cvheadingcompact}[2]{%
+  \vspace{-2pt}\item
+    \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}%
+      \textbf{#1} & \small#2 \\%
+    \end{tabular*}\vspace{-7pt}%
+}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\footnotesize$\bullet$}}$}
+
+\begin{document}
+
+% contact information: \contactline comes from public.tex (website) or private.tex (never committed)
+\begin{center}
+  \textbf{\LARGE\scshape Razeen Ahmad} \\
+  \vspace{1pt}\small
+  \contactline
+\end{center}
+
+\section{Experience}
+\cvheadingstart
+  \cvheading
+    {Amazon}{Austin, Texas}
+    {Software Development Engineer II}{Apr 2026 - Present}
+  \cvitemstart
+    \cvitem{Reduced a 12-hour code-change cycle to 5-minute rule updates by shipping a configurable rules-engine platform, enabling real-time response to regulatory/customer escalations}
+    \cvitem{Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase} 
+    \cvitem{Unblocked a contested architecture decision among senior engineers by scoring options across 8 weighted criteria using stress-test data, keeping the project on its 7-week delivery timeline}
+    \cvitem{Accelerated reconciliation of \$100M in misreported transactions with autonomous investigation agent}
+    \cvitem{Built automated stress testing for a business-critical payments platform, diagnosed a cascading overload failure and shipped load shedding and health-check isolation with daily regression detection}
+  \cvitemend
+  
+  \cvrole{Software Development Engineer I}{Jan 2024 - Apr 2026}
+  \cvitemstart
+    \cvitem{Drove zero-downtime JDK 17 migration for \$800B/year payments platform, cutting memory 30\%, GC pause times 60\%, and API latency 16\%}
+    \cvitem{Prevented \$2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams}
+    \cvitem{Received ``Invent and Simplify'' award by designing event-driven AWS CloudTrail monitoring infrastructure which achieved organization-wide adoption for \$0.10/month}
+    \cvitem{Cut oncall incident response time 50\% and shift handovers 30 min by authoring 15+ runbooks and automations}
+  \cvitemend
+
+  \cvheading
+    {AT\&T}{Atlanta, Georgia}
+    {TDP Software Engineer}{Aug 2023 - Dec 2023}
+  \cvitemstart
+    \cvitem{Reduced fiber network repairs 5\%, a projected \$10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)}
+    \cvitem{Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows}
+  \cvitemend
+
+  \cvheadingcompact
+    {Earlier Experience}{2020 - 2022}
+  \cvitemstart
+    \cvitem{\textbf{Amazon (SDE Intern), 2022:} Shipped extendible data aggregation tool to reduce incoming tickets by 12\%}
+    \cvitem{\textbf{U.S. Bancorp (Information Security), 2021:} Authored 30 compliance documents to align development team with NIST cybersecurity framework best practices; earned (ISC)\textsuperscript{2} security certification}
+    \cvitem{\textbf{Carlson Funds (Equity Research), 2020--2022:} Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20\%+ return over 6 months}
+  \cvitemend
+\cvheadingend
+
+\section{Technical Skills}
+\cvskillstart
+    \cvskill{AI/ML}{Claude Code, Codex, Kiro Crew, LLM APIs, multi-agent orchestration, predictive modeling}
+    \cvskill{Cloud/DevOps}{Docker, Git, AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)}
+    \cvskill{Languages}{Java, Python, TypeScript}
+    \cvskill{Frameworks/Tools}{Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana}
+    \cvskill{Databases}{Relational (SQL), MongoDB, DynamoDB, Elasticsearch/OpenSearch}
+\cvskillend
+
+\section{Education}
+\cvheadingstart
+  \cvheading
+    {University of Minnesota, Twin Cities - College of Science and Engineering}{Minneapolis, Minnesota}
+    {Bachelor of Science, Computer Science, Summa Cum Laude}{}
+  \cvheading
+    {University of Minnesota, Twin Cities - Curtis L. Carlson School of Management}{Minneapolis, Minnesota}
+    {Bachelor of Science in Business, Finance, Summa Cum Laude}{}
+\cvheadingend
+
+\end{document}

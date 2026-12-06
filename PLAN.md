@@ -70,9 +70,8 @@ and later the chatbot. Spec: `test/search.test.ts` (skipped until it's written).
 ## Open items
 
 - [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
-- [ ] Approve the public résumé PDF, then commit `resume/websiteresume.tex` (gitignored until then):
-      stress-test bullet (on the site, not in the .tex), per-role years under Earlier Experience
-      (the site shows none), and the header line (website in place of the phone)
+- [x] Public résumé PDF approved 2026-12-06: stress-test bullet added, per-role years kept under Earlier
+      Experience, header shows the site and LinkedIn. The build fails if a site bullet is missing from the .tex
 - [ ] Full LinkedIn archive (positions, skills, recommendations)
 - [ ] Chapter summaries (Razeen's, whenever he wants)
 - [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts

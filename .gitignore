@@ -12,5 +12,3 @@ dist/
 .wrangler/
 generated/
 resume/private.tex
-# Until Razeen approves its public content (see PLAN.md):
-resume/websiteresume.tex
