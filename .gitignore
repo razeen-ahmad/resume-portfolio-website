@@ -11,3 +11,4 @@ dist/
 .astro/
 .wrangler/
 generated/
+*.tex

@@ -31,7 +31,7 @@ const nav = [
       <a class="brand" href="/">{name}</a>
       <nav>
         {nav.map(([href, label]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>)}
-        <button class="mode-toggle" id="mode-toggle" type="button" aria-label="Color mode">Auto</button>
+        <button class="mode-toggle" id="mode-toggle" type="button" aria-label="Color mode: Auto">Auto</button>
       </nav>
     </header>
     <main><slot /></main>
@@ -46,7 +46,7 @@ const nav = [
         const d = document.documentElement, b = document.getElementById('mode-toggle');
         const order = ['auto', 'light', 'dark'];
         const label = { auto: 'Auto', light: 'Light', dark: 'Dark' };
-        const show = () => { b.textContent = label[d.dataset.mode || 'auto']; };
+        const show = () => { const l = label[d.dataset.mode || 'auto']; b.textContent = l; b.setAttribute('aria-label', 'Color mode: ' + l); };
         show();
         b.addEventListener('click', () => {
           const next = order[(order.indexOf(d.dataset.mode || 'auto') + 1) % 3];

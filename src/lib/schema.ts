@@ -13,7 +13,7 @@ export const Claim = z.object({
   source: Source,
 });
 
-const YearMonth = z.string().regex(/^\d{4}(-\d{2})?$/, 'use YYYY-MM or YYYY');
+const YearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'use YYYY-MM or YYYY');
 
 export const Project = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),

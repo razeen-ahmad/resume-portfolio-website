@@ -19,6 +19,21 @@ describe('content checks', () => {
     c.profile.summary[0].text += ' Call (555) 123-4567';
     expect(checkContent(c).errors).toContain('private: looks like a phone number');
   });
+  it('reject a phone number with no separators', () => {
+    const c = clone();
+    c.profile.summary[0].text += ' 5551234567';
+    expect(checkContent(c).errors).toContain('private: looks like a phone number');
+  });
+  it('reject a street address', () => {
+    const c = clone();
+    c.profile.summary[0].text += ' Lives at 1200 West Maple Ave.';
+    expect(checkContent(c).errors.join()).toMatch(/street address/);
+  });
+  it('reject an impossible month', () => {
+    const c = clone();
+    c.timeline.chapters[0].roles[0].period.start = '2024-13';
+    expect(checkContent(c).errors.join()).toMatch(/schema/);
+  });
   it('reject any email other than the public one', () => {
     const c = clone();
     c.profile.summary[0].text += ' me@gmail.com';
@@ -28,7 +43,9 @@ describe('content checks', () => {
     const c = clone();
     c.profile.summary[0].text += ' Ran on Zephyrforge.';
     expect(checkContent(c, ['Zephyrforge']).errors).toHaveLength(1);
-    expect(checkContent(real, ['ZAP']).errors).toEqual([]); // "databases" etc. don't trip it
+    const d = clone();
+    d.profile.summary[0].text += ' Zephyrforged things.';
+    expect(checkContent(d, ['Zephyrforge']).errors).toEqual([]); // part of a longer word doesn't trip it
   });
   it('reject duplicate ids', () => {
     const c = clone();

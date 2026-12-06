@@ -23,7 +23,8 @@ direction: technical/AI PM (C).
 
 - AI never changes résumé content or approved answers without my approval (merging the PR is the approval).
 - Posts are 100% written by me. They only enter the site through commits I make.
-- Every fact shown anywhere (page, chatbot, MCP) traces to a claim that names its source.
+- Every fact enters `content/` as a claim that names its source. The chatbot and MCP cite those sources in
+  their answers. Pages needn't show them (the résumé mirrors the PDF), but a timeline or project page would.
 - No location or pay on the site. One line: "Open to remote or relocation."
 - No Amazon-internal names, IDs, links or incident data. Everything is rewritten in public terms.
 
@@ -46,8 +47,13 @@ direction: technical/AI PM (C).
 
 ### Checks (decided by the agent, listed here)
 
-- The build fails if a claim has no source, a project points at a role that doesn't exist, or
-  content contains a phone number, street address or zip code.
+- The build fails if a claim has no source, an id repeats, a date isn't a real YYYY or YYYY-MM, or
+  content contains a phone number (with or without separators), a street address, an email other
+  than the public one, or any term in `.private-terms` (internal names, zip code).
+- `.private-terms` never enters git. Without it (or a `PRIVATE_TERMS` env var) the build refuses to run.
+- Pushing is publishing (the repo is public): a pre-push hook (`.githooks/`, enabled with
+  `git config core.hooksPath .githooks`) runs the content checks and scans every tracked file for
+  private terms.
 - MCP tool tests: every tool's output matches the content, and unknown IDs return clean errors.
 - Résumé PDFs, LinkedIn exports and `.env` are in `.gitignore`.
 
@@ -63,3 +69,4 @@ through a project's `case_study` field. A by-hand piece gets proposed again at t
 - [ ] Full LinkedIn archive (positions, skills, recommendations)
 - [ ] Chapter summaries (Razeen's, whenever he wants)
 - [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts
+- [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo

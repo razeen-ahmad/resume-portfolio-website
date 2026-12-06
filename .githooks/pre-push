@@ -1,0 +1,12 @@
+#!/bin/sh
+# This repo is public, so pushing is publishing. Before every push: run the content checks, and
+# scan every tracked file (code, docs, tests) for terms in the local .private-terms list.
+[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" && nvm use --silent >/dev/null 2>&1
+npm run --silent content || exit 1
+terms=$(grep -v '^#' .private-terms | sed '/^[[:space:]]*$/d')
+hits=$(git ls-files -z | xargs -0 grep -nwiF -e "$terms" -- 2>/dev/null)
+if [ -n "$hits" ]; then
+  echo "Push blocked: tracked files contain private terms:" >&2
+  echo "$hits" | cut -d: -f1,2 >&2
+  exit 1
+fi

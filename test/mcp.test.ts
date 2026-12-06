@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { handleMcp } from '../src/worker/mcp.ts';
+import { route } from '../src/worker/index.ts';
 
 const content = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
 
@@ -58,5 +59,31 @@ describe('MCP server', () => {
   it('refuses GET with 405', async () => {
     const res = await handleMcp(new Request('https://razeenahmad.com/mcp'), content);
     expect(res.status).toBe(405);
+  });
+});
+
+describe('routing', () => {
+  const env = { ASSETS: { fetch: async () => new Response('<html>page</html>', { headers: { 'content-type': 'text/html' } }) } };
+  const browser = { accept: 'text/html,application/xhtml+xml' };
+  it('sends a browser on /mcp to the explainer page', async () => {
+    const res = await route(new Request('https://razeenahmad.com/mcp', { headers: browser }), env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://razeenahmad.com/mcp/');
+  });
+  it('serves the page to a browser on /mcp/', async () => {
+    const res = await route(new Request('https://razeenahmad.com/mcp/', { headers: browser }), env);
+    expect(await res.text()).toContain('page');
+  });
+  it('answers MCP clients on /mcp/ too', async () => {
+    const res = await route(
+      new Request('https://razeenahmad.com/mcp/', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as any).result.tools.length).toBeGreaterThan(0);
   });
 });

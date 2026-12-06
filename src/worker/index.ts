@@ -1,4 +1,4 @@
-// Cloudflare Worker: /mcp goes to the MCP server; everything else is the static site.
+// Cloudflare Worker: MCP requests go to the MCP server; everything else is the static site.
 import content from '../../generated/content.json';
 import type { Content } from '../lib/schema.ts';
 import { handleMcp } from './mcp.ts';
@@ -7,10 +7,14 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === '/mcp') return handleMcp(request, content as Content);
-    return env.ASSETS.fetch(request);
-  },
-};
+// The MCP endpoint is /mcp; the page explaining it is /mcp/. A person who opens /mcp in a browser
+// is sent to the page, and a client configured with the trailing slash still reaches the server.
+export function route(request: Request, env: Env): Promise<Response> | Response {
+  const url = new URL(request.url);
+  if (url.pathname !== '/mcp' && url.pathname !== '/mcp/') return env.ASSETS.fetch(request);
+  const browser = request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
+  if (browser) return url.pathname === '/mcp' ? Response.redirect(new URL('/mcp/', url).href, 302) : env.ASSETS.fetch(request);
+  return handleMcp(request, content as Content);
+}
+
+export default { fetch: route };

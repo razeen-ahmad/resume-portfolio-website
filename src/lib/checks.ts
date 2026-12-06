@@ -21,11 +21,16 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
     }
   }
 
-  // Nothing private: phone numbers, other email addresses, or any term in .private-terms
-  // (a local, uncommitted list: internal system names, location, etc.).
+  // Nothing private: phone numbers, street addresses, other email addresses, or any term in
+  // .private-terms (a local, uncommitted list: internal system names, zip code, etc.).
   const text = JSON.stringify(content);
   const allowedEmail = content.profile.contact.email.toLowerCase();
-  if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/.test(text)) errors.push('private: looks like a phone number');
+  if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/.test(text) || /(?<![\d.])\+?\d{10,11}(?![\d.])/.test(text)) {
+    errors.push('private: looks like a phone number');
+  }
+  if (/\b\d{1,6}\s+(?:[A-Z][\w.]*\s+){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court)\b/.test(text)) {
+    errors.push('private: looks like a street address');
+  }
   for (const m of text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) {
     if (m.toLowerCase() !== allowedEmail) errors.push(`private: email address ${m}`);
   }

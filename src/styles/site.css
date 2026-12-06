@@ -20,7 +20,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 h1, h2, h3, h4, .brand, .site-header, .period, .source, .tags, .button, .mode-toggle, summary, pre, code, dt { font-family: var(--mono); }
 h1 { font-size: 1.75rem; line-height: 1.25; margin: 1rem 0 .5rem; letter-spacing: -.01em; }
 h2 { font-size: 1.1rem; margin-top: 2.5rem; }
-h2::before { content: "## "; color: var(--muted); }
+h2::before { content: "## "; content: "## " / ""; color: var(--muted); }
 h3 { font-size: 1rem; margin: 0; }
 h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
 .muted { color: var(--muted); }
@@ -30,7 +30,7 @@ h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
 .site-header nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
 .site-header a { text-decoration: none; color: var(--text); }
 .site-header nav a[aria-current] { color: var(--accent); }
-.site-header nav a[aria-current]::before { content: "> "; }
+.site-header nav a[aria-current]::before { content: "> "; content: "> " / ""; }
 .brand { font-weight: 700; }
 .mode-toggle { background: none; border: 1px solid var(--line); color: var(--muted); padding: .1rem .5rem; font-size: .8rem; cursor: pointer; }
 .site-footer { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem; border-top: 1px dashed var(--line);
