@@ -1,12 +1,12 @@
-// The spec for rank() in src/lib/search.ts. Razeen writes rank() by hand; when it's done, change
-// `describe.skip` to `describe` and make these pass. Add cases if you find more.
+// The spec for rank() in src/lib/search.ts, written by Razeen. Add a case whenever a search
+// misbehaves, before fixing it.
 import { describe, it, expect } from 'vitest';
 import { rank, searchExperience } from '../src/lib/search.ts';
 import { content } from '../src/lib/content.ts';
 
 const texts = (query: string, items: string[]) => rank(query, items, (s) => s).map((r) => r.item);
 
-describe.skip('rank (by hand)', () => {
+describe('rank (by hand)', () => {
   it('matches whole words, not fragments: "to" does not match "automated" or "stores"', () => {
     expect(texts('to', ['automated stores'])).toEqual([]);
   });
@@ -16,6 +16,9 @@ describe.skip('rank (by hand)', () => {
   it('matches other forms of a word: "test" finds "testing" and "tests"; "agents" finds "agent"', () => {
     expect(texts('test', ['stress testing', 'unit tests', 'contest'])).toEqual(['stress testing', 'unit tests']);
     expect(texts('agents', ['built an agent'])).toEqual(['built an agent']);
+  });
+  it('matches word forms both ways: "testing" finds "tests"', () => {
+    expect(texts('testing', ['wrote unit tests', 'tested in production'])).toEqual(['wrote unit tests', 'tested in production']);
   });
   it('ignores case', () => {
     expect(texts('java', ['Java services'])).toEqual(['Java services']);
@@ -33,5 +36,11 @@ describe.skip('rank (by hand)', () => {
   });
   it('on the real content, "load testing" puts the stress-testing project first', () => {
     expect(searchExperience(content, 'load testing').projects[0].id).toBe('stress-testing');
+  });
+  it('leaves short acronyms and "ss" words alone: "aws" does not match "award"',
+  () => {
+    expect(texts('aws', ['won an award'])).toEqual([]);
+    expect(texts('sqs', ['wrote sql'])).toEqual([]);
+    expect(texts('stress', ['stress testing'])).toEqual(['stress testing']);
   });
 });

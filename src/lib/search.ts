@@ -1,6 +1,7 @@
 // Search over the career content. Shared by the MCP's find_experience tool and, in v2, the
 // chatbot (to pull facts for the LLM to cite).
 import type { Content } from './schema.ts';
+import { stemmer } from 'stemmer';
 import { allProjects, allRoles, projectText, roleLabel } from './content.ts';
 
 export interface Ranked<T> {
@@ -9,17 +10,32 @@ export interface Ranked<T> {
   partial: boolean; // true when the item matched some of the query, not all of it
 }
 
-// Ranks items for a query, best first, and drops the ones that don't match at all.
-//
-// By hand (Razeen): replace this body. The spec is in test/search.test.ts (skipped until then).
-// Until then this keeps v1's behaviour: any query word, as a substring, anywhere in the text.
+// Words that carry no meaning in a search ("0 to 1" should not match every fact containing "to").
+const FILLER_WORDS = new Set(['to', 'the', 'of', 'and', 'a', 'in', 'for', 'with']);
+
+// Lowercase words, minus filler, reduced to their stems with the Porter stemmer, so "testing",
+// "tests" and "tested" all become "test". Query and text go through the same steps, so they can be
+// compared for equality: "aws" (stem "aw") never matches "award".
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !FILLER_WORDS.has(w))
+    .map(stemmer);
+
+// Ranks items for a query, best first, and drops the ones that don't match at all. Written by
+// Razeen; spec in test/search.test.ts.
+// Score: one point per query word found in the item, plus a bonus when the whole query appears
+// as a phrase, so exact phrases come first. The bonus only breaks ties between full matches.
 export function rank<T>(query: string, items: T[], text: (item: T) => string): Ranked<T>[] {
-  const terms = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
+  const terms = words(query).filter((t) => t.length > 1);
   return items
     .map((item) => {
-      const s = text(item).toLowerCase();
+      const s = words(text(item));
       const hits = terms.filter((t) => s.includes(t)).length;
-      return { item, score: hits, partial: hits < terms.length };
+      const phrase = (' ' + s.join(' ') + ' ').includes(' ' + terms.join(' ') + ' ');
+      const bonus = hits === terms.length && phrase ? terms.length : 0;
+      return { item, score: hits + bonus, partial: hits < terms.length };
     })
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score);
