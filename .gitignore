@@ -12,3 +12,5 @@ dist/
 .wrangler/
 generated/
 resume/private.tex
+# Local-only working files, never committed
+.private/
