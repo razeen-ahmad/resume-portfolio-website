@@ -6,7 +6,8 @@ See PLAN.md for the thesis, phases and open items.
 - Every fact lives in `content/*.yaml` as a claim with a `source` (resume, linkedin, razeen). Pages and
   the MCP server read only `generated/content.json`, built from those files. Never hard-code a fact in a page.
 - Never add or change a claim without Razeen's approval. Never write chapter summaries or posts: those are his.
-- No Amazon-internal names, IDs or incident data, and no location, phone or pay. `npm run content`
+- No Amazon-internal names, IDs or incident data, and no phone or pay. Location: only "Based in Austin, TX"
+  (approved 2026-12-05), never a street or zip code. `npm run content`
   enforces this, using the uncommitted `.private-terms` list.
 - Résumé PDFs and LinkedIn exports stay out of git.
 

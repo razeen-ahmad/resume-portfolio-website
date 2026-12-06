@@ -6,8 +6,8 @@ The site is a product, and the product is me. It shows that I can ship an AI-nat
 serves its users (recruiters, hiring managers, engineers) and improves from how they use it. The
 résumé content is what that product runs on.
 
-**Positioning:** an engineer who takes AI into production at tier-1 scale and gets people to
-adopt it. Main target: AI product engineer (B). Also fits forward-deployed roles (A). Long-term
+**Positioning:** the headline in `content/profile.yaml`: an engineer who takes AI into production on
+business-critical systems at $800B/year scale, and brings teams along with it. Main target: AI product engineer (B). Also fits forward-deployed roles (A). Long-term
 direction: technical/AI PM (C).
 
 ## Phases
@@ -25,7 +25,8 @@ direction: technical/AI PM (C).
 - Posts are 100% written by me. They only enter the site through commits I make.
 - Every fact enters `content/` as a claim that names its source. The chatbot and MCP cite those sources in
   their answers. Pages needn't show them (the résumé mirrors the PDF), but a timeline or project page would.
-- No location or pay on the site. One line: "Open to remote or relocation."
+- No pay on the site. Location: only "Based in Austin, TX; open to remote or relocation" (approved
+  2026-12-05), never a street or zip code.
 - No Amazon-internal names, IDs, links or incident data. Everything is rewritten in public terms.
 
 ## Architecture (v1)
@@ -74,7 +75,7 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 - [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
 - [x] Public résumé PDF approved 2026-12-06: stress-test bullet added, per-role years kept under Earlier
       Experience, header shows the site and LinkedIn. The build fails if a site bullet is missing from the .tex
-- [ ] Full LinkedIn archive (positions, skills, recommendations)
+- [ ] Full LinkedIn archive (the basic export has only Profile.csv): worth it only for recommendations, as quotes with a source
 - [ ] Chapter summaries (Razeen's, whenever he wants)
 - [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts
 - [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo
