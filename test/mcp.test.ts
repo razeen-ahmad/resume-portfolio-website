@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { handleMcp } from '../src/worker/mcp.ts';
 import { route } from '../src/worker/index.ts';
+import { TOOLS } from '../src/lib/tools.ts';
 
 const content = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
 
@@ -52,6 +53,11 @@ describe('MCP server', () => {
     expect(data.highlights.length).toBeGreaterThan(0);
     for (const h of data.highlights) expect(['resume', 'linkedin', 'razeen']).toContain(h.source);
     expect((await call('find_experience', { query: 'load testing' })).data.projects[0].id).toBe('stress-testing');
+  });
+  it('serves exactly the tools in the shared catalog, with its text', async () => {
+    const { tools } = (await rpc('tools/list')).result;
+    expect(tools.map((t: any) => t.name).sort()).toEqual(Object.keys(TOOLS).sort());
+    for (const t of tools) expect(t.description).toBe(TOOLS[t.name as keyof typeof TOOLS].forAgents);
   });
   it('get_profile leaves out the personal outside-work line', async () => {
     expect((await call('get_profile')).data.outside_work).toBeUndefined();

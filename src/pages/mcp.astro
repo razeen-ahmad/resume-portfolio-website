@@ -1,13 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
-const url = 'https://razeenahmad.com/mcp';
-const tools = [
-  ['get_profile', 'Headline, summary, target roles, education, skills'],
-  ['get_project', 'The full write-up of one project'],
-  ['find_experience', 'Search for a technology or kind of work, e.g. “Java” or “agents”'],
-  ['get_resume', 'Full career history with sources, plus education and skills'],
-  ['get_contact', 'How to reach me and what I’m open to'],
-];
+import { MCP_URL as url } from '../lib/config.ts';
+import { TOOLS } from '../lib/tools.ts';
+const tools = Object.entries(TOOLS).map(([name, t]) => [name, t.forPeople]);
 ---
 <Base title="MCP server" description="Query my background from your AI assistant.">
   <h1>Ask your AI assistant about me</h1>

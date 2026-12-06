@@ -21,10 +21,15 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
     }
   }
 
-  // Nothing private: phone numbers, street addresses, other email addresses, or any term in
-  // .private-terms (a local, uncommitted list: internal system names, zip code, etc.).
-  const text = JSON.stringify(content);
-  const allowedEmail = content.profile.contact.email.toLowerCase();
+  errors.push(...checkPrivateText(JSON.stringify(content), content.profile.contact.email, privateTerms));
+  return { content, errors };
+}
+
+// Nothing private: phone numbers, street addresses, email addresses other than the public one, or
+// any term in .private-terms (a local, uncommitted list: internal system names, zip code, etc.).
+// Shared by the content build and the résumé PDF build.
+export function checkPrivateText(text: string, allowedEmail: string, privateTerms: string[]): string[] {
+  const errors: string[] = [];
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/.test(text) || /(?<![\d.])\+?\d{10,11}(?![\d.])/.test(text)) {
     errors.push('private: looks like a phone number');
   }
@@ -32,12 +37,12 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
     errors.push('private: looks like a street address');
   }
   for (const m of text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) {
-    if (m.toLowerCase() !== allowedEmail) errors.push(`private: email address ${m}`);
+    if (m.toLowerCase() !== allowedEmail.toLowerCase()) errors.push(`private: email address ${m}`);
   }
   for (const term of privateTerms) {
     if (new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) {
-      errors.push(`private: contains a term from .private-terms`);
+      errors.push('private: contains a term from .private-terms');
     }
   }
-  return { content, errors };
+  return errors;
 }

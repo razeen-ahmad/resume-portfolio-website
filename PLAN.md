@@ -37,12 +37,14 @@ direction: technical/AI PM (C).
   - `timeline.yaml`: chapter → role → project. A project has a summary, my part, outcomes as
     claims with sources, skills, and an optional case-study link
   - `posts/*.mdx`: empty for now; the nav link stays hidden until the first post exists
-- **Pages:** `/`, `/resume` (HTML
-  generated from the content files, plus a PDF without phone or city), `/contact` (Cal.com embed),
+- **Pages:** `/`, `/resume` (HTML generated from the content files), `/contact`, `/privacy`,
   `/mcp` (how to connect, what the tools do)
+- **Résumé PDF:** built from my LaTeX (`resume/websiteresume.tex`) with Tectonic. The website copy
+  (`public.tex`) has the public email and no phone; my own copy (`private.tex`, never committed) has both.
+  The website copy goes through the same private-data checks as the content.
 - **MCP:** remote server at `/mcp` (Streamable HTTP) in the same Worker. Read-only tools over the
   same content, compiled to JSON at build time: `get_profile`, `get_project`,
-  `find_projects` (by skill or keyword), `get_resume`, `get_contact`. No LLM, no state.
+  `find_experience` (ranked search), `get_resume`, `get_contact`. No LLM, no state.
 - **Analytics:** Cloudflare Web Analytics (free, no cookies).
 
 ### Checks (decided by the agent, listed here)
@@ -60,12 +62,17 @@ direction: technical/AI PM (C).
 ## By hand
 
 Skipped for v1 (Razeen's call, 2026-12-05). Case studies he writes later plug into the career data
-through a project's `case_study` field. A by-hand piece gets proposed again at the start of v2.
+through a project's `case_study` field.
+
+Post-v1 fixes: Razeen writes `rank()` in `src/lib/search.ts`, the search behind `find_experience`
+and later the chatbot. Spec: `test/search.test.ts` (skipped until it's written).
 
 ## Open items
 
 - [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
-- [ ] Add the stress-test bullet to the PDF résumé so the site and PDF match
+- [ ] Approve the public résumé PDF, then commit `resume/websiteresume.tex` (gitignored until then):
+      stress-test bullet (on the site, not in the .tex), per-role years under Earlier Experience
+      (the site shows none), and the header line (website in place of the phone)
 - [ ] Full LinkedIn archive (positions, skills, recommendations)
 - [ ] Chapter summaries (Razeen's, whenever he wants)
 - [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts

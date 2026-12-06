@@ -8,11 +8,13 @@
   "scripts": {
     "content": "node scripts/build-content.ts",
     "dev": "npm run content && astro dev",
-    "build": "npm run content && astro build",
+    "build": "npm run content && npm run resume && astro build",
     "preview": "npm run build && wrangler dev",
     "test": "npm run content && vitest run",
     "check": "npm run content && astro check",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "resume": "node scripts/build-resume.ts",
+    "resume:private": "node scripts/build-resume.ts --private"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",

@@ -1,16 +1,22 @@
 // Read-only MCP server over the site's content. No LLM, no state: every answer comes straight
-// from content/*.yaml (via generated/content.json) and carries its sources.
+// from content/*.yaml (via generated/content.json) and carries its sources. Tool text lives in
+// src/lib/tools.ts; lookups and search live in src/lib/content.ts and src/lib/search.ts.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import type { Content, Project, Role } from '../lib/schema.ts';
+import type { Content, Role } from '../lib/schema.ts';
+import { SITE_URL } from '../lib/config.ts';
+import { allProjects, findProject, roleLabel } from '../lib/content.ts';
+import { searchExperience } from '../lib/search.ts';
+import { TOOLS, type ToolName } from '../lib/tools.ts';
 
-const SITE = 'https://razeenahmad.com';
 const json = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] });
 const notFound = (msg: string) => ({ isError: true, content: [{ type: 'text' as const, text: msg }] });
-
-const allRoles = (c: Content) => c.timeline.chapters.flatMap((ch) => ch.roles.map((r) => ({ chapter: ch, role: r })));
-const allProjects = (c: Content) => allRoles(c).flatMap(({ role }) => role.projects.map((p) => ({ role, project: p })));
+const meta = (name: ToolName) => ({
+  title: TOOLS[name].title,
+  description: TOOLS[name].forAgents,
+  annotations: { readOnlyHint: true, openWorldHint: false },
+});
 
 const roleSummary = (r: Role) => ({
   id: r.id,
@@ -21,12 +27,9 @@ const roleSummary = (r: Role) => ({
   projects: r.projects.map((p) => ({ id: p.id, title: p.title })),
 });
 
-const projectText = (p: Project) =>
-  [p.title, p.context.text, ...p.sections.flatMap((s) => [s.heading, ...s.points.map((x) => x.text)]), ...p.skills].join(' ');
-
 export function buildServer(c: Content): McpServer {
   const server = new McpServer(
-    { name: 'razeen-ahmad', version: '1.0.0', websiteUrl: SITE },
+    { name: 'razeen-ahmad', version: '1.0.0', websiteUrl: SITE_URL },
     {
       instructions:
         `Facts about ${c.profile.name}'s career, for recruiters, hiring managers and engineers. ` +
@@ -35,92 +38,44 @@ export function buildServer(c: Content): McpServer {
     },
   );
 
-  server.registerTool(
-    'get_profile',
-    {
-      title: 'Profile',
-      description: 'Headline, summary, target roles, availability, education and skills.',
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    async () => {
-      const { outside_work: _omit, ...profile } = c.profile;
-      return json(profile);
-    },
-  );
+  server.registerTool('get_profile', meta('get_profile'), async () => {
+    const { outside_work: _omit, ...profile } = c.profile;
+    return json(profile);
+  });
 
   server.registerTool(
     'get_project',
-    {
-      title: 'Project detail',
-      description: 'Full write-up of one project: context, what he did, results, skills. Ids come from get_resume or find_experience.',
-      inputSchema: { id: z.string().describe('Project id, e.g. "stress-testing"') },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
+    { ...meta('get_project'), inputSchema: { id: z.string().describe('Project id, e.g. "stress-testing"') } },
     async ({ id }) => {
-      const hit = allProjects(c).find(({ project }) => project.id === id);
+      const hit = findProject(c, id);
       if (!hit) return notFound(`No project "${id}". Known ids: ${allProjects(c).map((x) => x.project.id).join(', ')}`);
-      return json({ role: `${hit.role.title}, ${hit.role.company}`, ...hit.project });
+      return json({ role: roleLabel(hit.role), ...hit.project });
     },
   );
 
   server.registerTool(
     'find_experience',
-    {
-      title: 'Find experience',
-      description:
-        'Search roles, highlights, projects and skills for a technology or kind of work, e.g. "Java", "agents", "load testing", "0 to 1". ' +
-        'Returns matching facts with their sources. An empty result means the site has no record of it, not that he lacks it.',
-      inputSchema: { query: z.string().min(2).describe('Technology, skill or kind of work') },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    async ({ query }) => {
-      const terms = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
-      const matches = (s: string) => terms.some((t) => s.toLowerCase().includes(t));
-      const highlights = allRoles(c).flatMap(({ role }) =>
-        role.highlights.filter((h) => matches(h.text)).map((h) => ({ role: `${role.title}, ${role.company}`, period: role.period, ...h })),
-      );
-      const projects = allProjects(c)
-        .filter(({ project }) => matches(projectText(project)))
-        .map(({ role, project }) => ({ id: project.id, title: project.title, role: `${role.title}, ${role.company}` }));
-      const skills = Object.entries(c.profile.skills).flatMap(([group, list]) =>
-        list.filter(matches).map((s) => ({ group, skill: s, source: 'resume' })),
-      );
-      return json({ query, highlights, projects, skills });
-    },
+    { ...meta('find_experience'), inputSchema: { query: z.string().min(2).describe('Technology, skill or kind of work') } },
+    async ({ query }) => json({ query, ...searchExperience(c, query) }),
   );
 
-  server.registerTool(
-    'get_resume',
-    {
-      title: 'Résumé',
-      description:
-        'Full career history, newest first: roles with dates, highlights (each with its source) and project ids for get_project, ' +
-        'plus education, skills and a link to the web version.',
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    async () =>
-      json({
-        url: `${SITE}/resume`,
-        name: c.profile.name,
-        experience: c.timeline.chapters.map((ch) => ({
-          group: ch.title,
-          ...(ch.period ? { period: ch.period } : {}),
-          ...(ch.summary ? { summary: ch.summary } : {}),
-          roles: ch.roles.map(roleSummary),
-        })),
-        education: c.profile.education,
-        skills: c.profile.skills,
-      }),
+  server.registerTool('get_resume', meta('get_resume'), async () =>
+    json({
+      url: `${SITE_URL}/resume`,
+      name: c.profile.name,
+      experience: c.timeline.chapters.map((ch) => ({
+        group: ch.title,
+        ...(ch.period ? { period: ch.period } : {}),
+        ...(ch.summary ? { summary: ch.summary } : {}),
+        roles: ch.roles.map(roleSummary),
+      })),
+      education: c.profile.education,
+      skills: c.profile.skills,
+    }),
   );
 
-  server.registerTool(
-    'get_contact',
-    {
-      title: 'Contact',
-      description: 'How to reach him, and what he is open to.',
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    async () => json({ ...c.profile.contact, open_to: c.profile.open_to, target_roles: c.profile.target_roles }),
+  server.registerTool('get_contact', meta('get_contact'), async () =>
+    json({ ...c.profile.contact, open_to: c.profile.open_to, target_roles: c.profile.target_roles }),
   );
 
   return server;

@@ -1,6 +1,6 @@
 ---
 import '../styles/site.css';
-import { content } from '../lib/site.ts';
+import { content } from '../lib/content.ts';
 interface Props { title?: string; description?: string }
 const { title, description = content.profile.headline } = Astro.props;
 const name = content.profile.name;

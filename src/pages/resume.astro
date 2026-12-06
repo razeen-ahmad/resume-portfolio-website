@@ -1,11 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import { content, period } from '../lib/site.ts';
+import { content } from '../lib/content.ts';
+import { period } from '../lib/dates.ts';
 const p = content.profile;
 ---
 <Base title="Résumé">
   <div class="resume">
-    <p class="no-print actions"><button class="button" onclick="window.print()">Save as PDF</button></p>
+    <p class="no-print actions"><a class="button" href="/resume.pdf" download="Razeen Ahmad Resume.pdf">Download PDF</a></p>
     <h1>{p.name}</h1>
     <p class="muted">{p.contact.email} · {p.open_to}</p>
     <h2>Experience</h2>

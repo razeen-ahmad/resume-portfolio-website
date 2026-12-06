@@ -8,7 +8,7 @@
   --text: var(--l-text); --muted: var(--l-muted); --line: var(--l-line); --accent: var(--l-accent); --bg: var(--l-bg); --soft: var(--l-soft);
   font-family: var(--sans); line-height: 1.6; color: var(--text);
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); }
 }
 :root[data-mode="dark"] { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); }
@@ -37,7 +37,6 @@ h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
   display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; color: var(--muted); font-size: .85rem; }
 
 .lede { font-size: 1.15rem; }
-.facts { padding-left: 1.2rem; }
 .actions { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 1.5rem; }
 .button { display: inline-block; padding: .4rem .8rem; background: var(--text); color: var(--bg); border: 1px solid var(--text);
   text-decoration: none; font-size: .9rem; cursor: pointer; }
@@ -45,15 +44,7 @@ h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
 .button:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
 .resume-role > header { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
-.company { font-weight: 400; color: var(--muted); }
 .period { color: var(--muted); font-size: .8rem; white-space: nowrap; margin-left: auto; font-weight: 400; }
-.project { border: 1px dashed var(--line); padding: .75rem 1rem; margin: .75rem 0; }
-.project[open] { background: var(--soft); }
-.project summary { cursor: pointer; display: flex; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
-.source { font-size: .7rem; color: var(--muted); white-space: nowrap; }
-.source::before { content: "["; } .source::after { content: "]"; }
-.tags { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .8rem; color: var(--muted); }
-.tags span::before { content: "#"; }
 pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1rem; overflow-x: auto; }
 .tools dt, .skills dt { font-weight: 600; margin-top: .5rem; }
 .tools dd, .skills dd { margin-left: 0; }

@@ -1,6 +1,5 @@
 // Cloudflare Worker: MCP requests go to the MCP server; everything else is the static site.
-import content from '../../generated/content.json';
-import type { Content } from '../lib/schema.ts';
+import { content } from '../lib/content.ts';
 import { handleMcp } from './mcp.ts';
 
 interface Env {
@@ -17,7 +16,7 @@ export function route(request: Request, env: Env): Promise<Response> | Response 
     if (url.pathname === '/mcp/' && !accept.includes('text/event-stream')) return env.ASSETS.fetch(request);
     if (url.pathname === '/mcp' && accept.includes('text/html')) return Response.redirect(new URL('/mcp/', url).href, 302);
   }
-  return handleMcp(request, content as Content);
+  return handleMcp(request, content);
 }
 
 export default { fetch: route };
