@@ -75,7 +75,6 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 - [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
 - [x] Public résumé PDF approved 2026-12-06: stress-test bullet added, per-role years kept under Earlier
       Experience, header shows the site and LinkedIn. The build fails if a site bullet is missing from the .tex
-- [ ] Full LinkedIn archive (the basic export has only Profile.csv): worth it only for recommendations, as quotes with a source
 - [ ] Chapter summaries (Razeen's, whenever he wants)
 - [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts
 - [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo
