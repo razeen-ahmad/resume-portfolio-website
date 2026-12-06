@@ -12,8 +12,11 @@ interface Env {
 export function route(request: Request, env: Env): Promise<Response> | Response {
   const url = new URL(request.url);
   if (url.pathname !== '/mcp' && url.pathname !== '/mcp/') return env.ASSETS.fetch(request);
-  const browser = request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
-  if (browser) return url.pathname === '/mcp' ? Response.redirect(new URL('/mcp/', url).href, 302) : env.ASSETS.fetch(request);
+  const accept = request.headers.get('accept') ?? '';
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    if (url.pathname === '/mcp/' && !accept.includes('text/event-stream')) return env.ASSETS.fetch(request);
+    if (url.pathname === '/mcp' && accept.includes('text/html')) return Response.redirect(new URL('/mcp/', url).href, 302);
+  }
   return handleMcp(request, content as Content);
 }
 

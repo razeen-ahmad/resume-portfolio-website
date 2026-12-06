@@ -74,6 +74,10 @@ describe('routing', () => {
     const res = await route(new Request('https://razeenahmad.com/mcp/', { headers: browser }), env);
     expect(await res.text()).toContain('page');
   });
+  it('serves the page on /mcp/ to link previews that accept anything', async () => {
+    const res = await route(new Request('https://razeenahmad.com/mcp/', { headers: { accept: '*/*' } }), env);
+    expect(await res.text()).toContain('page');
+  });
   it('answers MCP clients on /mcp/ too', async () => {
     const res = await route(
       new Request('https://razeenahmad.com/mcp/', {
