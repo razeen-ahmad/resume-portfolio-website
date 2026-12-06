@@ -19,7 +19,7 @@ direction: technical/AI PM (C).
 | Phase | Scope | Done when |
 |---|---|---|
 | **v1: static + signal** ✅ live 2026-12-05 | Home, résumé page + PDF, contact, privacy, read-only MCP (timeline page dropped; revisit with real usage) | Live on the domain; MCP connects from Claude: done |
-| **v2: ask** | First: project entries for the work I choose to highlight, Amazon agent work first (context, what I did, outcomes, skills), with Razeen supplying the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval sits behind a switch: whole record in the prompt vs. RAG, compared by the eval set (accuracy, cost, latency), default set by the result. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
+| **v2: ask** | First: project entries, eventually one for every résumé bullet: a full write-up for the flagship work, a short one (context, what I did, result) for the rest. Amazon agent work first. Razeen supplies the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval sits behind a switch: whole record in the prompt vs. RAG, compared by the eval set (accuracy, cost, latency), default set by the result. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
 | **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
 | **later** | Demo video or talk; posts as I write them | |
 
