@@ -72,7 +72,7 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 
 ## Open items
 
-- [ ] Five-question test: connect Claude to the MCP, ask what a recruiter would ask, and judge whether the answers represent Razeen well
+- [x] MCP test (2026-12-06, 11 questions against an AI-engineer posting): answers accurate and sourced, "no record" handled correctly, years counted honestly. Two small inferences beyond the record. Main finding: content gaps (the agent work is two one-liners), not plumbing
 - [x] Public résumé PDF approved 2026-12-06: stress-test bullet added, per-role years kept under Earlier
       Experience, header shows the site and LinkedIn. The build fails if a site bullet is missing from the .tex
 - [ ] Chapter summaries (Razeen's, whenever he wants)
