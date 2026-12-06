@@ -64,8 +64,10 @@ direction: technical/AI PM (C).
 Skipped for v1 (Razeen's call, 2026-12-05). Case studies he writes later plug into the career data
 through a project's `case_study` field.
 
-Post-v1 fixes: Razeen writes `rank()` in `src/lib/search.ts`, the search behind `find_experience`
-and later the chatbot. Spec: `test/search.test.ts` (skipped until it's written).
+Post-v1 fixes: Razeen wrote `rank()` in `src/lib/search.ts` (2026-12-06), the search behind
+`find_experience` and later the chatbot. Spec: `test/search.test.ts`. Known limit: no synonyms
+("Java" won't find a bullet that only says "JDK"); revisit with v2's question logs. v2's by-hand piece:
+the design of question-to-approved-answer matching (what to precompute, model, cutoff, no-match path).
 
 ## Open items
 
