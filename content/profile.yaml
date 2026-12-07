@@ -29,7 +29,7 @@ skills:
   source: resume
   groups:
     AI/ML: [Claude Code, Codex, Kiro Crew, LLM APIs, multi-agent orchestration, predictive modeling]
-    Cloud/DevOps: [Docker, Git, AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)]
+    Cloud/DevOps: [Docker, Git, "AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)"]
     Frameworks/Tools: [Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana]
     Languages: [Java, Python, TypeScript]
     Databases: [Relational (SQL), MongoDB, DynamoDB, Elasticsearch/OpenSearch]

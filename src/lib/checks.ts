@@ -22,6 +22,11 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
     }
   }
 
+  // A skill with commas inside brackets must be quoted in YAML, or the list splits it: "AWS (Lambda" and "CloudTrail)".
+  for (const skill of Object.values(content.profile.skills.groups).flat()) {
+    if ((skill.match(/\(/g) ?? []).length !== (skill.match(/\)/g) ?? []).length) errors.push(`skill split at a comma (quote it in YAML): ${skill}`);
+  }
+
   // The full-time total counts months, so every full-time role needs its own YYYY-MM dates.
   for (const r of content.timeline.chapters.flatMap((ch) => ch.roles)) {
     if (r.type === 'full-time' && !(r.period && countable(r.period))) errors.push(`full-time role without month dates: ${r.id}`);

@@ -22,6 +22,11 @@ describe('content checks', () => {
     delete att.period;
     expect(checkContent(c).errors).toContain('full-time role without month dates: att-tdp');
   });
+  it('reject a skill the YAML list split at a comma inside brackets', () => {
+    const c = clone();
+    c.profile.skills.groups['Cloud/DevOps'] = ['Docker', 'AWS (Lambda', 'CloudTrail)'];
+    expect(checkContent(c).errors).toContain('skill split at a comma (quote it in YAML): AWS (Lambda');
+  });
   it('reject a role without a type', () => {
     const c = clone();
     delete c.timeline.chapters[0].roles[0].type;
