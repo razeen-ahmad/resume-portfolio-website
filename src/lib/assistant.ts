@@ -3,7 +3,7 @@
 // assistant connected to /mcp, so the chat is a proxy for the MCP. Opinionated guidance comes later.
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { ANSWER, OFF_TOPIC_REPLY } from './chat-config.ts';
+import { ANSWER, EMAIL, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
 import { callCostUsd, type Usage } from './cost.ts';
 import type { Content } from './schema.ts';
@@ -29,6 +29,9 @@ export const chatInstructions = (name: string) =>
     OFF_TOPIC_REPLY,
     '',
     'Write plain text: short paragraphs and "-" for bullets. No markdown: no headings, bold, tables or link syntax.',
+    // The MCP's instructions say "point to get_contact", which an AI assistant follows; a visitor can't.
+    "Visitors can't see your tools: never name a tool or describe how you looked something up. Where the " +
+      `instructions above say to point to get_contact, give his email address instead: ${EMAIL}.`,
   ].join('\n');
 
 export function chatTools(): Anthropic.Tool[] {

@@ -1,6 +1,6 @@
 // The site chat's fixed settings and wording, in one place. The Worker, the /ask page and the tests
 // all read them from here.
-const EMAIL = 'hello@razeenahmad.com';
+export const EMAIL = 'hello@razeenahmad.com';
 
 /** Razeen's words (2026-12-07). Claude is told to reply with exactly this too, so the page can tell it apart. */
 export const OFF_TOPIC_REPLY =

@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { answerQuestion, callMaxUsd, chatInstructions, chatTools, type MessagesClient } from '../src/lib/assistant.ts';
-import { ANSWER, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
+import { ANSWER, EMAIL, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 import { callCostUsd } from '../src/lib/cost.ts';
 import { toolResult, toolText } from '../src/lib/tool-results.ts';
@@ -44,6 +44,7 @@ describe('answer step', () => {
     expect(p.system).toBe(chatInstructions(content.profile.name));
     expect(p.system as string).toContain(serverInstructions(content.profile.name));
     expect(p.system as string).toContain(OFF_TOPIC_REPLY);
+    expect(p.system as string).toContain(`give his email address instead: ${EMAIL}`); // never "use get_contact" to a visitor
     expect(p.tools!.map((t) => (t as Anthropic.Tool).name)).toEqual(Object.keys(TOOLS));
     for (const t of p.tools as Anthropic.Tool[]) expect(t.description).toBe(TOOLS[t.name as keyof typeof TOOLS].forAgents);
     expect(p.messages).toEqual([{ role: 'user', content: 'Has Razeen used Python?' }]);
