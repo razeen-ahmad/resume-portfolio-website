@@ -97,7 +97,10 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
-      Claude Haiku 5.5 with the MCP's five tools, instructions and output. No question text stored. "Ask" is in the nav
+      Claude with the MCP's five tools, instructions and output: Sonnet 5.5 since 2026-12-07 (Razeen's call). On the same
+      9 eval cases Sonnet passed 23/27 against Haiku's 6/27, job postings 19/21 against 0/21, at about 15x the cost per
+      answer. The $1.50 cap stays: each Sonnet question reserves about $0.77 worst case, so one question runs at a time
+      and the chat pauses after about $0.73 of real spend. No question text stored. "Ask" is in the nav
       (Razeen, 2026-12-07: linked right away). The privacy page says what goes to TypeSafe AI, Anthropic and Turnstile,
       checked line by line against the code and their terms (2026-12-07). Razeen chose to launch with Jev and disclose
       that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.

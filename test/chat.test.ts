@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessagesClient } from '../src/lib/assistant.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
-import { ERROR_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../src/lib/chat-config.ts';
+import { ANSWER, ERROR_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../src/lib/chat-config.ts';
+import { PRICES } from '../src/lib/cost.ts';
 import { content } from '../src/lib/content.ts';
 import { JEV_URL } from '../src/lib/gate.ts';
 import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
@@ -114,8 +115,8 @@ describe('/api/chat', () => {
     const s = setup();
     const r = await json(await handleChat(ask(), ENV, s.deps));
     expect(r).toMatchObject({ status: 200, kind: 'answer', answer: 'Yes: he works on payments at Amazon.' });
-    const haiku = (4000 * 0.1 + 300 * 0.5) / 1e6;
-    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: expect.closeTo(haiku + (500 * 0.042) / 1e6, 12), reservedUsd: 0 });
+    const claude = (4000 * PRICES[ANSWER.model].input + 300 * PRICES[ANSWER.model].output) / 1e6;
+    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: expect.closeTo(claude + (500 * 0.042) / 1e6, 12), reservedUsd: 0 });
   });
 
   it('goes on to Claude when Jev fails, or has no key', async () => {

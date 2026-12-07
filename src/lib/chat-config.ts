@@ -19,8 +19,11 @@ export const EARLY_VERSION_NOTE =
 /** What a visitor may send. Job postings get pasted, so questions can be long. */
 export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars: 20_000 };
 
-/** The answering model and its caps. Each call's output, the tool rounds and the tools per round are all bounded. */
-export const ANSWER = { model: 'claude-haiku-5-5', maxTokens: 2000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'medium' } as const;
+/**
+ * The answering model and its caps. Each call's output, the tool rounds and the tools per round are all bounded.
+ * Sonnet since 2026-12-07 (Razeen's call): on the same 9 eval cases it passed 23/27 against Haiku's 6/27.
+ */
+export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 2000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'medium' } as const;
 
 /** Where the /ask page sends questions. A GET there returns whether the chat is on and the Turnstile site key. */
 export const CHAT_PATH = '/api/chat';

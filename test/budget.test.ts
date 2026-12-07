@@ -29,13 +29,15 @@ describe('worst case per question', () => {
     expect(sum).toBeCloseTo(expected, 12);
   });
 
-  it('is a few cents for a short question or a pasted posting', () => {
+  // CHAT_BUDGET_USD in wrangler.jsonc. Every valid question must fit under it, or the chat would refuse the
+  // biggest ones as "paused" even with nothing spent. Sonnet's worst case is about $0.77 for a short question.
+  const CAP_USD = 1.5;
+  it('fits under the total cap, even for the largest question allowed', () => {
     const short = answerMaxUsd('Razeen Ahmad', 'Has Razeen used Python?', []);
-    const posting = answerMaxUsd('Razeen Ahmad', 'x'.repeat(LIMITS.questionChars), []);
+    const largest = answerMaxUsd('Razeen Ahmad', '漢'.repeat(LIMITS.questionChars), []);
     expect(short).toBeGreaterThan(0.02);
-    expect(short).toBeLessThan(0.06);
-    expect(posting).toBeGreaterThan(short);
-    expect(posting).toBeLessThan(0.1);
+    expect(largest).toBeGreaterThan(short);
+    expect(largest).toBeLessThan(CAP_USD);
   });
 });
 

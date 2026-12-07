@@ -36,11 +36,11 @@ function fake(...replies: (Anthropic.Message | Error)[]) {
 const lastResults = (p: Anthropic.MessageCreateParamsNonStreaming) => p.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
 
 describe('answer step', () => {
-  it('sends Haiku the MCP instructions, the five tools as the MCP describes them, and the caps', async () => {
+  it('sends Claude the MCP instructions, the five tools as the MCP describes them, and the caps', async () => {
     const { client, sent } = fake(text('Yes.'));
     await answerQuestion(client, content, 'Has Razeen used Python?', [], NOW);
     const p = sent[0];
-    expect(p).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 2000, output_config: { effort: 'medium' } });
+    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 2000, output_config: { effort: 'medium' } });
     expect(p.system).toBe(chatInstructions(content.profile.name));
     expect(p.system as string).toContain(serverInstructions(content.profile.name));
     expect(p.system as string).toContain(OFF_TOPIC_REPLY);
