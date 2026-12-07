@@ -11,6 +11,8 @@ dist/
 .astro/
 .wrangler/
 generated/
+evals/results/
 resume/private.tex
 # Local-only working files, never committed
 .private/
+.DS_Store

@@ -81,5 +81,25 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 - [x] Public résumé PDF approved 2026-12-06: stress-test bullet added, per-role years kept under Earlier
       Experience, header shows the site and LinkedIn. The build fails if a site bullet is missing from the .tex
 - [ ] Chapter summaries (Razeen's, whenever he wants)
-- [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts
+- [ ] v2 step 0: the eval (`evals/`, built 2026-12-06). Razeen approves the cases, then a baseline run before
+      any project entries, then judge calibration: he labels 10 answers and revises the judge prompt until it agrees
+- [ ] v2 step 1: project entries for each major bullet, with Razeen supplying the facts. Order: the Amazon agent work
+      (meta-agent, investigation agent), then the other flagship bullets, then short entries for the rest. Per project:
+      1. Razeen gives the facts in his own words first; the agent asks for what's missing (context, what he did, results,
+         skills) and flags anything Amazon-internal (names, IDs, incident data) to reword in public terms.
+      2. The agent drafts the entry in the `Project` shape (`stress-testing` in `content/timeline.yaml` is the model);
+         Razeen approves the wording. Facts he has given already wait in `.private/pending-facts.md`.
+      3. One commit: the entry, the eval cases it changes (their "Record gap" comments in `evals/cases.yaml` and
+         `.private/evals/cases.yaml` say which), and the fact struck from `pending-facts.md`.
+      4. Measure before deploying: `npm run preview`, then `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`,
+         compared with the baseline run.
+      By-hand piece for this step: Razeen writes one entry himself end to end (the meta-agent is the natural one)
+- [ ] Citations (agreed 2026-12-06, not built): every claim gets a stable id and the URL of the page section that
+      shows it, alongside its `source` (where it came from). MCP results and chatbot answers link each fact; the
+      chatbot cites by id and code rejects an id that doesn't exist. Project points need project pages first
+- [ ] Chatbot job-fit verdict (decided 2026-12-06, option B, not built): the chatbot marks each of the posting's main
+      requirements on record, closest only, or not on record, citing claim ids; code writes the opening line from those
+      statuses ("On record: … Not on record: …"), so no fit rating or suggested other role can appear. Eval: `chatbot_only` rules
+- [ ] Search returns closest entries when nothing matches ("no direct match for X; closest: …"), through topic tags
+      Razeen controls (each a true relationship) plus embeddings: hybrid search. Design starts from his sketch
 - [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo

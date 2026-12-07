@@ -1,0 +1,131 @@
+// Runs the eval on a Claude subscription instead of the API, through headless Claude Code
+// (`claude -p`). Every call is a fresh session in an empty folder with none of Razeen's setup
+// loaded: no CLAUDE.md, settings or memory, and no built-in tools. Answers get only the site's MCP
+// server; the judge gets no tools at all.
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { ASSISTANT_SYSTEM_PROMPT, type Answer, type AskOptions, type ToolCall } from './answer.ts';
+import { JUDGE_INSTRUCTIONS, JudgeOutput, judgePrompt, matchVerdicts, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
+import type { Usage } from './cost.ts';
+
+const SERVER = 'razeenahmad';
+// Claude Code rejects a schema that names its draft, so the $schema line is left out.
+const { $schema: _draft, ...JUDGE_SCHEMA } = z.toJSONSchema(JudgeOutput);
+
+/** The subscription has started billing extra usage (or hit its limit). The run stops instead of spending. */
+export class UsageLimitError extends Error {}
+
+// Loose on purpose: these are Claude Code's stream-json events, and only the fields read below matter.
+export type CliEvent = { type: string; subtype?: string } & Record<string, any>;
+
+let folder: string | undefined;
+const emptyFolder = () => (folder ??= mkdtempSync(join(tmpdir(), 'razeen-eval-')));
+
+// A nested session (when run from inside Claude Code) would otherwise inherit the parent's session settings.
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$)/.test(k)));
+
+function runClaude(args: string[], stdin: string, timeoutMs: number): Promise<CliEvent[]> {
+  const base = ['-p', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '', '--output-format', 'stream-json', '--verbose'];
+  return new Promise((resolve, reject) => {
+    const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error(`claude -p took longer than ${timeoutMs / 1000}s`));
+    }, timeoutMs);
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const events = out.split('\n').flatMap((line) => {
+        try {
+          return [JSON.parse(line) as CliEvent];
+        } catch {
+          return [];
+        }
+      });
+      try {
+        checkUsage(events);
+        if (!events.some((e) => e.type === 'result')) throw new Error(`claude -p exited ${code} with no result: ${err.slice(0, 300)}`);
+        resolve(events);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    child.stdin.end(stdin);
+  });
+}
+
+export function checkUsage(events: CliEvent[]) {
+  for (const e of events.filter((e) => e.type === 'rate_limit_event')) {
+    const info = e.rate_limit_info ?? {};
+    if (info.isUsingOverage) throw new UsageLimitError('the subscription is now billing extra usage');
+    if (info.status && info.status !== 'allowed' && info.status !== 'allowed_warning') throw new UsageLimitError(`subscription limit: ${info.status}`);
+  }
+}
+
+function result(events: CliEvent[]): CliEvent {
+  const r = events.findLast((e) => e.type === 'result')!;
+  if (r.is_error || r.subtype !== 'success') throw new Error(`claude -p failed: ${r.subtype} ${r.api_error_status ?? ''} ${String(r.result ?? '').slice(0, 200)}`);
+  return r;
+}
+
+function usageOf(r: CliEvent, model: string): Usage {
+  const u = r.modelUsage?.[model];
+  if (!u) throw new Error(`no usage for ${model}; models used: ${Object.keys(r.modelUsage ?? {}).join(', ')}`);
+  return { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cache_creation_input_tokens: u.cacheCreationInputTokens, cache_read_input_tokens: u.cacheReadInputTokens };
+}
+
+/** Builds an Answer from one session's events. Pure, so it is unit-tested on recorded events. */
+export function answerFromEvents(events: CliEvent[], model: string): Answer {
+  const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
+  const status = init?.mcp_servers?.find((s: { name: string }) => s.name === SERVER)?.status;
+  if (status !== 'connected') throw new Error(`MCP server ${SERVER} was ${status ?? 'missing'}`);
+  const blocks = (role: string) => events.filter((e) => e.type === role).flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : []));
+  const failed = new Map<string, boolean>(blocks('user').filter((b) => b.type === 'tool_result').map((b) => [b.tool_use_id, Boolean(b.is_error)]));
+  const prefix = `mcp__${SERVER}__`;
+  const toolCalls: ToolCall[] = blocks('assistant')
+    .filter((b) => b.type === 'tool_use')
+    .map((b) => ({ name: String(b.name).replace(prefix, ''), input: b.input, isError: failed.get(b.id) ?? null }));
+  const r = result(events);
+  return {
+    text: String(r.result ?? '').trim(),
+    toolCalls,
+    model: init?.model ?? 'unknown',
+    stopReason: r.stop_reason ?? null,
+    usage: usageOf(r, model),
+    latencyMs: r.duration_ms,
+    costUsd: r.total_cost_usd,
+    trace: events.filter((e) => e.type === 'assistant' || e.type === 'user' || e.type === 'result'),
+  };
+}
+
+export async function askWithClaudeCode(prompt: string, o: AskOptions): Promise<Answer> {
+  const mcp = JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: o.mcpUrl } } });
+  const events = await runClaude(
+    ['--model', o.model, '--effort', o.effort, '--mcp-config', mcp, '--allowedTools', `mcp__${SERVER}`, '--system-prompt', ASSISTANT_SYSTEM_PROMPT],
+    prompt,
+    o.timeoutMs,
+  );
+  return answerFromEvents(events, o.model);
+}
+
+export async function judgeWithClaudeCode(input: JudgeInput, o: JudgeOptions): Promise<JudgeResult> {
+  const events = await runClaude(
+    ['--model', o.model, '--effort', o.effort, '--system-prompt', JUDGE_INSTRUCTIONS, '--json-schema', JSON.stringify(JUDGE_SCHEMA)],
+    judgePrompt(input),
+    o.timeoutMs,
+  );
+  const r = result(events);
+  const parsed = JudgeOutput.parse(r.structured_output);
+  const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
+  return { verdicts: matchVerdicts(input, parsed.verdicts), model: init?.model ?? 'unknown', usage: usageOf(r, o.model), latencyMs: r.duration_ms, costUsd: r.total_cost_usd };
+}

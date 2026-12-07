@@ -5,6 +5,6 @@
     "resolveJsonModule": true,
     "types": ["@cloudflare/workers-types"]
   },
-  "include": [".astro/types.d.ts", "src", "scripts", "test"],
+  "include": [".astro/types.d.ts", "src", "scripts", "test", "evals"],
   "exclude": ["dist", "node_modules"]
 }

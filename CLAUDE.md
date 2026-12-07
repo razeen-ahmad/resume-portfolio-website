@@ -19,11 +19,18 @@ See PLAN.md for the thesis, phases and open items.
   (MCP tool text for both the server and the /mcp page), `schema.ts` and `checks.ts` (content rules).
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
+- `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
+  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `judge`,
+  `cost`, `report`, run by `run.ts`. Results stay local in `evals/results/`.
 
 ## Commands (Node 22: `nvm use`)
 - `npm run dev`: site at localhost:4321 (no /mcp)
 - `npm run preview`: the real Worker, site and /mcp, at localhost:8787
-- `npm test`: content checks and MCP tests
+- `npm test`: content checks, MCP and eval unit tests (no API calls)
+- `npm run eval`: asks Claude each eval question with the live MCP attached, grades the answers, writes
+  `evals/results/<run>/report.md` and `review.md`. Runs on Razeen's Claude subscription through headless Claude
+  Code and stops before it would bill extra usage; `--backend api` bills the API instead. `--only`, `--reps`, `--model`, `--mcp-url http://localhost:8787/mcp` (your local content via `npm run preview`,
+  before deploying). Cases' `chatbot_only` rules wait for the v2 chatbot; only `judge` rules grade the MCP
 - `npx astro check`: types
 - `npm run resume`: website PDF → `public/resume.pdf` (needs `brew install tectonic`); `npm run resume:private`:
   your own copy with phone, in `resume/`. `npm run build` includes the website PDF.

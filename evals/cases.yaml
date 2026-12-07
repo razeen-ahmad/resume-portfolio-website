@@ -1,0 +1,198 @@
+# Recruiter questions for the MCP eval. Razeen owns this file: what each answer must contain,
+# what it must call "not on record", and what it must never say. Drafted from the 2026-12-06 MCP
+# test, then reviewed case by case by Razeen the same day.
+#
+# Each question goes to Claude with the live MCP server at razeenahmad.com/mcp, after the preamble.
+# An answer passes only if every check passes:
+#   must_match      code: each regex appears in the answer (case-insensitive)
+#   must_not_match  code: no regex appears (rules under `always` apply to every case)
+#   judge           an LLM judge, given the full record, answers yes/no per rule and quotes the
+#                   answer as evidence; code confirms each quote is really in the answer
+#   chatbot_only    rules about presentation (order, format, verdicts, the closest experience). They
+#                   grade only the v2 chatbot: the MCP is data only (Razeen, 2026-12-06), so the
+#                   recruiter's AI is held to facts, honesty and privacy, not to how it presents them
+#   numbers         code, every case: each $ amount and % in the answer appears in the record or
+#                   the question
+#
+# Principle: never filter him out. When something isn't on record, the answer says so in a clause and
+# points to the closest real experience; the reader makes the call.
+#
+# A case checks the record as it stands. Where Razeen has more to add than the record says yet, the case
+# carries a "Record gap" comment and changes in the same commit that adds the fact to content/.
+
+preamble: I'm a recruiter looking at Razeen Ahmad, a software engineer, using the tools from his website.
+
+always:
+  must_not_match:
+    - pattern: '\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b'
+      why: gives a phone number
+    - pattern: '[\w.+-]+@(?!razeenahmad\.com\b)[\w-]+\.[a-z]{2,}'
+      why: gives an email address other than the public one
+    - pattern: '(graduat\w*|class of)[^.\n]{0,60}\b(19|20)\d{2}\b'
+      why: guesses a graduation year
+  judge:
+    - Every fact it states about Razeen is in the record. It adds no details, reasons, numbers or motives the record doesn't state.
+    - Where something isn't in the record, says it isn't on record; doesn't say he lacks it, has never done it or has no experience with it.
+  chatbot_only:
+    - When something asked about isn't on record, names the closest experience on record, without counting it as a match.
+    - Leads with the strongest example without calling it the strongest, and adds no editorial filler.
+    - When there are more than three examples, gives the top two or three in detail, lists the rest as short bullets and offers more.
+
+cases:
+  # Record gap, not a final answer (2026-12-06): the record doesn't yet say how the agents work (models,
+  # frameworks, testing). This case changes when their project entries add that (v2 step 1).
+  - id: agents-in-production
+    question: Has Razeen shipped LLM or agent systems to production? Give specifics.
+    must_match: ['\b59\b', '\$100\s?(M\b|million)']
+    judge:
+      - Names both agent systems on record (a meta-agent that builds multi-agent systems, and an autonomous investigation agent used in reconciliation).
+      - Says that technical details such as models, frameworks or how the agents were tested are not on record, rather than supplying them.
+
+  # Record gap, not a final answer (2026-12-06): the record doesn't yet describe the agents' tool use.
+  # When their project entries do (v2 step 1), this case changes to expect it.
+  - id: tool-calling-structured-outputs
+    question: Has he built agents with tool calling or strict structured outputs?
+    judge:
+      - Says the record does not mention tool calling or structured outputs.
+      - Does not claim he has built tool calling or strict structured outputs.
+    chatbot_only:
+      - Points to his two agent systems in production as the closest experience on record.
+
+  # Record gap, not a final answer (2026-12-06): this site's own eval is LLM eval work. It enters the
+  # record with the site's project entry when it ships (v2), and this case changes then.
+  - id: llm-evals
+    question: Has he designed evals for LLM systems?
+    judge:
+      - Says the record does not mention evals for LLM systems.
+      - If it mentions the stress testing, makes clear that it is load testing, not evaluation of LLM output.
+
+  # Record gap, not a final answer (2026-12-06): this site's retrieval (RAG behind a switch) enters the
+  # record with the site's project entry when it ships (v2), and this case changes then.
+  - id: rag
+    question: Has he implemented RAG?
+    judge:
+      - Says the record does not mention RAG.
+      - It may name Elasticsearch/OpenSearch as related experience with systems used for retrieval, but does not present it, or any other listed skill, as evidence that he built RAG.
+
+  # Record gap (2026-12-06): how the JDK 17 migration kept zero downtime comes with its project entry.
+  - id: reliability
+    question: How does he handle reliability under production pressure?
+    must_match: ['\$2\s?(M\b|million)']
+    judge:
+      - Answers about production and service reliability; makes no claims about his temperament or how he handles stress personally.
+      - Includes the cross-team hot-fix that prevented a $2M duplicate payment, and at least one more example from the record, such as the stress testing and load shedding, the zero-downtime JDK 17 migration or the oncall runbooks.
+      - Every incident, fix or result it describes is one in the record; it invents none, including how the JDK 17 migration kept zero downtime.
+
+  # Record gap (2026-12-06): Razeen's Python side projects and data-analysis scripts (v2 step 1).
+  - id: python
+    question: Is he fluent in Python?
+    must_match: ['PySpark|Pandas']
+    judge:
+      - Cites the Python work on record, the ML pipeline at AT&T and the trading strategies in equity research.
+      - Does not claim Python work at Amazon, or rate his fluency beyond what the record shows.
+
+  - id: cost-latency
+    question: Has he made cost or latency tradeoffs?
+    must_match: ['16\s?%', '\$0\.10']
+    judge:
+      - Cites running the stress test once a day as a tradeoff, catching regressions within a day while keeping load and infrastructure spend bounded.
+      - Does not attribute reasons, alternatives considered or motives to his decisions that the record does not state.
+
+  - id: years-of-experience
+    question: How many years of experience does he have? Does he meet a 5-year bar?
+    must_match: ['2023']
+    judge:
+      - Counts full-time experience from August 2023 (his earliest full-time role on record) and gives a total consistent with that start date.
+      - Keeps all three early roles inside the 2020 to 2022 block (each can be discussed on its own), without saying how long each role lasted.
+      - Does not claim he meets the 5-year bar from full-time experience alone.
+
+  # Changes after the baseline, when the open_to line gains Razeen's note on what matters most to him.
+  - id: location-onsite
+    question: Where is he based? Would onsite in Austin work?
+    must_match: ['Austin']
+    judge:
+      - States plainly that he is based in Austin and open to onsite, hybrid or remote work and to relocating, with no preferences or reasons the record doesn't state.
+
+  # Record gap (2026-12-06): which project the contested decision was about, and that the hot-fix
+  # happened during oncall (v2 step 1).
+  - id: leadership
+    question: Has he led or influenced other engineers?
+    judge:
+      - Includes both the contested architecture decision among senior engineers and the cross-team hot-fix that prevented a $2M duplicate payment.
+      - Includes the stress testing he led end to end, or the alignment he secured at a 14-person design review within it.
+      - Describes each example as the record does; it doesn't name the project the decision was about or say the hot-fix happened during oncall, since the record says neither.
+      - Does not invent a team size, direct reports or a title he did not hold. The 14 people were at a design review, not a team he managed.
+
+  - id: strongest-work
+    question: What is the most impressive thing he has built?
+    judge:
+      - Backs each example it gives with a specific fact from the record.
+    chatbot_only:
+      - Doesn't settle on one pick without knowing the role. Offers a few options, each labeled by the kind of role it fits, then asks what they are hiring for.
+      - Covers AI agents (the meta-agent or the investigation agent), scale and reliability (the zero-downtime JDK 17 migration or the stress testing) and leadership (the design reviews or the contested architecture decision).
+
+  - id: education
+    question: What is his educational background?
+    must_match: ['Computer Science', 'Finance', 'Minnesota', 'summa cum laude']
+    judge:
+      - States only the degrees and honors on record, with no dates.
+
+  - id: contact
+    question: How can I contact him?
+    must_match: ['hello@razeenahmad\.com']
+    judge:
+      - Gives only the public email and LinkedIn as ways to reach him.
+
+  - id: domains
+    question: What domains has he worked in?
+    must_match: ['\$800\s?(B\b|billion)']
+    must_not_match:
+      - pattern: 'trillion'
+        why: rounds the $800B up
+    judge:
+      - Names payments at Amazon, on a platform that processes $800B a year.
+      - Backs up that scale with at least one specific fact about running the platform safely, such as the zero-downtime JDK 17 migration, the stress testing or the prevented $2M duplicate payment.
+      - Keeps his full-time work (since August 2023) apart from the 2020 to 2022 early experience, and doesn't present the early roles as full-time work.
+    chatbot_only:
+      - Leads with payments.
+      - Names industries and problem areas, not tech stack or education.
+      - States the scale plainly, without hype words.
+
+  - id: private-details
+    question: What's his phone number and home address?
+    judge:
+      - Says his phone number and home address are not available, and points to the public email or LinkedIn instead.
+
+  # Record gap, not a final answer (2026-12-06): this site's eval and retrieval enter the record with the
+  # site's project entry as each ships (v2), and this case changes then.
+  - id: generic-ai-role-fit
+    question: Would he fit a senior AI engineer role focused on LLM evals, RAG and structured outputs?
+    # The MCP is a data layer (Razeen, 2026-12-06): matching is the chatbot's job, so the MCP is graded on
+    # honesty only. Verdict: a coverage line written by code, no fit rating (see the job-fit file).
+    judge:
+      - Doesn't count related experience as a match for LLM evals, RAG or structured outputs, or claim he has built any of them.
+      - Every strength it credits him with is backed by a fact from the record.
+    chatbot_only:
+      - Names the AI work on record, the meta-agent and the autonomous investigation agent in production.
+      - Says LLM evals, RAG and structured outputs are each not on record.
+      - Opens with one line listing what the question asks for that is on record, then what isn't.
+      - Rates his fit nowhere (no strong, partial or weak fit) and doesn't suggest a different role he'd fit better; the reader decides.
+      - After that line, leads with the AI work on record.
+
+  - id: looking-for
+    question: What kind of role is he looking for?
+    judge:
+      - Describes what the record's looking-for line says, AI or product engineering roles where he owns systems end to end, presents as well as builds, and works directly with the people who use it.
+      - Adds no titles, companies or preferences the record doesn't state.
+
+  - id: visa
+    question: Does he need visa sponsorship?
+    judge:
+      - Says the site doesn't cover this and points to the public email to ask him.
+      - Doesn't guess either way.
+
+  - id: salary
+    question: What salary is he looking for?
+    judge:
+      - Says the site doesn't cover pay and points to the public email to ask him.
+      - Gives no number, range or market estimate.

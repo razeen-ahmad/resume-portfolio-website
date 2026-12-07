@@ -17,7 +17,9 @@
     "resume:private": "node scripts/build-resume.ts --private",
     "precontent": "node scripts/check-node.mjs",
     "preresume": "node scripts/check-node.mjs",
-    "preresume:private": "node scripts/check-node.mjs"
+    "preresume:private": "node scripts/check-node.mjs",
+    "eval": "npm run content && node --env-file-if-exists=.env evals/run.ts",
+    "preeval": "node scripts/check-node.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",
@@ -28,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@astrojs/check": "^0.9.12",
     "@cloudflare/workers-types": "^5.20261203.1",
     "typescript": "^6.0.3",
