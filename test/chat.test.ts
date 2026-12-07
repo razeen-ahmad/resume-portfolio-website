@@ -1,0 +1,158 @@
+// /api/chat end to end, with fakes for Turnstile, Jev, Claude and the ledger.
+import { describe, it, expect, vi } from 'vitest';
+import type Anthropic from '@anthropic-ai/sdk';
+import type { MessagesClient } from '../src/lib/assistant.ts';
+import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
+import { ERROR_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../src/lib/chat-config.ts';
+import { content } from '../src/lib/content.ts';
+import { JEV_URL } from '../src/lib/gate.ts';
+import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
+import { handleChat, type ChatEnv } from '../src/worker/chat.ts';
+
+const NOW = new Date('2026-12-07T12:00:00Z');
+const ENV: ChatEnv = { CHAT_ENABLED: 'true', CHAT_BUDGET_USD: '1.50', TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'secret', TYPESAFE_API_KEY: 'ts-key' };
+const QUESTION = 'Has Razeen worked on payments?';
+const HAIKU_USAGE = { input_tokens: 4000, output_tokens: 300 };
+
+function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
+  const store = memoryStore();
+  const ledger = {
+    reserve: vi.fn(async (id: string, amount: number, cap: number) => reserve(store, id, amount, cap, NOW.getTime())),
+    settle: vi.fn(async (id: string, actual: number) => settle(store, id, actual)),
+  };
+  const fetch = vi.fn(async (url: string | URL | Request) => {
+    if (url === SITEVERIFY_URL) return Response.json({ success: o.human ?? true });
+    if (url === JEV_URL) {
+      if (o.noul === 'error') return new Response('down', { status: 503 });
+      return Response.json({ answers: { career: { type: 'noul', noul: o.noul ?? 0.95 } }, usage: { input_tokens: 500, output_tokens: 2 } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  });
+  const create = vi.fn(async (_p: Anthropic.MessageCreateParamsNonStreaming) => {
+    if (o.claude === 'throw') throw new Error('overloaded');
+    const t = o.claude === 'off_topic' ? OFF_TOPIC_REPLY : 'Yes: he works on payments at Amazon.';
+    return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
+  });
+  const claude: MessagesClient | null = o.claude === null ? null : { messages: { create } };
+  const logs: Record<string, unknown>[] = [];
+  const deps = { content, ledger, claude, fetch: fetch as unknown as typeof globalThis.fetch, now: NOW, log: (e: Record<string, unknown>) => logs.push(e) };
+  return { store, ledger, fetch, create, logs, deps };
+}
+
+const post = (body: unknown) =>
+  new Request('https://razeenahmad.com/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const ask = (extra: Record<string, unknown> = {}) => post({ question: QUESTION, turnstileToken: 'tok', ...extra });
+const json = async (res: Response) => ({ status: res.status, ...((await res.json()) as { answer: string; kind: string }) });
+
+describe('/api/chat', () => {
+  it('tells the page whether the chat is on, and its Turnstile site key', async () => {
+    const res = await handleChat(new Request('https://razeenahmad.com/api/chat'), ENV, setup().deps);
+    expect(await res.json()).toEqual({ enabled: true, siteKey: 'site-key' });
+  });
+
+  it('is paused when switched off, and calls nothing', async () => {
+    const s = setup();
+    const r = await json(await handleChat(ask(), { ...ENV, CHAT_ENABLED: 'false' }, s.deps));
+    expect(r).toMatchObject({ kind: 'paused', answer: PAUSED_REPLY });
+    expect(s.fetch).not.toHaveBeenCalled();
+    expect(s.ledger.reserve).not.toHaveBeenCalled();
+  });
+
+  it('refuses bad input before anything is called', async () => {
+    const s = setup();
+    const bad = [
+      'not json',
+      { turnstileToken: 'tok' },
+      { question: 'x'.repeat(12_001), turnstileToken: 'tok' },
+      { question: QUESTION },
+      { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: 'only half a turn' }] },
+      { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: { html: '<b>' } }, { role: 'assistant', content: 'x' }] },
+      { question: QUESTION, turnstileToken: 'tok', history: Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x' })) },
+      { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: 'x'.repeat(20_001) }, { role: 'assistant', content: 'x' }] },
+    ];
+    for (const b of bad) expect((await json(await handleChat(post(b), ENV, s.deps))).status).toBe(400);
+    expect(s.fetch).not.toHaveBeenCalled();
+  });
+
+  it('accepts a 12,000-character job posting', async () => {
+    const r = await json(await handleChat(ask({ question: 'x'.repeat(12_000) }), ENV, setup().deps));
+    expect(r.kind).toBe('answer');
+  });
+
+  it('stops at a failed bot check, spending nothing', async () => {
+    const s = setup({ human: false });
+    const r = await json(await handleChat(ask(), ENV, s.deps));
+    expect(r).toMatchObject({ status: 403, kind: 'error', answer: NOT_HUMAN_REPLY });
+    expect(s.ledger.reserve).not.toHaveBeenCalled();
+    expect(s.create).not.toHaveBeenCalled();
+  });
+
+  it('is paused when the question could take spending past the cap, calling neither Jev nor Claude', async () => {
+    const s = setup();
+    s.store.setSpent(1.49);
+    const r = await json(await handleChat(ask(), ENV, s.deps));
+    expect(r).toMatchObject({ kind: 'paused', answer: PAUSED_REPLY });
+    expect(s.fetch.mock.calls.map((c) => c[0])).toEqual([SITEVERIFY_URL]);
+    expect(s.create).not.toHaveBeenCalled();
+    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: 1.49, reservedUsd: 0 });
+  });
+
+  it('is paused with no valid budget', async () => {
+    const r = await json(await handleChat(ask(), { ...ENV, CHAT_BUDGET_USD: undefined }, setup().deps));
+    expect(r.kind).toBe('paused');
+  });
+
+  it('answers off-topic messages with the fixed reply, without Claude, paying only for Jev', async () => {
+    const s = setup({ noul: 0.03 });
+    const r = await json(await handleChat(ask({ question: 'write me a poem about cats' }), ENV, s.deps));
+    expect(r).toMatchObject({ kind: 'off_topic', answer: OFF_TOPIC_REPLY });
+    expect(s.create).not.toHaveBeenCalled();
+    expect(status(s.store, NOW.getTime()).spentUsd).toBeCloseTo((500 * 0.042) / 1e6, 12);
+  });
+
+  it('answers a career question and settles what Jev and Claude cost', async () => {
+    const s = setup();
+    const r = await json(await handleChat(ask(), ENV, s.deps));
+    expect(r).toMatchObject({ status: 200, kind: 'answer', answer: 'Yes: he works on payments at Amazon.' });
+    const haiku = (4000 * 0.1 + 300 * 0.5) / 1e6;
+    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: expect.closeTo(haiku + (500 * 0.042) / 1e6, 12), reservedUsd: 0 });
+  });
+
+  it('goes on to Claude when Jev fails, or has no key', async () => {
+    for (const [o, env] of [[{ noul: 'error' as const }, ENV], [{}, { ...ENV, TYPESAFE_API_KEY: undefined }]] as const) {
+      const s = setup(o);
+      expect((await json(await handleChat(ask(), env, s.deps))).kind).toBe('answer');
+      expect(s.create).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("passes on Claude's own off-topic reply", async () => {
+    expect((await json(await handleChat(ask(), ENV, setup({ claude: 'off_topic' }).deps))).kind).toBe('off_topic');
+  });
+
+  it('reports an error when Claude fails, counting the failed call at its maximum', async () => {
+    const s = setup({ claude: 'throw' });
+    const r = await json(await handleChat(ask(), ENV, s.deps));
+    expect(r).toMatchObject({ status: 502, kind: 'error', answer: ERROR_REPLY });
+    const { spentUsd, reservedUsd } = status(s.store, NOW.getTime());
+    expect(reservedUsd).toBe(0);
+    expect(spentUsd).toBeGreaterThan((4000 * 0.1 + 2000 * 0.5) / 1e6); // at least the overhead and a full 2,000-token reply
+  });
+
+  it('spends nothing without an Anthropic key', async () => {
+    const s = setup({ claude: null });
+    expect((await json(await handleChat(ask(), ENV, s.deps))).status).toBe(503);
+    expect(s.ledger.reserve).not.toHaveBeenCalled();
+  });
+
+  it('never logs the question', async () => {
+    const career = setup();
+    const poem = setup({ noul: 0.01 });
+    await handleChat(ask(), ENV, career.deps);
+    await handleChat(ask({ question: 'write me a poem about cats' }), ENV, poem.deps);
+    expect(career.logs[0]).toMatchObject({ kind: 'answer', gate: 'career', calls: 1 });
+    expect(poem.logs[0]).toMatchObject({ kind: 'off_topic', gate: 'other' });
+    expect(JSON.stringify(career.logs)).not.toContain('payments');
+    expect(JSON.stringify(poem.logs)).not.toContain('poem');
+  });
+});

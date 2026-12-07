@@ -22,6 +22,8 @@ h1 { font-size: 1.75rem; line-height: 1.25; margin: 1rem 0 .5rem; letter-spacing
 h2 { font-size: 1.1rem; margin-top: 2.5rem; }
 h2::before { content: "## "; content: "## " / ""; color: var(--muted); }
 h3 { font-size: 1rem; margin: 0; }
+h3.sub { margin-top: 1.5rem; }
+h3.sub + ul { margin-top: .25rem; }
 h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
 .muted { color: var(--muted); }
 
@@ -58,3 +60,17 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
   h2::before { content: none; }
   h2 { margin-top: 1rem; border-bottom: 1px solid #999; }
 }
+
+/* The /ask chat. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ask textarea { width: 100%; font: inherit; padding: .6rem .75rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 0; resize: vertical; }
+.ask textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ask-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; }
+.ask-note { font-size: .85rem; }
+.button:disabled, .button:disabled:hover { opacity: .5; cursor: default; background: var(--text); border-color: var(--text); color: var(--bg); }
+.turn { margin: 1.5rem 0; }
+.turn .q { font-family: var(--mono); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.turn .q::before { content: "> "; content: "> " / ""; color: var(--muted); }
+.turn .a { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--line); }
+.turn .a[data-kind="pending"] { color: var(--muted); }
+.turn .a[data-kind="off_topic"], .turn .a[data-kind="paused"], .turn .a[data-kind="error"] { color: var(--muted); }

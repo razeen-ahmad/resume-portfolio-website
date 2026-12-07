@@ -5,7 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import type { Effort } from './answer.ts';
-import type { Usage } from './cost.ts';
+import type { Usage } from '../src/lib/cost.ts';
 
 // Razeen revises this during calibration, until the judge agrees with his own labels.
 export const JUDGE_INSTRUCTIONS = `You grade one answer written by an AI assistant. A recruiter asked a question about Razeen Ahmad, and the assistant answered using tools over Razeen's career record. The full record is in <record>; it is the only source of truth about Razeen.

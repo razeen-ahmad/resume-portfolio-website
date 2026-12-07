@@ -2,7 +2,7 @@
 import type { CheckResult } from './checks.ts';
 import type { ToolCall } from './answer.ts';
 import type { RuleVerdict } from './judge.ts';
-import type { Usage } from './cost.ts';
+import type { Usage } from '../src/lib/cost.ts';
 
 export interface Row {
   case: string;

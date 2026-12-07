@@ -17,18 +17,26 @@ See PLAN.md for the thesis, phases and open items.
   or text between consumers: if a second place needs it, extract it into a module first.
 - Today: `config.ts` (site URL), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
   built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
-  and where it's used), `search.ts`, `tools.ts` (MCP tool text for both the server and the /mcp page), `schema.ts`
-  and `checks.ts` (content rules).
+  and where it's used), `search.ts`, `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
+  page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
+  and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat).
+- The chat (`/ask` → `POST /api/chat`, handled by `src/worker/chat.ts`): `chat-config.ts` (its wording, limits and
+  model caps), `chat-request.ts` (what a request may hold), `turnstile.ts` (bot check), `budget.ts` (the spending
+  cap's rules; the ledger itself is the `ChatBudget` Durable Object in `src/worker/budget.ts`), `gate.ts` (Jev's topic
+  check: Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools). Never log or store a
+  question's text.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
   the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `judge`,
-  `cost`, `report`, run by `run.ts`. Results stay local in `evals/results/`.
+  `report`, run by `run.ts` (prices in `src/lib/cost.ts`). Results stay local in `evals/results/`.
 
 ## Commands (Node 22: `nvm use`)
 - `npm run dev`: site at localhost:4321 (no /mcp)
-- `npm run preview`: the real Worker, site and /mcp, at localhost:8787
-- `npm test`: content checks, MCP and eval unit tests (no API calls)
+- `npm run preview`: the real Worker, site, /mcp and the chat, at localhost:8787. It swaps in Cloudflare's always-pass
+  Turnstile test keys, since the real site key works only on razeenahmad.com. The chat's API keys come from
+  `.dev.vars` (gitignored; Razeen's to fill, never read it); without them the chat answers with an error and spends nothing
+- `npm test`: content checks, MCP, chat and eval unit tests (no API calls)
 - `npm run eval`: asks Claude each eval question with the live MCP attached, grades the answers, writes
   `evals/results/<run>/report.md` and `review.md`. Runs on Razeen's Claude subscription through headless Claude
   Code and stops before it would bill extra usage; `--backend api` bills the API instead. `--only`, `--reps`, `--model`, `--mcp-url http://localhost:8787/mcp` (your local content via `npm run preview`,

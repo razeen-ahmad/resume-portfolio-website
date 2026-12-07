@@ -1,0 +1,165 @@
+---
+// The site's chat. It asks /api/chat (src/worker/chat.ts), which answers from the same content and
+// tools as the MCP server. The Worker hands this page its Turnstile site key, so the key can differ
+// between razeenahmad.com and local preview without a rebuild.
+import Base from '../layouts/Base.astro';
+import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
+---
+<Base title="Ask" description="Ask about my work, skills and projects, or paste a job posting.">
+  <h1>Ask about my work</h1>
+  <p>
+    Ask about my work, skills and projects, or paste a job posting to see how I fit. It answers from the same
+    information as the <a href="/mcp/">MCP server</a>.
+  </p>
+
+  <section id="turns" class="turns" aria-live="polite"></section>
+
+  <form id="ask-form" class="ask">
+    <label for="question" class="visually-hidden">Your question</label>
+    <textarea id="question" rows="4" maxlength={LIMITS.questionChars} required placeholder="Has he worked with distributed systems?"></textarea>
+    <div class="ask-row">
+      <button type="submit" class="button" id="send" disabled>Ask</button>
+      <span id="status" class="muted" role="status">Loading…</span>
+    </div>
+    <div id="turnstile"></div>
+    <p class="muted ask-note">{EARLY_VERSION_NOTE}</p>
+  </form>
+</Base>
+
+<script>
+  import { CHAT_PATH, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
+  import type { ChatMessage } from '../lib/chat-request.ts';
+
+  interface Turnstile {
+    render(el: string, opts: Record<string, unknown>): string;
+    reset(id: string): void;
+  }
+  const w = window as unknown as { turnstile?: Turnstile; onTurnstileLoad?: () => void };
+
+  const form = document.getElementById('ask-form') as HTMLFormElement;
+  const box = document.getElementById('question') as HTMLTextAreaElement;
+  const send = document.getElementById('send') as HTMLButtonElement;
+  const status = document.getElementById('status')!;
+  const turns = document.getElementById('turns')!;
+  const history: ChatMessage[] = [];
+  let busy = false;
+
+  // Turnstile tokens are single-use: take one per question, then reset the widget for the next.
+  let token: string | null = null;
+  let waiting: ((t: string) => void) | null = null;
+  let widget: string | undefined;
+  function onToken(t: string) {
+    if (waiting) {
+      const give = waiting;
+      waiting = null;
+      give(t);
+    } else {
+      token = t;
+    }
+  }
+  function takeToken(): Promise<string> {
+    const t = token;
+    token = null;
+    return t ? Promise.resolve(t) : new Promise((resolve) => (waiting = resolve));
+  }
+
+  async function start() {
+    let config: { enabled?: boolean; siteKey?: string | null };
+    try {
+      config = await (await fetch(CHAT_PATH)).json();
+    } catch {
+      status.textContent = LOAD_FAILED_REPLY;
+      return;
+    }
+    if (!config.enabled || !config.siteKey) {
+      status.textContent = PAUSED_REPLY;
+      return;
+    }
+    w.onTurnstileLoad = () => {
+      widget = w.turnstile!.render('#turnstile', {
+        sitekey: config.siteKey,
+        action: 'ask',
+        appearance: 'interaction-only',
+        callback: onToken,
+        'expired-callback': () => (token = null),
+        'error-callback': () => {
+          status.textContent = NOT_HUMAN_REPLY;
+        },
+      });
+    };
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+    script.async = true;
+    document.head.appendChild(script);
+    status.textContent = '';
+    send.disabled = false;
+  }
+
+  function addTurn(question: string) {
+    const turn = document.createElement('div');
+    turn.className = 'turn';
+    const q = document.createElement('p');
+    q.className = 'q';
+    q.textContent = question;
+    const a = document.createElement('div');
+    a.className = 'a';
+    a.dataset.kind = 'pending';
+    a.textContent = 'Thinking…';
+    // appendChild, not append: the Workers types redefine Element.append for HTMLRewriter.
+    turn.appendChild(q);
+    turn.appendChild(a);
+    turns.appendChild(turn);
+    return a;
+  }
+
+  // Keep whole recent turns, within the limits /api/chat accepts.
+  function remember(question: string, answer: string) {
+    history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
+    const chars = () => history.reduce((n, m) => n + m.content.length, 0);
+    while (history.length > LIMITS.historyMessages || (history.length && chars() > LIMITS.historyChars)) history.splice(0, 2);
+  }
+
+  async function ask() {
+    const question = box.value.trim();
+    if (!question || busy) return;
+    busy = true;
+    send.disabled = true;
+    const answerEl = addTurn(question);
+    let kind = 'error';
+    let answer = ERROR_REPLY;
+    try {
+      const turnstileToken = await takeToken();
+      const pending = fetch(CHAT_PATH, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ question, history, turnstileToken }),
+      });
+      if (widget) w.turnstile!.reset(widget); // ready the next token while this answer is written
+      const data = (await (await pending).json()) as { answer?: string; kind?: string };
+      if (typeof data.answer === 'string') [kind, answer] = [data.kind ?? 'error', data.answer];
+    } catch {
+      // keep the error reply
+    }
+    answerEl.textContent = answer;
+    answerEl.dataset.kind = kind;
+    if (kind === 'answer' || kind === 'off_topic') {
+      remember(question, answer);
+      box.value = '';
+    }
+    busy = false;
+    send.disabled = kind === 'paused';
+    box.focus();
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ask();
+  });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      ask();
+    }
+  });
+  start();
+</script>

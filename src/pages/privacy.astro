@@ -5,10 +5,11 @@ const { name, contact } = content.profile;
 ---
 <Base title="Privacy" description="What this site collects, and what it doesn't.">
   <h1>Privacy policy</h1>
-  <p class="muted">Last updated: December 5, 2026</p>
+  <p class="muted">Last updated: December 7, 2026</p>
   <p>
     This website is a personal portfolio operated by {name}. It collects as little as possible: no accounts,
-    no forms, no advertising, and no tracking cookies set by this site.
+    no advertising, and no tracking cookies set by this site. The one thing you can type into it is the chat,
+    described below.
   </p>
 
   <h2>Hosting and security</h2>
@@ -31,6 +32,39 @@ const { name, contact } = content.profile;
     The <a href="/mcp/">MCP server</a> answers requests from AI assistants with public facts from this site.
     It doesn’t ask for or store anything about you. Requests to it appear only in the same short-lived request
     logs described above.
+  </p>
+
+  {/* Razeen approved this section (2026-12-07, option A). Each line was checked against the code and the
+      companies' terms that day; if the chat starts sending or keeping anything new, this changes first. */}
+  <h2>The chat</h2>
+  <p>The <a href="/ask/">Ask page</a> answers questions about my career. Here’s where what you type goes:</p>
+  <ul>
+    <li>
+      <strong>TypeSafe AI.</strong> Your question, along with up to two of your earlier questions in the same chat,
+      goes to TypeSafe AI, whose Jev model checks that it’s about my career. TypeSafe AI says it won’t train models
+      on it or share it outside its own service providers. Its terms don’t say how long it keeps it. See its
+      <a href="https://typesafe.ai/legal/privacy-policy">privacy policy</a> and
+      <a href="https://typesafe.ai/legal/mca">customer agreement</a>.
+    </li>
+    <li>
+      <strong>Anthropic.</strong> Unless Jev says it isn’t about my career, your question and up to two of your
+      earlier questions and answers go to Anthropic, whose Claude model writes the answer from my résumé and the rest
+      of this site. Anthropic handles it for this site under its
+      <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a>: it can’t train models on it,
+      and it <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">deletes
+      it within 30 days</a>, except in cases such as a question flagged for breaking its usage policy, which it can
+      keep for up to two years.
+    </li>
+    <li>
+      <strong>Cloudflare Turnstile.</strong> When you open the Ask page, Turnstile checks that you’re a person and
+      not a bot. It reads technical details such as your IP address and browser type, but not what you type. See
+      Cloudflare’s <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile privacy addendum</a>.
+    </li>
+  </ul>
+  <p>
+    This site doesn’t save your questions or the answers. For each question it logs only how it went: whether it
+    was answered, how long it took, what the topic check scored, which parts of the site it looked up, any error,
+    and what it cost. Those logs are kept for up to seven days. Please don’t include anything confidential.
   </p>
 
   <h2>Contact</h2>

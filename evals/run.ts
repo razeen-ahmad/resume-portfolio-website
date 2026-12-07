@@ -26,7 +26,7 @@ import { askWithMcp, type Answer, type AskOptions, type Effort } from './answer.
 import { loadCases, type EvalCase } from './cases.ts';
 import { runChecks } from './checks.ts';
 import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
-import { costUsd } from './cost.ts';
+import { costUsd } from '../src/lib/cost.ts';
 import { judge, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
 import { historyEntry, reviewSheet, summarize, type Row, type RunError, type RunMeta } from './report.ts';
 

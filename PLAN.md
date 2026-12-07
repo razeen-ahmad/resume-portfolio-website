@@ -94,6 +94,15 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       4. Measure before deploying: `npm run preview`, then `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`,
          compared with the baseline run.
       By-hand piece for this step: Razeen writes one entry himself end to end (the meta-agent is the natural one)
+- [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
+      (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
+      each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
+      Claude Haiku 5.5 with the MCP's five tools, instructions and output. No question text stored. "Ask" is in the nav
+      (Razeen, 2026-12-07: linked right away). The privacy page says what goes to TypeSafe AI, Anthropic and Turnstile,
+      checked line by line against the code and their terms (2026-12-07). Razeen chose to launch with Jev and disclose
+      that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.
+      Next slice: per-visitor limits (deferred 2026-12-07). Follow-ups: ask TypeSafe in writing about retention and
+      marketing use; an eval backend that asks the chatbot itself, so the `chatbot_only` rules can grade it
 - [ ] Citations (agreed 2026-12-06, not built): every claim gets a stable id and the URL of the page section that
       shows it, alongside its `source` (where it came from). MCP results and chatbot answers link each fact; the
       chatbot cites by id and code rejects an id that doesn't exist. Project points need project pages first

@@ -5,7 +5,7 @@ import { resolveCases, type EvalCase } from '../evals/cases.ts';
 import { moneyAndPercents, runChecks, ungroundedNumbers } from '../evals/checks.ts';
 import { matchVerdicts, quoteInAnswer } from '../evals/judge.ts';
 import { finalText, toolCalls } from '../evals/answer.ts';
-import { costUsd } from '../evals/cost.ts';
+import { costUsd } from '../src/lib/cost.ts';
 import { answerFromEvents, checkUsage, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
 import { summarize, wilson, type Row } from '../evals/report.ts';
 

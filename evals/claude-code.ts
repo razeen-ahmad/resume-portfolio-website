@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { ASSISTANT_SYSTEM_PROMPT, type Answer, type AskOptions, type ToolCall } from './answer.ts';
 import { JUDGE_INSTRUCTIONS, JudgeOutput, judgePrompt, matchVerdicts, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
-import type { Usage } from './cost.ts';
+import type { Usage } from '../src/lib/cost.ts';
 
 const SERVER = 'razeenahmad';
 // Claude Code rejects a schema that names its draft, so the $schema line is left out.

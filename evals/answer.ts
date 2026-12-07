@@ -3,7 +3,7 @@
 // subscription way is in claude-code.ts. Both return the same Answer. When the v2 chatbot exists,
 // the eval calls its entry point instead.
 import type Anthropic from '@anthropic-ai/sdk';
-import { addUsage, NO_USAGE, type Usage } from './cost.ts';
+import { addUsage, NO_USAGE, type Usage } from '../src/lib/cost.ts';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 

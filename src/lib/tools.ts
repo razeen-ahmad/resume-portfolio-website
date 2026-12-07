@@ -1,5 +1,5 @@
-// The MCP tools, described once. The server sends `forAgents` to AI assistants; the /mcp page
-// shows `forPeople`. Adding or renaming a tool here updates both.
+// The MCP tools, described once. The server sends `forAgents` to AI assistants (the site's own chat
+// sends the same text to Claude); the /mcp page shows `forPeople`. Adding or renaming a tool here updates all three.
 export const TOOLS = {
   get_profile: {
     title: 'Profile',
@@ -40,3 +40,10 @@ export const TOOLS = {
 } as const;
 
 export type ToolName = keyof typeof TOOLS;
+
+/** The MCP server's instructions to an AI assistant, also the base of the site chat's instructions. */
+export const serverInstructions = (name: string) =>
+  `Facts about ${name}'s career, for recruiters, hiring managers and engineers. ` +
+  'Every fact carries a source (resume, linkedin, or razeen = written by him). Quote facts as given; do not infer ' +
+  'details that are not in the results. Durations and the full-time total are computed from the dates: quote them ' +
+  'rather than counting. For anything not covered, point to get_contact.';
