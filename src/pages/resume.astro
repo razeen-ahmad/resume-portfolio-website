@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { period } from '../lib/dates.ts';
+import { resumeAnchor } from '../lib/lookups.ts';
 const p = content.profile;
 ---
 <Base title="Résumé">
@@ -11,12 +12,12 @@ const p = content.profile;
     <p class="muted">{p.contact.email} · {p.open_to}</p>
     <h2>Experience</h2>
     {content.timeline.chapters.map((ch) => ch.period ? (
-      <section class="resume-role" id={ch.id}>
+      <section class="resume-role" id={resumeAnchor(ch)}>
         <header><strong>{ch.title}</strong><span class="period">{period(ch.period)}</span></header>
         <ul>{ch.roles.flatMap((r) => r.highlights.map((h) => <li><strong>{r.company} ({r.title}):</strong> {h.text}</li>))}</ul>
       </section>
     ) : ch.roles.map((r) => (
-      <section class="resume-role" id={r.id}>
+      <section class="resume-role" id={resumeAnchor(ch, r)}>
         <header><strong>{r.company}</strong> · {r.title}{r.period && <span class="period">{period(r.period)}</span>}</header>
         <ul>{r.highlights.map((h) => <li>{h.text}</li>)}</ul>
       </section>

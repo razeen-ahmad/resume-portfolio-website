@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { duration, monthCount, monthOf, monthsCovered, period } from '../src/lib/dates.ts';
-import { computedDates, content, fullTimeExperience, roleDuration } from '../src/lib/content.ts';
+import { content } from '../src/lib/content.ts';
+import { computedDates, fullTimeExperience, roleDuration } from '../src/lib/lookups.ts';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
 

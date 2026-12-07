@@ -15,8 +15,10 @@ See PLAN.md for the thesis, phases and open items.
 - Shared logic and shared text live in small modules in `src/lib/`, one job each. Every consumer (pages,
   the MCP server, build scripts, later the chatbot and the nightly job) imports from them. Never copy logic
   or text between consumers: if a second place needs it, extract it into a module first.
-- Today: `config.ts` (site URL), `content.ts` (content and lookups), `dates.ts`, `search.ts`, `tools.ts`
-  (MCP tool text for both the server and the /mcp page), `schema.ts` and `checks.ts` (content rules).
+- Today: `config.ts` (site URL), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
+  built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
+  and where it's used), `search.ts`, `tools.ts` (MCP tool text for both the server and the /mcp page), `schema.ts`
+  and `checks.ts` (content rules).
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or

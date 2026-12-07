@@ -12,6 +12,7 @@ chapters:
         highlights:
           - text: Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase
             source: resume
+            skills: [multi-agent orchestration]
           - text: Accelerated reconciliation of $100M in misreported transactions with autonomous investigation agent
             source: resume
           - text: Reduced a 12-hour code-change cycle to 5-minute rule updates by shipping a configurable rules-engine platform, enabling real-time response to regulatory/customer escalations
@@ -80,10 +81,12 @@ chapters:
         highlights:
           - text: Drove zero-downtime JDK 17 migration for $800B/year payments platform, cutting memory 30%, GC pause times 60%, and API latency 16%
             source: resume
+            skills: [Java]
           - text: Prevented $2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams
             source: resume
           - text: Received "Invent and Simplify" award by designing event-driven AWS CloudTrail monitoring infrastructure which achieved organization-wide adoption for $0.10/month
             source: resume
+            skills: [CloudTrail]
           - text: Cut oncall incident response time 50% and shift handovers 30 min by authoring 15+ runbooks and automations
             source: resume
         # Projects and case studies (Razeen's posts) get added here later; a project links its post via `case_study`.
@@ -98,6 +101,7 @@ chapters:
         highlights:
           - text: Reduced fiber network repairs 5%, a projected $10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)
             source: resume
+            skills: [Python, PySpark, predictive modeling]
           - text: Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows
             source: resume
   - id: early
@@ -126,3 +130,4 @@ chapters:
         highlights:
           - text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
             source: resume
+            skills: [Python, Pandas]

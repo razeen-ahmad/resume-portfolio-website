@@ -19,7 +19,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { MCP_URL } from '../src/lib/config.ts';
-import { computedDates } from '../src/lib/content.ts';
+import { computedDates } from '../src/lib/lookups.ts';
+import { skillsView } from '../src/lib/skills.ts';
 import type { Content } from '../src/lib/schema.ts';
 import { askWithMcp, type Answer, type AskOptions, type Effort } from './answer.ts';
 import { loadCases, type EvalCase } from './cases.ts';
@@ -78,9 +79,11 @@ if (args.regrade) {
 const savedModel = [...saved.values()][0]?.model;
 
 const contentJson = readFileSync(path('generated/content.json'), 'utf8');
-// The judge's record is what the MCP serves: the content, plus the durations the tools compute from its dates.
+// The judge's record is what the MCP serves: the content, plus what the tools compute from it (durations,
+// and where each skill is used, with the note that explains an empty list).
 const parsedContent = JSON.parse(contentJson) as Content;
-const record = JSON.stringify({ ...parsedContent, computed_from_dates: computedDates(parsedContent, new Date()) }, null, 1);
+const served = { computed_from_dates: computedDates(parsedContent, new Date()), skills_as_served: skillsView(parsedContent) };
+const record = JSON.stringify({ ...parsedContent, ...served }, null, 1);
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
 const dirtyContent = execFileSync('git', ['status', '--porcelain', 'content'], { encoding: 'utf8' }).trim() !== '';
 if (dirtyContent && !local && !args.regrade) console.warn('Warning: content/ has uncommitted changes. The live MCP may not match the record the judge sees.');

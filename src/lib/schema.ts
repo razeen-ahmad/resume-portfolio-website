@@ -13,6 +13,10 @@ export const Claim = z.object({
   source: Source,
 });
 
+// A résumé bullet. `skills` names the listed skills it shows in use (each must be on the skills list),
+// so the MCP can say where each skill is used. Not shown on the pages.
+export const Highlight = Claim.extend({ skills: z.array(z.string()).default([]) });
+
 const YearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'use YYYY-MM or YYYY');
 
 export const Project = z.object({
@@ -35,7 +39,7 @@ export const Role = z.object({
   type: z.enum(['full-time', 'internship']),
   // Optional: roles in a chapter that has its own period (early experience) show no dates.
   period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
-  highlights: z.array(Claim).default([]),
+  highlights: z.array(Highlight).default([]),
   projects: z.array(Project).default([]),
 });
 

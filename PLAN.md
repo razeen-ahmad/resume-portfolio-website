@@ -87,8 +87,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       (meta-agent, investigation agent), then the other flagship bullets, then short entries for the rest. Per project:
       1. Razeen gives the facts in his own words first; the agent asks for what's missing (context, what he did, results,
          skills) and flags anything Amazon-internal (names, IDs, incident data) to reword in public terms.
-      2. The agent drafts the entry in the `Project` shape (`stress-testing` in `content/timeline.yaml` is the model);
-         Razeen approves the wording. Facts he has given already wait in `.private/pending-facts.md`.
+      2. The agent drafts the entry in the `Project` shape (`stress-testing` in `content/timeline.yaml` is the model),
+         including the skills it shows in use; Razeen approves the wording and the skills. Facts he has given already wait in `.private/pending-facts.md`.
       3. One commit: the entry, the eval cases it changes (their "Record gap" comments in `evals/cases.yaml` and
          `.private/evals/cases.yaml` say which), and the fact struck from `pending-facts.md`.
       4. Measure before deploying: `npm run preview`, then `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`,
@@ -108,6 +108,10 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       internship-type positions); the total counts the full-time ones, the build fails if one lacks month dates, and the
       2020 to 2022 block gets no durations. The eval's judge sees the same computed durations.
       years-of-experience: 0/3 before, 1/3 with durations, 2/3 with types; the miss estimates the internships' length
+- [x] Skills show where they're used (2026-12-07, Razeen's sketch): bullets and projects tag the listed skills they
+      show in use, and the MCP serves each skill with those bullets (linked to their résumé section) and projects. An
+      empty list means nothing on the site shows it yet. Tags are backend only; pages are unchanged. The first tags are
+      the skills each bullet names (approved); they grow with each project entry. 20 listed skills have none yet
 - [ ] Search returns closest entries when nothing matches ("no direct match for X; closest: …"), through topic tags
       Razeen controls (each a true relationship) plus embeddings: hybrid search. Design starts from his sketch; this is his by-hand piece for the data layer
 - [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo

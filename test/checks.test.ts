@@ -27,6 +27,11 @@ describe('content checks', () => {
     c.profile.skills.groups['Cloud/DevOps'] = ['Docker', 'AWS (Lambda', 'CloudTrail)'];
     expect(checkContent(c).errors).toContain('skill split at a comma (quote it in YAML): AWS (Lambda');
   });
+  it('reject a bullet tag that is not on the skills list', () => {
+    const c = clone();
+    c.timeline.chapters[0].roles[0].highlights[0].skills = ['Pyton'];
+    expect(checkContent(c).errors).toContain('skill tag not on the skills list: "Pyton" (amazon-sde2)');
+  });
   it('reject a role without a type', () => {
     const c = clone();
     delete c.timeline.chapters[0].roles[0].type;

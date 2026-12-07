@@ -72,6 +72,18 @@ describe('MCP server', () => {
     expect(data.durations_as_of).toBe('Dec 2026');
     expect(data.highlights.find((h: any) => h.role === 'Software Development Engineer II, Amazon').duration).toBe('9 months');
   });
+  it('serves each skill with where it is used, and says what an empty list means', async () => {
+    for (const tool of ['get_resume', 'get_profile']) {
+      const { skills } = (await call(tool)).data;
+      expect(skills.note).toMatch(/not that he hasn't used it/);
+      const langs = Object.fromEntries(skills.groups.Languages.map((s: any) => [s.skill, s.used_in.length]));
+      expect(langs).toEqual({ Java: 1, Python: 2, TypeScript: 0 });
+    }
+    const { data } = await call('find_experience', { query: 'Python' });
+    expect(data.skills[0]).toMatchObject({ skill: 'Python', source: 'resume' });
+    expect(data.skills[0].used_in).toHaveLength(2);
+    expect((await call('find_experience', { query: 'AWS' })).data.skills.map((s: any) => s.skill)).toContain('ECS');
+  });
   it('get_project returns a project and errors cleanly on an unknown id', async () => {
     expect((await call('get_project', { id: 'stress-testing' })).data.title).toMatch(/stress testing/i);
     const bad = await call('get_project', { id: 'nope' });

@@ -1,5 +1,6 @@
 import { Content } from './schema.ts';
 import { countable } from './dates.ts';
+import { findSkill, listedSkills } from './skills.ts';
 
 // Checks that run on every build. A failure stops the build, so nothing unchecked ships.
 export function checkContent(raw: unknown, privateTerms: string[] = []): { content: Content; errors: string[] } {
@@ -25,6 +26,14 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
   // A skill with commas inside brackets must be quoted in YAML, or the list splits it: "AWS (Lambda" and "CloudTrail)".
   for (const skill of Object.values(content.profile.skills.groups).flat()) {
     if ((skill.match(/\(/g) ?? []).length !== (skill.match(/\)/g) ?? []).length) errors.push(`skill split at a comma (quote it in YAML): ${skill}`);
+  }
+
+  // A bullet's skill tags must name skills on the list (a typo would drop the evidence without a word).
+  const listed = listedSkills(content);
+  for (const r of content.timeline.chapters.flatMap((ch) => ch.roles)) {
+    for (const tag of r.highlights.flatMap((h) => h.skills)) {
+      if (!findSkill(listed, tag)) errors.push(`skill tag not on the skills list: "${tag}" (${r.id})`);
+    }
   }
 
   // The full-time total counts months, so every full-time role needs its own YYYY-MM dates.

@@ -2,7 +2,8 @@
 // chatbot (to pull facts for the LLM to cite).
 import type { Content } from './schema.ts';
 import { stemmer } from 'stemmer';
-import { allProjects, allRoles, projectText, roleDuration, roleLabel } from './content.ts';
+import { allProjects, allRoles, projectText, roleDuration, roleLabel } from './lookups.ts';
+import { skillsWithEvidence } from './skills.ts';
 
 export interface Ranked<T> {
   item: T;
@@ -42,19 +43,19 @@ export function rank<T>(query: string, items: T[], text: (item: T) => string): R
 }
 
 // Highlights, projects and skills that match a query, each list ranked. A highlight carries its
-// role's dates and how long the role lasted, counted to `now` if it continues.
+// role's dates and how long the role lasted, counted to `now` if it continues; a skill carries where
+// it's used (src/lib/skills.ts).
 export function searchExperience(c: Content, query: string, now = new Date()) {
   const highlights = allRoles(c).flatMap(({ role }) =>
     role.highlights.map((h) => ({ role: roleLabel(role), role_type: role.type, period: role.period, duration: roleDuration(role, now), ...h })),
   );
   const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
-  const { source, groups } = c.profile.skills;
-  const skills = Object.entries(groups).flatMap(([group, list]) => list.map((skill) => ({ group, skill, source })));
+  const skills = skillsWithEvidence(c);
 
   const flat = <T>(r: Ranked<T>[]) => r.map(({ item, partial }) => ({ ...item, ...(partial ? { partial } : {}) }));
   return {
     highlights: flat(rank(query, highlights, (h) => h.text)),
     projects: flat(rank(query, projects, (p) => projectText(p.project))).map(({ project: _p, ...rest }) => rest),
-    skills: flat(rank(query, skills, (s) => s.skill)),
+    skills: flat(rank(query, skills, (s) => [s.skill, s.part_of].filter(Boolean).join(' '))),
   };
 }

@@ -1,14 +1,15 @@
 // Read-only MCP server over the site's content. No LLM, no state: every answer comes straight
 // from content/*.yaml (via generated/content.json) and carries its sources. Tool text lives in
-// src/lib/tools.ts; lookups and search live in src/lib/content.ts and src/lib/search.ts.
+// src/lib/tools.ts; lookups, skills and search live in src/lib/lookups.ts, skills.ts and search.ts.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
 import type { Content, Role } from '../lib/schema.ts';
 import { SITE_URL } from '../lib/config.ts';
-import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from '../lib/content.ts';
+import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from '../lib/lookups.ts';
 import { monthOf } from '../lib/dates.ts';
 import { searchExperience } from '../lib/search.ts';
+import { SKILLS_NOTE, skillsView } from '../lib/skills.ts';
 import { TOOLS, type ToolName } from '../lib/tools.ts';
 
 const json = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] });
@@ -45,7 +46,7 @@ export function buildServer(c: Content, now: Date): McpServer {
 
   server.registerTool('get_profile', meta('get_profile'), async () => {
     const { outside_work: _omit, ...profile } = c.profile;
-    return json({ ...profile, full_time_experience: fullTimeExperience(c, now) });
+    return json({ ...profile, skills: skillsView(c), full_time_experience: fullTimeExperience(c, now) });
   });
 
   server.registerTool(
@@ -61,7 +62,7 @@ export function buildServer(c: Content, now: Date): McpServer {
   server.registerTool(
     'find_experience',
     { ...meta('find_experience'), inputSchema: { query: z.string().min(2).describe('Technology, skill or kind of work') } },
-    async ({ query }) => json({ query, durations_as_of: monthOf(now), ...searchExperience(c, query, now) }),
+    async ({ query }) => json({ query, durations_as_of: monthOf(now), skills_note: SKILLS_NOTE, ...searchExperience(c, query, now) }),
   );
 
   server.registerTool('get_resume', meta('get_resume'), async () =>
@@ -81,7 +82,7 @@ export function buildServer(c: Content, now: Date): McpServer {
         };
       }),
       education: c.profile.education,
-      skills: c.profile.skills,
+      skills: skillsView(c),
     }),
   );
 
