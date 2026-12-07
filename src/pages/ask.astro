@@ -12,7 +12,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     information as the <a href="/mcp/">MCP server</a>.
   </p>
 
-  <section id="turns" class="turns" aria-live="polite"></section>
+  <section id="turns" class="turns" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></section>
 
   <form id="ask-form" class="ask">
     <label for="question" class="visually-hidden">Your question</label>
@@ -109,6 +109,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     turn.appendChild(q);
     turn.appendChild(a);
     turns.appendChild(turn);
+    turns.scrollTop = turns.scrollHeight; // the window keeps its size; show the new question at the bottom
     return a;
   }
 
@@ -142,6 +143,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     }
     answerEl.textContent = answer;
     answerEl.dataset.kind = kind;
+    turns.scrollTop = answerEl.parentElement!.offsetTop - 12; // start reading from the question, not the answer's end
     if (kind === 'answer' || kind === 'off_topic') {
       remember(question, answer);
       box.value = '';

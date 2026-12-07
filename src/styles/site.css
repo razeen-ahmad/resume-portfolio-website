@@ -68,7 +68,11 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .ask-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; }
 .ask-note { font-size: .85rem; }
 .button:disabled, .button:disabled:hover { opacity: .5; cursor: default; background: var(--text); border-color: var(--text); color: var(--bg); }
-.turn { margin: 1.5rem 0; }
+/* The conversation scrolls inside a fixed window, so the question box below it stays put. */
+.turns { position: relative; height: min(26rem, 45vh); overflow-y: auto; overscroll-behavior: contain;
+  margin: 1.25rem 0 .75rem; padding: 0 1rem; border: 1px solid var(--line); }
+.turns:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.turn { margin: 1rem 0; }
 .turn .q { font-family: var(--mono); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .turn .q::before { content: "> "; content: "> " / ""; color: var(--muted); }
 .turn .a { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--line); }
