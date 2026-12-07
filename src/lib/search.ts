@@ -47,7 +47,8 @@ export function searchExperience(c: Content, query: string) {
     role.highlights.map((h) => ({ role: roleLabel(role), period: role.period, ...h })),
   );
   const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
-  const skills = Object.entries(c.profile.skills).flatMap(([group, list]) => list.map((skill) => ({ group, skill, source: 'resume' })));
+  const { source, groups } = c.profile.skills;
+  const skills = Object.entries(groups).flatMap(([group, list]) => list.map((skill) => ({ group, skill, source })));
 
   const flat = <T>(r: Ranked<T>[]) => r.map(({ item, partial }) => ({ ...item, ...(partial ? { partial } : {}) }));
   return {

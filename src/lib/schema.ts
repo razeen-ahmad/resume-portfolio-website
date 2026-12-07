@@ -57,7 +57,7 @@ export const Profile = z.object({
   outside_work: Claim.optional(),
   contact: z.object({ email: z.email(), linkedin: z.url().optional() }),
   education: z.array(z.object({ school: z.string(), degree: z.string(), honors: z.string().optional() })),
-  skills: z.record(z.string(), z.array(z.string())),
+  skills: z.object({ source: Source, groups: z.record(z.string(), z.array(z.string())) }),
 });
 
 export const Content = z.object({ profile: Profile, timeline: Timeline });

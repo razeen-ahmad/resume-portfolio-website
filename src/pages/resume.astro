@@ -23,7 +23,7 @@ const p = content.profile;
     )))}
     <h2>Skills</h2>
     <dl class="skills">
-      {Object.entries(p.skills).map(([g, list]) => (<><dt>{g}</dt><dd>{list.join(', ')}</dd></>))}
+      {Object.entries(p.skills.groups).map(([g, list]) => (<><dt>{g}</dt><dd>{list.join(', ')}</dd></>))}
     </dl>
     <h2>Education</h2>
     <ul class="plain">

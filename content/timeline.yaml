@@ -116,7 +116,7 @@ chapters:
             source: resume
       - id: carlson-funds
         company: Carlson Funds
-        title: Equity Research
+        title: Equity Research Analyst
         highlights:
           - text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
             source: resume

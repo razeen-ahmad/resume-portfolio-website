@@ -31,8 +31,7 @@ roles: undecided, not named. Long-term direction: technical/AI PM.
 - Posts are 100% written by me. They only enter the site through commits I make.
 - Every fact enters `content/` as a claim that names its source. The chatbot and MCP cite those sources in
   their answers. Pages needn't show them (the résumé mirrors the PDF), but a timeline or project page would.
-- No pay on the site. Location: only "Based in Austin, TX; open to remote or relocation" (approved
-  2026-12-05), never a street or zip code.
+- No pay on the site. Location: only "Based in Austin, TX" (approved 2026-12-05), never a street or zip code.
 - No Amazon-internal names, IDs, links or incident data. Everything is rewritten in public terms.
 
 ## Architecture (v1)
