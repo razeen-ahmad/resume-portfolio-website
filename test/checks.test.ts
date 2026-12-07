@@ -14,6 +14,19 @@ describe('content checks', () => {
     delete c.timeline.chapters[0].roles[0].highlights[0].source;
     expect(checkContent(c).errors.join()).toMatch(/schema/);
   });
+  it('reject a full-time role without month dates, since the full-time total counts months', () => {
+    const c = clone();
+    const att = c.timeline.chapters.flatMap((ch: any) => ch.roles).find((r: any) => r.id === 'att-tdp');
+    att.period = { start: '2023' };
+    expect(checkContent(c).errors).toContain('full-time role without month dates: att-tdp');
+    delete att.period;
+    expect(checkContent(c).errors).toContain('full-time role without month dates: att-tdp');
+  });
+  it('reject a role without a type', () => {
+    const c = clone();
+    delete c.timeline.chapters[0].roles[0].type;
+    expect(checkContent(c).errors.join()).toMatch(/schema: timeline.chapters.0.roles.0.type/);
+  });
   it('reject a phone number', () => {
     const c = clone();
     c.profile.summary[0].text += ' Call (555) 123-4567';

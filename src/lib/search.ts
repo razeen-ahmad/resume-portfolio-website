@@ -2,7 +2,7 @@
 // chatbot (to pull facts for the LLM to cite).
 import type { Content } from './schema.ts';
 import { stemmer } from 'stemmer';
-import { allProjects, allRoles, projectText, roleLabel } from './content.ts';
+import { allProjects, allRoles, projectText, roleDuration, roleLabel } from './content.ts';
 
 export interface Ranked<T> {
   item: T;
@@ -41,10 +41,11 @@ export function rank<T>(query: string, items: T[], text: (item: T) => string): R
     .sort((a, b) => b.score - a.score);
 }
 
-// Highlights, projects and skills that match a query, each list ranked.
-export function searchExperience(c: Content, query: string) {
+// Highlights, projects and skills that match a query, each list ranked. A highlight carries its
+// role's dates and how long the role lasted, counted to `now` if it continues.
+export function searchExperience(c: Content, query: string, now = new Date()) {
   const highlights = allRoles(c).flatMap(({ role }) =>
-    role.highlights.map((h) => ({ role: roleLabel(role), period: role.period, ...h })),
+    role.highlights.map((h) => ({ role: roleLabel(role), role_type: role.type, period: role.period, duration: roleDuration(role, now), ...h })),
   );
   const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
   const { source, groups } = c.profile.skills;

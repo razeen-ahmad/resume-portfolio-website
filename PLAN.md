@@ -100,6 +100,14 @@ the design of question-to-approved-answer matching (what to precompute, model, c
 - [ ] Chatbot job-fit verdict (decided 2026-12-06, option B, not built): the chatbot marks each of the posting's main
       requirements on record, closest only, or not on record, citing claim ids; code writes the opening line from those
       statuses ("On record: … Not on record: …"), so no fit rating or suggested other role can appear. Eval: `chatbot_only` rules
+- [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
+      Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
+      counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and
+      employer carries its duration (Amazon payments: 3 years); get_resume and get_profile carry the full-time total
+      "as of" the current month. Each role is typed full-time or internship (Razeen, 2026-12-06: the early roles were
+      internship-type positions); the total counts the full-time ones, the build fails if one lacks month dates, and the
+      2020 to 2022 block gets no durations. The eval's judge sees the same computed durations.
+      years-of-experience: 0/3 before, 1/3 with durations, 2/3 with types; the miss estimates the internships' length
 - [ ] Search returns closest entries when nothing matches ("no direct match for X; closest: …"), through topic tags
-      Razeen controls (each a true relationship) plus embeddings: hybrid search. Design starts from his sketch
+      Razeen controls (each a true relationship) plus embeddings: hybrid search. Design starts from his sketch; this is his by-hand piece for the data layer
 - [ ] v3: where the nightly job runs (GitHub Actions, Cloudflare cron, or this machine), and keeping visitor questions out of PRs on a public repo

@@ -3,7 +3,9 @@
 export const TOOLS = {
   get_profile: {
     title: 'Profile',
-    forAgents: 'Headline, summary, what kind of work he is looking for, location and availability, education and skills.',
+    forAgents:
+      'Headline, summary, total full-time experience (computed from his role dates), what kind of work he is looking for, ' +
+      'location and availability, education and skills.',
     forPeople: 'Headline, summary, what I’m looking for, education, skills',
   },
   get_project: {
@@ -15,7 +17,8 @@ export const TOOLS = {
     title: 'Find experience',
     forAgents:
       'Search roles, highlights, projects and skills for a technology or kind of work, e.g. "Java", "agents", "load testing". ' +
-      'Results are ranked; "partial" marks facts that match only part of the query. Returns facts with their sources. ' +
+      'Results are ranked; "partial" marks facts that match only part of the query. Returns facts with their sources, ' +
+      "and each highlight's role with its dates and computed duration. " +
       'An empty result means the site has no record of it, not that he lacks it. ' +
       'For broad questions (leadership, 0 to 1 work, ambiguity), call get_resume and judge from the full record instead.',
     forPeople: 'Search for a technology or kind of work, e.g. “Java” or “agents”',
@@ -23,8 +26,10 @@ export const TOOLS = {
   get_resume: {
     title: 'Résumé',
     forAgents:
-      'Full career history, newest first: roles with dates, highlights (each with its source) and project ids for get_project, ' +
-      'plus education, skills and a link to the web version.',
+      'Full career history, newest first: each employer and each role with dates and computed durations, each role ' +
+      'marked full-time or internship, highlights (each with its source) and ' +
+      'project ids for get_project, plus the full-time total, education, skills and a link to the web version. ' +
+      'Quote the durations and total as given rather than counting from the dates.',
     forPeople: 'Full career history with sources, plus education and skills',
   },
   get_contact: {

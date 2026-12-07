@@ -5,6 +5,7 @@ import { route } from '../src/worker/index.ts';
 import { TOOLS } from '../src/lib/tools.ts';
 
 const content = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
+const NOW = new Date('2026-12-06T12:00:00Z');
 
 async function rpc(method: string, params: Record<string, unknown> = {}) {
   const res = await handleMcp(
@@ -14,6 +15,7 @@ async function rpc(method: string, params: Record<string, unknown> = {}) {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }),
     content,
+    NOW,
   );
   expect(res.status).toBe(200);
   return (await res.json()) as any;
@@ -41,6 +43,34 @@ describe('MCP server', () => {
     expect(data.experience.length).toBe(content.timeline.chapters.length);
     expect(data.experience[0].roles[0].highlights).toEqual(content.timeline.chapters[0].roles[0].highlights);
     expect(data.education).toEqual(content.profile.education);
+  });
+  it('get_resume gives computed durations and the full-time total', async () => {
+    const { data } = await call('get_resume');
+    const roles = data.experience.flatMap((g: any) => g.roles);
+    expect(Object.fromEntries(roles.map((r: any) => [r.id, r.duration]))).toMatchObject({
+      'amazon-sde2': '9 months',
+      'amazon-sde1': '2 years 4 months',
+      'att-tdp': '5 months',
+    });
+    for (const id of ['amazon-intern', 'usbank', 'carlson-funds']) {
+      expect(roles.find((r: any) => r.id === id)).not.toHaveProperty('duration');
+      expect(roles.find((r: any) => r.id === id).type).toBe('internship');
+    }
+    expect(data.full_time_experience).toMatchObject({ total: '3 years 5 months', as_of: 'Dec 2026' });
+    // Time at each employer, counted once across its roles: Jan 2024 to Dec 2026 at Amazon is 36 months.
+    expect(data.experience.map((g: any) => [g.group, g.duration])).toEqual([
+      ['Amazon payments', '3 years'],
+      ['AT&T', '5 months'],
+      ['Early experience', undefined],
+    ]);
+    expect(data.experience[0].period).toEqual({ start: '2024-01' });
+    expect(data.durations_as_of).toBe('Dec 2026');
+  });
+  it('get_profile and find_experience carry the same durations', async () => {
+    expect((await call('get_profile')).data.full_time_experience.total).toBe('3 years 5 months');
+    const { data } = await call('find_experience', { query: 'agent' });
+    expect(data.durations_as_of).toBe('Dec 2026');
+    expect(data.highlights.find((h: any) => h.role === 'Software Development Engineer II, Amazon').duration).toBe('9 months');
   });
   it('get_project returns a project and errors cleanly on an unknown id', async () => {
     expect((await call('get_project', { id: 'stress-testing' })).data.title).toMatch(/stress testing/i);

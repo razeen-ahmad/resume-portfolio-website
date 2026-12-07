@@ -31,6 +31,8 @@ export const Role = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   company: z.string(),
   title: z.string(),
+  // Full-time roles make up the full-time total, so each needs its own month dates (checks.ts).
+  type: z.enum(['full-time', 'internship']),
   // Optional: roles in a chapter that has its own period (early experience) show no dates.
   period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
   highlights: z.array(Claim).default([]),
@@ -64,4 +66,5 @@ export const Content = z.object({ profile: Profile, timeline: Timeline });
 export type Content = z.infer<typeof Content>;
 export type Project = z.infer<typeof Project>;
 export type Role = z.infer<typeof Role>;
+export type Chapter = z.infer<typeof Chapter>;
 export type Claim = z.infer<typeof Claim>;

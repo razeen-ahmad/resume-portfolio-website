@@ -6,7 +6,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod';
 import type { Content, Role } from '../lib/schema.ts';
 import { SITE_URL } from '../lib/config.ts';
-import { allProjects, findProject, roleLabel } from '../lib/content.ts';
+import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from '../lib/content.ts';
+import { monthOf } from '../lib/dates.ts';
 import { searchExperience } from '../lib/search.ts';
 import { TOOLS, type ToolName } from '../lib/tools.ts';
 
@@ -18,29 +19,33 @@ const meta = (name: ToolName) => ({
   annotations: { readOnlyHint: true, openWorldHint: false },
 });
 
-const roleSummary = (r: Role) => ({
+const roleSummary = (r: Role, now: Date) => ({
   id: r.id,
   company: r.company,
   title: r.title,
+  type: r.type,
   period: r.period,
+  duration: roleDuration(r, now),
   highlights: r.highlights,
   projects: r.projects.map((p) => ({ id: p.id, title: p.title })),
 });
 
-export function buildServer(c: Content): McpServer {
+// `now` is the moment of the request: durations of current roles count up to its month.
+export function buildServer(c: Content, now: Date): McpServer {
   const server = new McpServer(
     { name: 'razeen-ahmad', version: '1.0.0', websiteUrl: SITE_URL },
     {
       instructions:
         `Facts about ${c.profile.name}'s career, for recruiters, hiring managers and engineers. ` +
         'Every fact carries a source (resume, linkedin, or razeen = written by him). Quote facts as given; do not infer ' +
-        'details that are not in the results. For anything not covered, point to get_contact.',
+        'details that are not in the results. Durations and the full-time total are computed from the dates: quote them ' +
+        'rather than counting. For anything not covered, point to get_contact.',
     },
   );
 
   server.registerTool('get_profile', meta('get_profile'), async () => {
     const { outside_work: _omit, ...profile } = c.profile;
-    return json(profile);
+    return json({ ...profile, full_time_experience: fullTimeExperience(c, now) });
   });
 
   server.registerTool(
@@ -56,19 +61,25 @@ export function buildServer(c: Content): McpServer {
   server.registerTool(
     'find_experience',
     { ...meta('find_experience'), inputSchema: { query: z.string().min(2).describe('Technology, skill or kind of work') } },
-    async ({ query }) => json({ query, ...searchExperience(c, query) }),
+    async ({ query }) => json({ query, durations_as_of: monthOf(now), ...searchExperience(c, query, now) }),
   );
 
   server.registerTool('get_resume', meta('get_resume'), async () =>
     json({
       url: `${SITE_URL}/resume`,
       name: c.profile.name,
-      experience: c.timeline.chapters.map((ch) => ({
-        group: ch.title,
-        ...(ch.period ? { period: ch.period } : {}),
-        ...(ch.summary ? { summary: ch.summary } : {}),
-        roles: ch.roles.map(roleSummary),
-      })),
+      full_time_experience: fullTimeExperience(c, now),
+      durations_as_of: monthOf(now),
+      experience: c.timeline.chapters.map((ch) => {
+        const dates = chapterDates(ch, now);
+        return {
+          group: ch.title,
+          period: ch.period ?? dates?.period,
+          duration: dates?.duration,
+          ...(ch.summary ? { summary: ch.summary } : {}),
+          roles: ch.roles.map((r) => roleSummary(r, now)),
+        };
+      }),
       education: c.profile.education,
       skills: c.profile.skills,
     }),
@@ -82,14 +93,14 @@ export function buildServer(c: Content): McpServer {
 }
 
 // Stateless: a fresh server and transport per request, JSON responses, no sessions to store.
-export async function handleMcp(request: Request, c: Content): Promise<Response> {
+export async function handleMcp(request: Request, c: Content, now = new Date()): Promise<Response> {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed. POST MCP requests here.' }, id: null }), {
       status: 405,
       headers: { 'content-type': 'application/json', allow: 'POST' },
     });
   }
-  const server = buildServer(c);
+  const server = buildServer(c, now);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(request);

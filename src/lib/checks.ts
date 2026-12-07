@@ -1,4 +1,5 @@
 import { Content } from './schema.ts';
+import { countable } from './dates.ts';
 
 // Checks that run on every build. A failure stops the build, so nothing unchecked ships.
 export function checkContent(raw: unknown, privateTerms: string[] = []): { content: Content; errors: string[] } {
@@ -19,6 +20,11 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
       if (seen.has(id)) errors.push(`duplicate id: ${id}`);
       seen.add(id);
     }
+  }
+
+  // The full-time total counts months, so every full-time role needs its own YYYY-MM dates.
+  for (const r of content.timeline.chapters.flatMap((ch) => ch.roles)) {
+    if (r.type === 'full-time' && !(r.period && countable(r.period))) errors.push(`full-time role without month dates: ${r.id}`);
   }
 
   errors.push(...checkPrivateText(JSON.stringify(content), content.profile.contact.email, privateTerms));

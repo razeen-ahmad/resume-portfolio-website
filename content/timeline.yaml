@@ -7,6 +7,7 @@ chapters:
       - id: amazon-sde2
         company: Amazon
         title: Software Development Engineer II
+        type: full-time
         period: { start: 2026-04 }
         highlights:
           - text: Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase
@@ -74,6 +75,7 @@ chapters:
       - id: amazon-sde1
         company: Amazon
         title: Software Development Engineer I
+        type: full-time
         period: { start: 2024-01, end: 2026-04 }
         highlights:
           - text: Drove zero-downtime JDK 17 migration for $800B/year payments platform, cutting memory 30%, GC pause times 60%, and API latency 16%
@@ -91,6 +93,7 @@ chapters:
       - id: att-tdp
         company: AT&T
         title: TDP Software Engineer
+        type: full-time
         period: { start: 2023-08, end: 2023-12 }
         highlights:
           - text: Reduced fiber network repairs 5%, a projected $10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)
@@ -105,18 +108,21 @@ chapters:
       - id: amazon-intern
         company: Amazon
         title: SDE Intern
+        type: internship
         highlights:
           - text: Shipped extendible data aggregation tool to reduce incoming tickets by 12%
             source: resume
       - id: usbank
         company: U.S. Bancorp
         title: Information Security Intern
+        type: internship
         highlights:
           - text: Authored 30 compliance documents to align development team with NIST cybersecurity framework best practices; earned (ISC)² security certification
             source: resume
       - id: carlson-funds
         company: Carlson Funds
         title: Equity Research Analyst
+        type: internship  # Razeen, 2026-12-06: the early roles were internship-type positions
         highlights:
           - text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
             source: resume
