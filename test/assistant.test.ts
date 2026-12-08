@@ -102,6 +102,11 @@ describe('answer step', () => {
     expect((await answerQuestion(fake(text('', 'refusal')).client, content, 'bad', [], NOW))).toMatchObject({ kind: 'off_topic', text: OFF_TOPIC_REPLY });
   });
 
+  it('returns plain text even when the model writes markdown', async () => {
+    const r = await answerQuestion(fake(text('**Where he matches**\n\n* Java')).client, content, 'Fit?', [], NOW);
+    expect(r).toMatchObject({ kind: 'answer', text: 'Where he matches\n\n- Java' });
+  });
+
   it('sends the history before the question', async () => {
     const { client, sent } = fake(text('Yes.'));
     const history = [{ role: 'user' as const, content: 'Has he used Java?' }, { role: 'assistant' as const, content: 'Yes, at Amazon.' }];

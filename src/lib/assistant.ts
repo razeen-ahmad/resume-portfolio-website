@@ -1,4 +1,4 @@
-// The chat's answer step: Claude Haiku with the MCP's five tools, run in-process. It sees the same tool
+// The chat's answer step: Claude (the model in chat-config.ts) with the MCP's five tools, run in-process. It sees the same tool
 // descriptions (tools.ts), the same instructions and the same tool output (tool-results.ts) as an AI
 // assistant connected to /mcp, so the chat is a proxy for the MCP. Opinionated guidance comes later.
 import type Anthropic from '@anthropic-ai/sdk';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ANSWER, EMAIL, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
 import { callCostUsd, type Usage } from './cost.ts';
+import { plainText } from './plain-text.ts';
 import type { Content } from './schema.ts';
 import { toolInputSchema, toolResult, toolText } from './tool-results.ts';
 import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
@@ -146,11 +147,12 @@ export async function answerQuestion(
       continue;
     }
 
-    const text = res.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('')
-      .trim();
+    const text = plainText(
+      res.content
+        .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+        .map((b) => b.text)
+        .join(''),
+    );
     if (res.stop_reason === 'refusal' || text === OFF_TOPIC_REPLY) return done('off_topic', OFF_TOPIC_REPLY, call + 1);
     if (!text) return done('incomplete', '', call + 1);
     return done('answer', res.stop_reason === 'max_tokens' ? `${text} …` : text, call + 1);
