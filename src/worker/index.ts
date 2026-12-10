@@ -1,7 +1,9 @@
 // Cloudflare Worker: /mcp goes to the MCP server, /api/chat to the site's chat; everything else is
 // the static site.
 import Anthropic from '@anthropic-ai/sdk';
+import type { AnswerResult } from '../lib/assistant.ts';
 import { CHAT_PATH } from '../lib/chat-config.ts';
+import type { ChatMessage } from '../lib/chat-request.ts';
 import { content } from '../lib/content.ts';
 import { ChatBudget } from './budget.ts';
 import { handleChat, type ChatEnv } from './chat.ts';
@@ -13,6 +15,19 @@ interface Env extends ChatEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CHAT_BUDGET?: DurableObjectNamespace<ChatBudget>;
   ANTHROPIC_API_KEY?: string;
+  /** Set only by `npm run preview:subscription`, never in wrangler.jsonc: see localAnswers. */
+  CHAT_SUBSCRIPTION_URL?: string;
+}
+
+/**
+ * Local testing on the Claude subscription: the Worker sends each question to scripts/chat-subscription.ts instead
+ * of the API, and everything else runs as on the site. Only a localhost address is used, so a stray setting can't
+ * send questions anywhere else.
+ */
+export function localAnswers(url: string | undefined) {
+  if (!url || !/^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(url)) return undefined;
+  return async (question: string, history: ChatMessage[]): Promise<AnswerResult> =>
+    (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }) })).json();
 }
 
 function chat(request: Request, env: Env): Promise<Response> | Response {
@@ -22,6 +37,7 @@ function chat(request: Request, env: Env): Promise<Response> | Response {
     ledger: env.CHAT_BUDGET.getByName('total'), // one ledger for all spend
     // No retries: each call is counted against the budget exactly once.
     claude: env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 45_000 }) : null,
+    answer: localAnswers(env.CHAT_SUBSCRIPTION_URL),
     fetch: (input, init) => fetch(input, init),
     now: new Date(),
     log: (entry) => console.log(JSON.stringify({ chat: entry })),

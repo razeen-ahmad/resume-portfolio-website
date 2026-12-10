@@ -12,6 +12,8 @@ import { JUDGE_INSTRUCTIONS, JudgeOutput, judgePrompt, matchVerdicts, type Judge
 import type { Usage } from '../src/lib/cost.ts';
 
 const SERVER = 'razeenahmad';
+/** The tool Claude Code answers through when given --json-schema: the answer, not a lookup. */
+export const ANSWER_TOOL = 'StructuredOutput';
 // Claude Code rejects a schema that names its draft, so the $schema line is left out.
 const { $schema: _draft, ...JUDGE_SCHEMA } = z.toJSONSchema(JudgeOutput);
 
@@ -27,10 +29,10 @@ const emptyFolder = () => (folder ??= mkdtempSync(join(tmpdir(), 'razeen-eval-')
 // A nested session (when run from inside Claude Code) would otherwise inherit the parent's session settings.
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$)/.test(k)));
 
-function runClaude(args: string[], stdin: string, timeoutMs: number): Promise<CliEvent[]> {
+function runClaude(args: string[], stdin: string, timeoutMs: number, env: Record<string, string> = {}): Promise<CliEvent[]> {
   const base = ['-p', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '', '--output-format', 'stream-json', '--verbose'];
   return new Promise((resolve, reject) => {
-    const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: { ...cleanEnv(), ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     const timer = setTimeout(() => {
@@ -119,10 +121,11 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
 }
 
 /**
- * `chat` swaps the plain assistant for the site's chat: its instructions, and its answer format as the JSON
- * schema. The tools still come over MCP, so they are the same tools with the same descriptions and output.
+ * `chat` swaps the plain assistant for the site's chat: its instructions, its answer format as the JSON schema, and
+ * its cap on what one call writes, thinking included. The tools still come over MCP, so they are the same tools
+ * with the same descriptions and output.
  */
-export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { system: string; schema: object }): Promise<Answer> {
+export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { system: string; schema: object; maxTokens: number }): Promise<Answer> {
   const mcp = JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: o.mcpUrl } } });
   const events = await runClaude(
     [
@@ -132,6 +135,7 @@ export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { 
     ],
     prompt,
     o.timeoutMs,
+    chat ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(chat.maxTokens) } : {},
   );
   return answerFromEvents(events, o.model);
 }

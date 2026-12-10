@@ -20,9 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { answerFormat, chatInstructions } from '../src/lib/assistant.ts';
 import { ANSWER, INCOMPLETE_REPLY, LIMITS } from '../src/lib/chat-config.ts';
-import { finishAnswer, type ModelAnswer } from '../src/lib/cited-answer.ts';
 import { MCP_URL } from '../src/lib/config.ts';
 import { computedDates } from '../src/lib/lookups.ts';
 import { skillsView } from '../src/lib/skills.ts';
@@ -30,6 +28,7 @@ import type { Content } from '../src/lib/schema.ts';
 import { askWithMcp, type Answer, type AskOptions, type Effort } from './answer.ts';
 import { loadCases, type EvalCase } from './cases.ts';
 import { runChecks, layoutCheck } from './checks.ts';
+import { askAsChat } from './as-chat.ts';
 import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
 import { costUsd } from '../src/lib/cost.ts';
 import { judge, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
@@ -144,10 +143,7 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   // the whole posting covered, so the judge keeps grading against all of it.
   const asked = c.prompt.slice(0, LIMITS.questionChars);
   const cut = c.prompt.length - asked.length;
-  const a = await askWithClaudeCode(asked, o, { system: chatInstructions(parsedContent.profile.name), schema: answerFormat(parsedContent, now).schema });
-  if (a.structured === undefined) throw new Error('no structured answer');
-  const given = a.structured as ModelAnswer;
-  const f = finishAnswer(parsedContent, given, now, asked);
+  const { answer: a, given, finished: f } = await askAsChat(parsedContent, asked, [], o, now);
   const lead = f.leadDropped ? 'dropped' : f.kind === 'answer' && f.cited.lead ? 'shown' : 'none';
   return { ...a, text: f.kind === 'incomplete' ? INCOMPLETE_REPLY : f.text, chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, ...(cut ? { cut } : {}) } };
 }

@@ -9,6 +9,7 @@ import { content } from '../src/lib/content.ts';
 import { JEV_URL } from '../src/lib/gate.ts';
 import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
 import { handleChat, type ChatEnv } from '../src/worker/chat.ts';
+import { localAnswers } from '../src/worker/index.ts';
 
 const NOW = new Date('2026-12-07T12:00:00Z');
 const ENV: ChatEnv = { CHAT_ENABLED: 'true', CHAT_BUDGET_USD: '5.00', TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'secret', TYPESAFE_API_KEY: 'ts-key' };
@@ -147,6 +148,19 @@ describe('/api/chat', () => {
     const s = setup({ claude: null });
     expect((await json(await handleChat(ask(), ENV, s.deps))).status).toBe(503);
     expect(s.ledger.reserve).not.toHaveBeenCalled();
+  });
+
+  it('locally, takes answers from the subscription bridge instead of the API, with everything else as on the site', async () => {
+    const s = setup({ claude: null });
+    const tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 };
+    const answer = vi.fn(async () => ({ kind: 'answer' as const, text: 'From the bridge', costUsd: 0.05, tokens, calls: 2, tools: ['find_experience'] }));
+    const r = await json(await handleChat(ask(), ENV, { ...s.deps, answer }));
+    expect(r).toMatchObject({ kind: 'answer', answer: 'From the bridge' });
+    expect(answer).toHaveBeenCalledOnce();
+    expect(s.fetch.mock.calls.map((c) => c[0])).toEqual([SITEVERIFY_URL, JEV_URL]); // the bot check and Jev still run
+    expect(status(s.store, NOW.getTime()).spentUsd).toBeGreaterThan(0.05); // and the budget counts it
+    expect(localAnswers('http://localhost:8788')).toBeTypeOf('function');
+    for (const url of [undefined, 'https://example.com', 'http://localhost.example.com:8788', 'http://10.0.0.1:8788']) expect(localAnswers(url)).toBeUndefined();
   });
 
   it('never logs the question', async () => {

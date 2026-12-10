@@ -1,4 +1,5 @@
 // Turns graded rows into the run report, the review sheet Razeen labels, and one line of history.
+import { ANSWER_TOOL } from './claude-code.ts';
 import type { CheckResult } from './checks.ts';
 import type { ToolCall } from './answer.ts';
 import type { RuleVerdict } from './judge.ts';
@@ -78,7 +79,7 @@ const sum = (xs: (number | null)[]) => xs.reduce<number>((a, b) => a + (b ?? 0),
  */
 export function overChatLimits(calls: ToolCall[]): boolean {
   const perRound = new Map<number, number>();
-  for (const t of calls) if (t.name !== 'StructuredOutput' && t.round !== undefined) perRound.set(t.round, (perRound.get(t.round) ?? 0) + 1);
+  for (const t of calls) if (t.name !== ANSWER_TOOL && t.round !== undefined) perRound.set(t.round, (perRound.get(t.round) ?? 0) + 1);
   return perRound.size > ANSWER.maxToolRounds || [...perRound.values()].some((n) => n > ANSWER.maxToolsPerRound);
 }
 

@@ -1,10 +1,10 @@
 // /api/chat: a visitor's question, answered with quotes from the site. In order: the kill switch, the
 // request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check,
 // then Claude with the MCP's tools. The question itself is never stored or logged.
-import { answerMaxUsd, answerQuestion, type MessagesClient } from '../lib/assistant.ts';
+import { answerMaxUsd, answerQuestion, type AnswerResult, type MessagesClient } from '../lib/assistant.ts';
 import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
-import { MAX_BODY_CHARS, parseChatRequest } from '../lib/chat-request.ts';
+import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
 import { checkTopic, gateMaxUsd } from '../lib/gate.ts';
 import type { Content } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
@@ -31,6 +31,8 @@ export interface ChatDeps {
   ledger: Ledger;
   /** Null without an Anthropic key: the chat then answers with an error and spends nothing. */
   claude: MessagesClient | null;
+  /** Local only (`npm run preview:subscription`): answers come from here instead of Claude on the API. */
+  answer?: (question: string, history: ChatMessage[]) => Promise<AnswerResult>;
   fetch: typeof fetch;
   now: Date;
   /** One line per question: what happened and what it cost, never what was asked. */
@@ -71,7 +73,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     log('error', { reason: 'bot check failed' });
     return reply('error', NOT_HUMAN_REPLY, 403);
   }
-  if (!deps.claude) {
+  if (!deps.claude && !deps.answer) {
     log('error', { reason: 'no Anthropic key' });
     return reply('error', ERROR_REPLY, 503);
   }
@@ -102,7 +104,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
       log('off_topic', { ...gateLog, costUsd: spentUsd, maxUsd });
       return reply('off_topic', OFF_TOPIC_REPLY);
     }
-    const a = await answerQuestion(deps.claude, deps.content, question, history, deps.now);
+    const a = deps.answer ? await deps.answer(question, history) : await answerQuestion(deps.claude!, deps.content, question, history, deps.now);
     spentUsd = gate.costUsd + a.costUsd;
     const kind: ChatKind = a.kind === 'answer' || a.kind === 'off_topic' ? a.kind : 'error';
     log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });

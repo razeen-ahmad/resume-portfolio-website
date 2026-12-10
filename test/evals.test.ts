@@ -8,6 +8,7 @@ import { finalText, toolCalls } from '../evals/answer.ts';
 import { costUsd } from '../src/lib/cost.ts';
 import { answerFromEvents, checkUsage, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
 import { overChatLimits, summarize, wilson, type Row } from '../evals/report.ts';
+import { chatPrompt } from '../evals/as-chat.ts';
 
 const record = readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8');
 const publicFile = parse(readFileSync(new URL('../evals/cases.yaml', import.meta.url), 'utf8'));
@@ -184,5 +185,14 @@ describe('report', () => {
     const md = summarize([row], [], { run: 'r', date: '', backend: 'api', commit: 'c', contentHash: 'h', model: 'm', judgeModel: 'j', effort: 'medium', reps: 1, mcpUrl: '', nullAnswer: false });
     expect(md).toContain('Pass rate: 0/1');
     expect(md).toContain("quote wasn't in the answer: 1 times");
+  });
+});
+
+describe('asking as the chat on the subscription', () => {
+  it('puts earlier turns before the question, since Claude Code takes one prompt', () => {
+    expect(chatPrompt('Has he used Go?', [])).toBe('Has he used Go?');
+    expect(chatPrompt('And Go?', [{ role: 'user', content: 'Kafka?' }, { role: 'assistant', content: 'Not on the site.' }])).toBe(
+      'Earlier in this conversation:\n\nVisitor: Kafka?\n\nYou: Not on the site.\n\nThe visitor now asks:\n\nAnd Go?',
+    );
   });
 });
