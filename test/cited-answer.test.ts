@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { blockIndex, citable } from '../src/lib/blocks.ts';
 import { answerSchema, answerText, checkLead, citeAnswer, findQuote, FIRST_DETAIL, hasMore, parts, unknownNames, type ModelAnswer } from '../src/lib/cited-answer.ts';
 import { SITE_URL } from '../src/lib/config.ts';
-import { MORE_OFFER, notOnSite, ROLE_QUESTION, SKILL_ONLY_NOTE } from '../src/lib/chat-config.ts';
+import { askAbout, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, ROLE_QUESTION, SKILL_ONLY_NOTE } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 
 const NOW = new Date('2026-12-07T12:00:00Z');
@@ -214,6 +214,19 @@ describe('a straight answer (the answer layout)', () => {
     const { cited, leadDropped } = straight("The site doesn't say.", 'Visa? Pay?', item('visa sponsorship', 'none'), item('pay', 'none'));
     expect(leadDropped).toBe(false);
     expect(answerText(cited)).toBe("There doesn't seem to be anything on the website about visa sponsorship or pay. You can always reach Razeen at hello@razeenahmad.com.");
+  });
+
+  it('when the limits cut it short, says what it did not get to and gives a button that asks about each', () => {
+    const one = { ...straight('', 'Kafka?', item('Kafka', 'none')).cited, cutShort: true };
+    expect(answerText(one)).toBe(notChecked(['Kafka']));
+    expect(parts(one)).toEqual([{ kind: 'text', role: 'ask-him', text: notChecked(['Kafka']), asks: [{ label: 'Kafka', question: askAbout('Kafka') }] }]);
+    expect(notChecked(['Kafka', 'Go', 'Spark'])).toContain('before Kafka, Go and Spark.');
+    const posting = { ...citeAnswer(content, { on_topic: true, layout: 'fit', lead: '', items: [item('Kafka', 'none'), item('Go', 'none')] }, NOW, 'posting').cited, cutShort: true };
+    expect(parts(posting)).toEqual([
+      { kind: 'list', heading: NOT_CHECKED_HEADING, items: ['Kafka', 'Go'], asks: [{ label: 'Kafka', question: askAbout('Kafka') }, { label: 'Go', question: askAbout('Go') }] },
+    ]);
+    expect(answerText(posting)).toBe(`${NOT_CHECKED_HEADING}\n- Kafka\n- Go`); // buttons are the page's only
+    expect(parts(straight('', 'Visa?', item('Visa sponsorship', 'none')).cited)[0]).not.toHaveProperty('asks'); // not cut short: nothing to ask
   });
 
   it('drops a lead that rates him, or names a number or a technology that is in neither the quotes nor the question', () => {

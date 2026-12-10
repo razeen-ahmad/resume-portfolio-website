@@ -17,6 +17,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   <form id="ask-form" class="ask">
     <label for="question" class="visually-hidden">Your question</label>
     <textarea id="question" rows="4" maxlength={LIMITS.questionChars} required placeholder="Has he worked with distributed systems?"></textarea>
+    <p id="paste-note" class="muted paste-note" role="status" hidden></p>
     <div class="ask-row">
       <button type="submit" class="button" id="send" disabled>Ask</button>
       <span id="status" class="muted" role="status">Loading…</span>
@@ -27,11 +28,11 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
 </Base>
 
 <script>
-  import { CHAT_PATH, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
+  import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
-  import { FIRST_DETAIL, MORE_STEP, parts, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
+  import { FIRST_DETAIL, MORE_STEP, parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
   import { SITE_URL } from '../lib/config.ts';
-  import { expectedMs, progressAt } from '../lib/progress.ts';
+  import { answerMs, progressAt } from '../lib/progress.ts';
 
   interface Turnstile {
     render(el: string, opts: Record<string, unknown>): string;
@@ -43,6 +44,19 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   const box = document.getElementById('question') as HTMLTextAreaElement;
   const send = document.getElementById('send') as HTMLButtonElement;
   const status = document.getElementById('status')!;
+  const pasteNote = document.getElementById('paste-note')!;
+  // The box holds LIMITS.questionChars and cuts a longer paste, so the page says so rather than cutting it silently.
+  let pasteWasCut = false;
+  box.addEventListener('paste', (e) => {
+    const pasted = (e.clipboardData?.getData('text') ?? '').replace(/\r\n?/g, '\n'); // as the box will hold it
+    const cut = box.value.length - (box.selectionEnd - box.selectionStart) + pasted.length - LIMITS.questionChars;
+    pasteWasCut = cut > 0;
+    pasteNote.hidden = !pasteWasCut;
+    pasteNote.textContent = pasteWasCut ? pasteCut(cut) : '';
+  });
+  box.addEventListener('input', () => {
+    if (box.value.length < LIMITS.questionChars) [pasteWasCut, pasteNote.hidden] = [false, true]; // trimmed to fit
+  });
   const turns = document.getElementById('turns')!;
   const history: ChatMessage[] = [];
   let busy = false;
@@ -107,20 +121,50 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     const a = document.createElement('div');
     a.className = 'a';
     a.dataset.kind = 'pending';
-    // While it's written: what it's doing, and a bar paced from how long answers take (progress.ts). Screen readers
-    // get the words; the bar has no value to read, since its progress is an estimate.
+    // While it's written: what it's doing, and a bar paced from how long answers take (progress.ts). The phrases change
+    // every few seconds, so screen readers get one fixed line instead; the bar has no value to read, since its progress
+    // is an estimate. The answer goes in .body, under the bar, once the bar has finished.
+    const waiting = el('div', 'pending');
     const bar = el('div', 'progress');
     bar.setAttribute('role', 'progressbar');
     bar.setAttribute('aria-label', 'Answer in progress');
     bar.appendChild(el('span'));
-    a.appendChild(el('p', 'wait', WAIT.first));
-    a.appendChild(bar);
+    const wait = el('p', 'wait');
+    wait.setAttribute('aria-hidden', 'true');
+    waiting.appendChild(el('p', 'visually-hidden', 'Working on the answer.'));
+    waiting.appendChild(wait);
+    waiting.appendChild(bar);
+    // Faint lines where the answer will go (Razeen, 2026-12-10). The answer's layout isn't known yet, so they don't
+    // imitate it; hidden from screen readers.
+    const sketch = el('div', 'sketch');
+    sketch.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) sketch.appendChild(el('span'));
+    waiting.appendChild(sketch);
+    a.appendChild(waiting);
+    a.appendChild(el('div', 'body'));
     // appendChild, not append: the Workers types redefine Element.append for HTMLRewriter.
     turn.appendChild(q);
     turn.appendChild(a);
     turns.appendChild(turn);
+    clamp(q);
     turns.scrollTop = turns.scrollHeight; // the window keeps its size; show the new question at the bottom
     return a;
+  }
+
+  // A question longer than 3 lines, such as a pasted posting, shows those lines and a button for the rest. It's
+  // measured once it's on the page, since how many lines it takes depends on the window's width.
+  function clamp(q: HTMLElement) {
+    q.classList.add('clamped');
+    if (q.scrollHeight <= q.clientHeight + 1) return q.classList.remove('clamped');
+    const all = el('button', 'button secondary show-all', SHOW_ALL);
+    all.type = 'button';
+    all.setAttribute('aria-expanded', 'false');
+    all.addEventListener('click', () => {
+      const open = !q.classList.toggle('clamped');
+      all.textContent = open ? SHOW_LESS : SHOW_ALL;
+      all.setAttribute('aria-expanded', String(open));
+    });
+    q.parentElement!.insertBefore(all, q.nextSibling); // not after(): the Worker's types own it
   }
 
   // Everything below is set with textContent: no text from the answer is ever parsed as HTML.
@@ -159,15 +203,35 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     return li;
   }
 
+  // Buttons that each ask a question, as if the visitor typed it.
+  function askButtons(asks: Ask[]) {
+    const row = el('div', 'asks');
+    for (const a of asks) {
+      const b = el('button', 'button secondary ask-pill', a.label);
+      b.type = 'button';
+      b.title = a.question;
+      b.setAttribute('aria-label', `Ask: ${a.question}`);
+      b.addEventListener('click', () => {
+        if (busy || send.disabled) return;
+        box.value = a.question;
+        [pasteWasCut, pasteNote.hidden] = [false, true];
+        ask();
+      });
+      row.appendChild(b);
+    }
+    return row;
+  }
+
   // The answer's parts (cited-answer.ts): the first matches in full, the rest one line each, and a button that
   // shows the next few in full.
   function showCited(target: HTMLElement, c: CitedAnswer, detailed = FIRST_DETAIL) {
     target.textContent = '';
+    target.classList.remove('reveal');
     const refs = new Map<string, number>();
     const draw = (p: Part): HTMLElement[] => {
       switch (p.kind) {
         case 'text':
-          return [el('p', p.role, p.text)];
+          return [el('p', p.role, p.text), ...(p.asks ? [askButtons(p.asks)] : [])];
         case 'item': {
           const ul = el('ul');
           for (const q of p.quotes) ul.appendChild(bullet('', [q], refs));
@@ -180,6 +244,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
           return [ul];
         }
         case 'list': {
+          if (p.asks) return [el('p', 'group-name', p.heading), askButtons(p.asks)];
           const ul = el('ul');
           for (const x of p.items) ul.appendChild(bullet(x, [], refs));
           return [el('p', 'group-name', p.heading), ul];
@@ -195,6 +260,57 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     for (const p of parts(c, detailed)) for (const e of draw(p)) target.appendChild(e);
   }
 
+  // How long each step of the finish takes, in ms; site.css's transitions and animations match. `step` and `fadeIn`
+  // are the answer's parts appearing; `hold` is how long the check stays once they are all in. With reduced motion,
+  // no waiting.
+  const FINISH = { fill: 500, shrink: 300, draw: 300, step: 100, fadeIn: 450, hold: 400 } as const;
+  const MOST_STEPS = 12; // parts past the 13th appear with it
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, calm.matches ? 0 : ms));
+  const revealMs = (target: HTMLElement) => Math.min(target.children.length - 1, MOST_STEPS) * FINISH.step + FINISH.fadeIn;
+
+  // Fade out and fold away, smoothly, then leave the page.
+  function fold(e: HTMLElement) {
+    e.style.maxHeight = `${e.scrollHeight}px`;
+    void e.offsetHeight; // apply that height before folding from it
+    e.classList.add('gone');
+    setTimeout(() => e.remove(), calm.matches ? 0 : FINISH.shrink);
+  }
+
+  // The status line's phrase changes like Claude Code's: the old one lifts away, the new one rises in, and a light
+  // sweeps across it while it shows (Razeen, 2026-12-10). With reduced motion, it just changes.
+  const PHRASE_OUT_MS = 200; // site.css, phrase-out
+  function say(line: HTMLElement, text: string) {
+    const next = el('span', 'phrase', text);
+    const show = () => {
+      line.textContent = '';
+      line.appendChild(next);
+    };
+    const old = line.firstElementChild;
+    if (!old || calm.matches) return show();
+    old.classList.add('leaving');
+    setTimeout(show, PHRASE_OUT_MS);
+  }
+
+  // The check the bar turns into: drawn as a stroke, with nothing to read (the answer itself is announced).
+  function checkMark() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M4.2 8.4 7 11.2 11.8 5.4');
+    path.setAttribute('pathLength', '1');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  // The answer's parts appear one after another, 100 ms apart, each fading in over .45 s (Razeen, 2026-12-10). Only
+  // when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
+  function reveal(target: HTMLElement) {
+    [...target.children].forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(Math.min(i, MOST_STEPS))));
+    target.classList.add('reveal');
+  }
+
   // Keep whole recent turns, within the limits /api/chat accepts.
   function remember(question: string, answer: string) {
     history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
@@ -208,13 +324,30 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     busy = true;
     send.disabled = true;
     const answerEl = addTurn(question);
-    const wait = answerEl.querySelector<HTMLElement>('.wait')!;
-    const fill = answerEl.querySelector<HTMLElement>('.progress span')!;
+    const cutNote = pasteWasCut;
+    const waiting = answerEl.querySelector<HTMLElement>('.pending')!;
+    const body = answerEl.querySelector<HTMLElement>('.body')!;
+    const wait = waiting.querySelector<HTMLElement>('.wait')!;
+    const fill = waiting.querySelector<HTMLElement>('.progress span')!;
     const started = performance.now();
-    const expected = expectedMs(question);
-    const tick = setInterval(() => (fill.style.width = `${(progressAt(performance.now() - started, expected) * 100).toFixed(1)}%`), 100);
-    // A long wait says why: a posting is checked one requirement at a time.
-    const slow = setTimeout(() => (wait.textContent = WAIT.later), WAIT.afterMs);
+    const times = answerMs(question);
+    const tick = setInterval(() => (fill.style.width = `${(progressAt(performance.now() - started, times.typical) * 100).toFixed(1)}%`), 100);
+    // The phrases in random order, never the same twice in a row. Once 9 in 10 answers would be done, the slow ones,
+    // starting with the one that says this one is slow, each shown for the full time.
+    let list: readonly string[] = WAIT.phrases;
+    let phrase = Math.floor(Math.random() * list.length);
+    const next = () => {
+      phrase = (phrase + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+      say(wait, list[phrase]);
+    };
+    say(wait, list[phrase]);
+    let rotate = setInterval(next, WAIT.everyMs);
+    const late = setTimeout(() => {
+      clearInterval(rotate);
+      [list, phrase] = [WAIT.slowPhrases, 0];
+      say(wait, list[0]);
+      rotate = setInterval(next, WAIT.everyMs);
+    }, times.slow);
     let kind = 'error';
     let answer = ERROR_REPLY;
     let cited: CitedAnswer | undefined;
@@ -231,18 +364,42 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     } catch {
       // keep the error reply
     }
-    clearTimeout(slow);
+    clearInterval(rotate);
+    clearTimeout(late);
     clearInterval(tick);
-    fill.classList.add('done'); // a fast finish: the bar fills, then the answer replaces it
+    // The finish, one step after another (Razeen, 2026-12-10): the bar fills; for a reply, it turns into a check mark;
+    // an error's bar folds away instead, since a check would say it worked; then the text appears, and once it is all
+    // in, the check fades and folds away.
+    const replied = kind === 'answer' || kind === 'off_topic';
+    waiting.setAttribute('aria-hidden', 'true');
+    waiting.querySelector('.visually-hidden')?.remove();
+    fill.classList.add('done');
     fill.style.width = '100%';
-    await new Promise((r) => setTimeout(r, 150));
-    if (cited) showCited(answerEl, cited);
-    else answerEl.textContent = answer;
+    await pause(FINISH.fill);
+    wait.style.maxHeight = `${wait.scrollHeight}px`; // so the status line can fold smoothly
+    if (replied) {
+      void wait.offsetHeight; // apply that height before folding from it
+      waiting.querySelector('.progress')!.appendChild(checkMark());
+      waiting.classList.add('checking');
+      await pause(FINISH.shrink);
+      waiting.classList.add('checked');
+      await pause(FINISH.draw);
+      for (const e of waiting.querySelectorAll('.wait, .sketch')) e.remove();
+    } else {
+      fold(waiting);
+      await pause(FINISH.shrink);
+    }
+    if (cited) showCited(body, cited);
+    else body.textContent = answer;
+    reveal(body);
+    if (cutNote && cited) body.insertBefore(el('p', 'note', CUT_ANSWER_NOTE), body.firstChild); // the Worker's types own prepend()
+    if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
     answerEl.dataset.kind = kind;
     turns.scrollTop = answerEl.parentElement!.offsetTop - 12; // start reading from the question, not the answer's end
     if (kind === 'answer' || kind === 'off_topic') {
       remember(question, answer);
       box.value = '';
+      [pasteWasCut, pasteNote.hidden] = [false, true];
     }
     busy = false;
     send.disabled = kind === 'paused';

@@ -75,6 +75,8 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .turn { margin: 1rem 0; }
 .turn .q { font-family: var(--mono); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .turn .q::before { content: "> "; content: "> " / ""; color: var(--muted); }
+.turn .q.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.turn .show-all { margin-top: .35rem; padding: .15rem .65rem; font-size: .85rem; }
 .turn .a { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--line); }
 .turn .a[data-kind="pending"] { color: var(--muted); }
 /* A cited answer: a lead sentence or group headings, then quotes from the site. */
@@ -91,16 +93,57 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 /* While an answer is written: a bar paced from how long answers take, with stripes running back against the fill,
    which makes a wait feel shorter (Harrison et al., 2010). It fills only when the answer arrives. */
 .turn .a .wait { margin: 0; color: var(--muted); }
-.turn .a .progress { height: 6px; max-width: 18rem; margin-top: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+/* The status line's phrase (say() in ask.astro): a light sweeps across it every 1.5 s, in step with the faint lines;
+   a new phrase rises in as the old one lifts away. */
+.turn .a .wait .phrase { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--muted) 0 35%, var(--text) 50%, var(--muted) 65% 100%); background-size: 300% 100%;
+  animation: phrase-in .25s ease-out both, text-shimmer 1.5s linear infinite; }
+.turn .a .wait .phrase.leaving { animation: phrase-out .2s ease-in forwards, text-shimmer 1.5s linear infinite; }
+@keyframes phrase-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes phrase-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-5px); } }
+@keyframes text-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.paste-note { margin: .25rem 0 0; font-size: .9rem; }
+.turn .a .progress { position: relative; width: 100%; height: 6px; max-width: 18rem; margin-top: .5rem; border-radius: 999px;
+  background: var(--line); overflow: hidden; }
 .turn .a .progress span { display: block; height: 100%; width: 0; border-radius: inherit; background-color: var(--accent);
   background-image: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--bg) 35%, transparent) 6px 12px);
   animation: progress-ribs .8s linear infinite; }
-.turn .a .progress span.done { transition: width .15s ease-out; }
+.turn .a .progress span.done { transition: width .5s ease-in-out; } /* FINISH.fill in ask.astro */
+/* The finish (FINISH in ask.astro): the full bar shrinks into a circle while the status line and the faint lines fade,
+   then a check is drawn in it. An error's bar folds away instead. */
+.turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s ease-out, max-height .3s ease-out, margin .3s ease-out; }
+.turn .a .pending.gone { opacity: 0; max-height: 0 !important; margin-bottom: 0; }
+.turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s ease-out, max-height .3s ease-in-out, margin .3s ease-in-out; }
+.turn .a .pending.checking .wait { opacity: 0; max-height: 0 !important; margin: 0; }
+.turn .a .pending.checking .sketch { opacity: 0; }
+.turn .a .pending.checking .progress { width: 18px; height: 18px; transition: width .3s ease-in-out, height .3s ease-in-out; }
+.turn .a .pending.checking .progress span { animation: none; background-image: none; }
+.turn .a .progress svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--bg); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.turn .a .progress svg path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s ease-out; }
+.turn .a .pending.checked .progress svg path { stroke-dashoffset: 0; }
 @keyframes progress-ribs { from { background-position: 0 0; } to { background-position: -12px 0; } }
-@media (prefers-reduced-motion: reduce) { .turn .a .progress span { animation: none; } }
+/* Faint lines where the answer will go, with a light sweeping across them every 1.5 s. */
+.turn .a .sketch { margin-top: .9rem; display: grid; gap: .55rem; }
+.turn .a .sketch span { display: block; height: .7rem; border-radius: 4px; background: var(--line);
+  background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--text) 8%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%; background-repeat: no-repeat; animation: sketch-sweep 1.5s linear infinite; opacity: .55; }
+.turn .a .sketch span:nth-child(1) { width: 92%; } .turn .a .sketch span:nth-child(2) { width: 78%; } .turn .a .sketch span:nth-child(3) { width: 60%; }
+@keyframes sketch-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+/* The answer's parts appear one after another. */
+.turn .a .reveal > * { animation: reveal-in .45s ease-out both; animation-delay: calc(var(--i, 0) * 100ms); }
+@keyframes reveal-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .turn .a .progress span, .turn .a .sketch span, .turn .a .reveal > * { animation: none; }
+  .turn .a .wait .phrase { animation: none; background: none; color: var(--muted); }
+  .turn .a .pending, .turn .a .pending *, .turn .a .progress svg path { transition: none !important; }
+}
 /* Where a quoted line sits on the site, such as its role. */
 .turn .a .where { color: var(--muted); font-size: .85em; }
 .turn .a ul { margin: .25rem 0 0; padding-left: 1.25rem; }
 .turn .a ul.short { margin-top: .75rem; }
 .turn .a .more { margin-top: 1rem; font-size: .9rem; }
 .turn .a[data-kind="off_topic"], .turn .a[data-kind="paused"], .turn .a[data-kind="error"] { color: var(--muted); }
+/* Buttons that ask about what the chat didn't get to (Razeen, 2026-12-10). */
+.turn .a .asks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 .5rem; }
+.turn .a .ask-pill { padding: .15rem .65rem; border-radius: 999px; font-size: .85rem; }

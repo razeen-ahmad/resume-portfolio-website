@@ -4,7 +4,7 @@
 // about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
 // sentence that code checks too (Razeen, 2026-12-08: option C).
 import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
-import { GROUP_NAMES, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
+import { askAbout, GROUP_NAMES, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
 import { ungroundedNumbers } from './numbers.ts';
@@ -255,12 +255,21 @@ export const hasMore = (a: CitedAnswer, detailed: number) => a.direct.length + a
 /** "a", "a or b", "a, b or c". */
 const either = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs.at(-1)}`);
 
-/** One part of an answer as shown, in order. The page draws these; answerText writes them as plain text. */
+/** A button that asks a question: it shows `label` and sends `question`. */
+export interface Ask {
+  label: string;
+  question: string;
+}
+
+/**
+ * One part of an answer as shown, in order. The page draws these; answerText writes them as plain text. `asks` are
+ * buttons the page draws after a text, or in place of a list's bullets; plain text leaves them out.
+ */
 export type Part =
-  | { kind: 'text'; role: 'lead' | 'group-name' | 'ask-him' | 'ask-role'; text: string }
+  | { kind: 'text'; role: 'lead' | 'group-name' | 'ask-him' | 'ask-role'; text: string; asks?: Ask[] }
   | { kind: 'item'; label?: string; note?: string; quotes: Quote[] }
   | { kind: 'short'; items: { label: string; note?: string; quotes: Quote[] }[] }
-  | { kind: 'list'; heading: string; items: string[] }
+  | { kind: 'list'; heading: string; items: string[]; asks?: Ask[] }
   | { kind: 'more' };
 
 /**
@@ -284,11 +293,13 @@ export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
       ...(short.length ? [{ kind: 'short', items: short.map((i) => ({ label: i.ask, ...(i.note ? { note: i.note } : {}), quotes: i.quotes })) } as const] : []),
     ];
   };
+  // What the limits cut off can still be asked about: one button for each (Razeen, 2026-12-10).
+  const asks = a.cutShort ? { asks: a.notMentioned.map((x) => ({ label: x, question: askAbout(x) })) } : {};
   const missing: Part[] = !a.notMentioned.length
     ? []
     : fit
-      ? [{ kind: 'list', heading: a.cutShort ? NOT_CHECKED_HEADING : GROUP_NAMES.notMentioned, items: a.notMentioned }]
-      : [{ kind: 'text', role: 'ask-him', text: (a.cutShort ? notChecked : notOnSite)(either(a.notMentioned)) }];
+      ? [{ kind: 'list', heading: a.cutShort ? NOT_CHECKED_HEADING : GROUP_NAMES.notMentioned, items: a.notMentioned, ...asks }]
+      : [{ kind: 'text', role: 'ask-him', text: a.cutShort ? notChecked(a.notMentioned) : notOnSite(either(a.notMentioned)), ...asks }];
   return [
     ...(!fit && a.lead ? [{ kind: 'text', role: 'lead', text: a.lead } as const] : []),
     ...group(fit ? GROUP_NAMES.direct : undefined, a.direct),

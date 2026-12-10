@@ -116,7 +116,7 @@ describe('answer step', () => {
     expect(JSON.stringify(sent.at(-1)!.messages.at(-1))).toContain('Those were your last lookups');
     expect(r.kind).toBe('answer');
     expect(r.cited?.cutShort).toBe(true);
-    expect(r.text).toContain(notChecked('Kafka'));
+    expect(r.text).toContain(notChecked(['Kafka']));
     expect(r.text).not.toContain("There doesn't seem to be anything");
   });
 
