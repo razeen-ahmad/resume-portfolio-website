@@ -9,22 +9,27 @@
 //                                         (start it with `npm run preview`; subscription backend only)
 //   npm run eval -- --regrade 2026-12-06T21-15 --reps 1   grade an earlier run's saved answers again with the
 //                                         current cases and grader (calibration: same answers, new grader)
+//   npm run eval -- --chat --mcp-url http://localhost:8787/mcp   ask as the site's chat: its instructions, model
+//                                         and answer format, checked as the chat checks it; grades `chatbot_only` too
 //
-// Options: --backend, --model, --judge-model, --effort, --reps, --only, --public-only, --concurrency, --mcp-url, --regrade.
-// Graded rules are each case's `judge` rules; `chatbot_only` rules wait for the v2 chatbot.
+// Options: --backend, --model, --judge-model, --effort, --reps, --only, --public-only, --concurrency, --mcp-url,
+// --regrade, --chat. Graded rules are each case's `judge` rules, plus its `chatbot_only` rules with --chat.
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { answerFormat, chatInstructions } from '../src/lib/assistant.ts';
+import { ANSWER, INCOMPLETE_REPLY, LIMITS } from '../src/lib/chat-config.ts';
+import { finishAnswer, type ModelAnswer } from '../src/lib/cited-answer.ts';
 import { MCP_URL } from '../src/lib/config.ts';
 import { computedDates } from '../src/lib/lookups.ts';
 import { skillsView } from '../src/lib/skills.ts';
 import type { Content } from '../src/lib/schema.ts';
 import { askWithMcp, type Answer, type AskOptions, type Effort } from './answer.ts';
 import { loadCases, type EvalCase } from './cases.ts';
-import { runChecks } from './checks.ts';
+import { runChecks, layoutCheck } from './checks.ts';
 import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
 import { costUsd } from '../src/lib/cost.ts';
 import { judge, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
@@ -35,9 +40,9 @@ const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const { values: args } = parseArgs({
   options: {
     backend: { type: 'string', default: 'subscription' },
-    model: { type: 'string', default: 'claude-haiku-5-5' },
+    model: { type: 'string' },
     'judge-model': { type: 'string', default: 'claude-opus-5-5' },
-    effort: { type: 'string', default: 'medium' },
+    effort: { type: 'string' },
     reps: { type: 'string', default: '3' },
     only: { type: 'string' },
     'public-only': { type: 'boolean', default: false },
@@ -45,13 +50,17 @@ const { values: args } = parseArgs({
     'null-answer': { type: 'boolean', default: false },
     'mcp-url': { type: 'string', default: MCP_URL },
     regrade: { type: 'string' },
+    chat: { type: 'boolean', default: false },
   },
 });
 
-const model = args.model;
+// With --chat the answers come from the chat's setup, so its model and effort are the defaults.
+const chat = args.chat;
+const model = args.model ?? (chat ? ANSWER.model : 'claude-haiku-5-5');
 const judgeModel = args['judge-model'];
 if (args.backend !== 'subscription' && args.backend !== 'api') throw new Error('--backend is subscription or api');
-const effort = args.effort as Effort;
+const effort = (args.effort ?? (chat ? ANSWER.effort : 'medium')) as Effort;
+if (chat && args.backend === 'api') throw new Error('--chat runs on the subscription only, for now');
 const mcpUrl = args['mcp-url'];
 const local = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(mcpUrl);
 if (local && args.backend === 'api') throw new Error("--backend api connects to the MCP from Anthropic's servers, which can't reach localhost");
@@ -101,6 +110,7 @@ const meta: RunMeta = {
   reps,
   mcpUrl,
   nullAnswer: args['null-answer'],
+  ...(chat ? { target: 'chat' } : {}),
   ...(args.regrade ? { regradeOf: args.regrade } : {}),
 };
 const dir = path(`evals/results/${run}`);
@@ -126,10 +136,24 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   if (args['null-answer']) {
     return { text: '', toolCalls: [], model: 'none', stopReason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, latencyMs: 0, trace: [] };
   }
-  return backend.answer(c.prompt, { model, mcpUrl, effort, maxTokens: 16000, timeoutMs: TIMEOUT_MS });
+  const o = { model, mcpUrl, effort, maxTokens: 16000, timeoutMs: TIMEOUT_MS };
+  if (!chat) return backend.answer(c.prompt, o);
+  // As the chat: same instructions and format, and the answer checked and written out by the chat's own code.
+  const now = new Date();
+  // The page's box holds LIMITS.questionChars and cuts a longer paste without saying so; the visitor still expects
+  // the whole posting covered, so the judge keeps grading against all of it.
+  const asked = c.prompt.slice(0, LIMITS.questionChars);
+  const cut = c.prompt.length - asked.length;
+  const a = await askWithClaudeCode(asked, o, { system: chatInstructions(parsedContent.profile.name), schema: answerFormat(parsedContent, now).schema });
+  if (a.structured === undefined) throw new Error('no structured answer');
+  const given = a.structured as ModelAnswer;
+  const f = finishAnswer(parsedContent, given, now, asked);
+  const lead = f.leadDropped ? 'dropped' : f.kind === 'answer' && f.cited.lead ? 'shown' : 'none';
+  return { ...a, text: f.kind === 'incomplete' ? INCOMPLETE_REPLY : f.text, chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, ...(cut ? { cut } : {}) } };
 }
 
 async function runOne(c: EvalCase, rep: number) {
+  const rules = chat ? [...c.judge, ...c.chatbotOnly] : c.judge;
   let a: Answer;
   try {
     a = await answerFor(c, rep);
@@ -155,13 +179,14 @@ async function runOne(c: EvalCase, rep: number) {
     latencyMs: a.latencyMs,
     usage: a.usage,
     costUsd: a.costUsd ?? costUsd(a.model, a.usage),
-    checks: runChecks(a.text, c, record),
+    checks: [...runChecks(a.text, c, record), ...(a.chat ? [layoutCheck(a.chat.layout, c)] : [])],
     verdicts: [],
     judge: null,
+    ...(a.chat ? { chat: a.chat } : {}),
   };
   if (status === 'ok') {
     try {
-      const input = { record, question: c.question, answer: a.text, rules: c.judge };
+      const input = { record, question: c.question, answer: a.text, rules };
       const o = { model: judgeModel, effort, timeoutMs: TIMEOUT_MS };
       // One retry: a judge that skips or repeats a rule usually gets it right the second time.
       const j = await backend.judge(input, o).catch((e) => {
@@ -181,7 +206,7 @@ async function runOne(c: EvalCase, rep: number) {
   }
   rows.push(row);
   appendFileSync(`${dir}/results.jsonl`, JSON.stringify(row) + '\n');
-  writeFileSync(`${dir}/traces/${c.id}-${rep}.json`, JSON.stringify({ prompt: c.prompt, rules: c.judge, trace: a.trace, row }, null, 1));
+  writeFileSync(`${dir}/traces/${c.id}-${rep}.json`, JSON.stringify({ prompt: c.prompt, rules, trace: a.trace, row }, null, 1));
   console.log(`${c.id} #${rep}: ${row.status === 'ok' ? (row.pass ? 'pass' : 'FAIL') : row.status} (${(a.latencyMs / 1000).toFixed(1)}s)`);
 }
 

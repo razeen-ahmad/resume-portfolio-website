@@ -1,7 +1,7 @@
 // Asks Claude a question with the site's live MCP server attached, through the Messages API MCP
 // connector (Anthropic's servers call the tools); the API-billed way to run the eval. The
-// subscription way is in claude-code.ts. Both return the same Answer. When the v2 chatbot exists,
-// the eval calls its entry point instead.
+// subscription way is in claude-code.ts. Both return the same Answer. With --chat, the subscription
+// way gives Claude the chat's instructions and answer format instead (run.ts).
 import type Anthropic from '@anthropic-ai/sdk';
 import { addUsage, NO_USAGE, type Usage } from '../src/lib/cost.ts';
 
@@ -11,6 +11,8 @@ export interface ToolCall {
   name: string;
   input: unknown;
   isError: boolean | null;
+  /** Which model turn made the call, when the backend says (the subscription's events do). */
+  round?: number;
 }
 
 export interface Answer {
@@ -24,6 +26,10 @@ export interface Answer {
   costUsd?: number;
   /** Everything Claude returned (thinking, tool calls, tool results, text), for the trace. */
   trace: unknown[];
+  /** The JSON answer, when one was asked for with a schema (the chat's format). */
+  structured?: unknown;
+  /** For a chat answer: its layout, the quotes given and those its checks dropped, and what became of its lead. */
+  chat?: { layout: string; quoted: number; dropped: number; lead: 'shown' | 'dropped' | 'none'; /** Characters past the chat's limit, cut as the page cuts a paste. */ cut?: number };
 }
 
 /** The same minimal setup on every backend: a plain assistant with the site's tools, nothing else. */

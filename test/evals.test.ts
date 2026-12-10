@@ -7,7 +7,7 @@ import { matchVerdicts, quoteInAnswer } from '../evals/judge.ts';
 import { finalText, toolCalls } from '../evals/answer.ts';
 import { costUsd } from '../src/lib/cost.ts';
 import { answerFromEvents, checkUsage, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
-import { summarize, wilson, type Row } from '../evals/report.ts';
+import { overChatLimits, summarize, wilson, type Row } from '../evals/report.ts';
 
 const record = readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8');
 const publicFile = parse(readFileSync(new URL('../evals/cases.yaml', import.meta.url), 'utf8'));
@@ -39,6 +39,12 @@ describe('eval cases', () => {
     expect(fit.judge).toEqual([...publicFile.always.judge, 'job rule']);
     expect(fit.chatbotOnly).toEqual([...publicFile.always.chatbot_only, 'job style', 'case style']);
     expect(fit.mustNotMatch).toHaveLength(publicFile.always.must_not_match.length);
+  });
+  it('expect the fit layout for a posting or where the case says so, and a straight answer otherwise', () => {
+    expect(byId('generic-ai-role-fit').layout).toBe('fit');
+    expect(byId('contact').layout).toBe('answer');
+    const withPosting = resolveCases([{ name: 'p', data: { cases: [{ id: 'fit-x', posting: 'x.txt', question: 'Fit?' }] }, readPosting: () => 'Needs Rust.' }]);
+    expect(withPosting[0].layout).toBe('fit');
   });
   it('reject a repeated id and a bad regex', () => {
     expect(() => resolveCases([{ name: 'a', data: { cases: [{ id: 'x', question: 'q' }, { id: 'x', question: 'q' }] } }])).toThrow(/duplicate/);
@@ -111,6 +117,16 @@ describe('answer parsing', () => {
   it('list tool calls with their error flag', () => expect(toolCalls(content)).toEqual([{ name: 'get_resume', input: {}, isError: false }]));
 });
 
+describe('the live chat\'s tool limits', () => {
+  const call = (round: number, name = 'find_experience') => ({ name, input: {}, isError: false, round });
+  it('passes five tools in a round, in up to five rounds, and ignores the final answer', () =>
+    expect(overChatLimits([0, 0, 0, 0, 0, 1, 2, 3, 4].map((r) => call(r)).concat(call(5, 'StructuredOutput')))).toBe(false));
+  it('flags a sixth tool in one round, or a sixth round', () => {
+    expect(overChatLimits([0, 0, 0, 0, 0, 0].map((r) => call(r)))).toBe(true);
+    expect(overChatLimits([0, 1, 2, 3, 4, 5].map((r) => call(r)))).toBe(true);
+  });
+});
+
 describe('subscription backend (Claude Code events)', () => {
   const usage = { 'claude-haiku-5-5': { inputTokens: 6, outputTokens: 700, cacheReadInputTokens: 5000, cacheCreationInputTokens: 1800 } };
   const events: CliEvent[] = [
@@ -124,8 +140,14 @@ describe('subscription backend (Claude Code events)', () => {
   it('read the answer, tool calls, model and usage', () => {
     const a = answerFromEvents(events, 'claude-haiku-5-5');
     expect([a.text, a.model, a.stopReason, a.latencyMs, a.costUsd]).toEqual(['Not on record.', 'claude-haiku-5-5', 'end_turn', 5400, 0.0008]);
-    expect(a.toolCalls).toEqual([{ name: 'find_experience', input: { query: 'RAG' }, isError: false }]);
+    expect(a.toolCalls).toEqual([{ name: 'find_experience', input: { query: 'RAG' }, isError: false, round: 0 }]);
     expect(a.usage).toEqual({ input_tokens: 6, output_tokens: 700, cache_read_input_tokens: 5000, cache_creation_input_tokens: 1800 });
+  });
+  it('keep the JSON answer when one was asked for (--chat), and only then', () => {
+    expect(answerFromEvents(events, 'claude-haiku-5-5').structured).toBeUndefined();
+    const json = { on_topic: true, items: [] };
+    const withJson = events.map((e) => (e.type === 'result' ? { ...e, structured_output: json } : e));
+    expect(answerFromEvents(withJson, 'claude-haiku-5-5').structured).toEqual(json);
   });
   it('fail when the MCP server did not connect, or the session failed', () => {
     const noMcp = events.map((e) => (e.subtype === 'init' ? { ...e, mcp_servers: [{ name: 'razeenahmad', status: 'failed' }] } : e));

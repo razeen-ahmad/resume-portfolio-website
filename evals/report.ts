@@ -3,6 +3,7 @@ import type { CheckResult } from './checks.ts';
 import type { ToolCall } from './answer.ts';
 import type { RuleVerdict } from './judge.ts';
 import type { Usage } from '../src/lib/cost.ts';
+import { ANSWER, LIMITS } from '../src/lib/chat-config.ts';
 
 export interface Row {
   case: string;
@@ -23,6 +24,8 @@ export interface Row {
   checks: CheckResult[];
   verdicts: RuleVerdict[];
   judge: { model: string; usage: Usage; costUsd: number | null; latencyMs: number } | { error: string } | null;
+  /** With --chat: the answer's layout, the quotes it gave and those the chat's checks dropped, and its lead. */
+  chat?: { layout: string; quoted: number; dropped: number; lead: 'shown' | 'dropped' | 'none'; /** Characters past the chat's limit, cut as the page cuts a paste. */ cut?: number };
 }
 
 export interface RunError {
@@ -46,6 +49,8 @@ export interface RunMeta {
   nullAnswer: boolean;
   /** Set when this run re-graded the saved answers of an earlier run instead of asking again. */
   regradeOf?: string;
+  /** 'chat': answers came from the chat's instructions and format, and chatbot_only rules were graded. */
+  target?: string;
 }
 
 /** 95% Wilson interval for k passes out of n. */
@@ -66,6 +71,22 @@ const percentile = (xs: number[], q: number) => {
   return s[Math.min(s.length - 1, Math.floor(q * s.length))];
 };
 const sum = (xs: (number | null)[]) => xs.reduce<number>((a, b) => a + (b ?? 0), 0);
+/** How often each value appears, most first: "fit 21, answer 6". */
+/**
+ * Whether the live chat would have cut this answer short: more tool rounds, or more tools in one round, than it
+ * allows. The subscription backend doesn't apply those limits, so the eval counts them instead.
+ */
+export function overChatLimits(calls: ToolCall[]): boolean {
+  const perRound = new Map<number, number>();
+  for (const t of calls) if (t.name !== 'StructuredOutput' && t.round !== undefined) perRound.set(t.round, (perRound.get(t.round) ?? 0) + 1);
+  return perRound.size > ANSWER.maxToolRounds || [...perRound.values()].some((n) => n > ANSWER.maxToolsPerRound);
+}
+
+const tally = (xs: (string | undefined)[]) => {
+  const n = new Map<string, number>();
+  for (const x of xs) if (x !== undefined) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([x, k]) => `${x} ${k}`).join(', ') || 'none';
+};
 const judgeCost = (r: Row) => (r.judge && 'costUsd' in r.judge ? r.judge.costUsd : 0);
 
 interface RuleStat {
@@ -108,6 +129,11 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
     `# Eval run ${meta.run}`,
     '',
     `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
+    ...(meta.target === 'chat'
+      ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}.`,
+        `Questions cut at the chat's ${LIMITS.questionChars.toLocaleString('en-US')}-character limit, as the page cuts a paste (graded against the whole posting): ${rows.filter((r) => r.chat?.cut).length} answers.`,
+        `Over the live chat's limits (${ANSWER.maxToolRounds} tool rounds, ${ANSWER.maxToolsPerRound} tools a round), which this run doesn't apply: ${rows.filter((r) => overChatLimits(r.toolCalls)).length} answers. Latency p50 by layout: ${[...new Set(rows.map((r) => r.chat?.layout ?? 'none'))].map((l) => `${l} ${(percentile(rows.filter((r) => (r.chat?.layout ?? 'none') === l).map((r) => r.latencyMs), 0.5) / 1000).toFixed(1)}s`).join(', ')}.`]
+      : []),
     ...(meta.regradeOf ? ['', `**Re-grade of run ${meta.regradeOf}'s saved answers** with the current cases and grader. Answer cost and latency are from that run; the answers cost nothing here.`] : []),
     '',
     `**Pass rate: ${passed}/${graded.length} answers (${graded.length ? pct(passed / graded.length) : 'n/a'}, 95% interval ${pct(lo)} to ${pct(hi)}).**`,
@@ -157,6 +183,7 @@ export function reviewSheet(rows: Row[]): string {
       fence(question),
       '',
       `Tools: ${r.toolCalls.map((t) => t.name).join(', ') || 'none'}`,
+      ...(r.chat ? ['', `Layout: ${r.chat.layout}, lead ${r.chat.lead}`] : []),
       '',
       fence(r.answer || '(empty)'),
       '',

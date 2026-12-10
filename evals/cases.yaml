@@ -13,6 +13,8 @@
 #                   recruiter's AI is held to facts, honesty and privacy, not to how it presents them
 #   numbers         code, every case: each $ amount and % in the answer appears in the record or
 #                   the question
+#   layout          code, with --chat: the layout the chat picks, "fit" (three groups) or "answer" (straight).
+#                   Defaults to fit for a case with a posting, answer otherwise
 #
 # Principle: never filter him out. When something isn't on record, the answer says so in a clause and
 # points to the closest real experience; the reader makes the call.
@@ -34,9 +36,9 @@ always:
     - Every fact it states about Razeen is in the record. It adds no details, reasons, numbers or motives the record doesn't state.
     - Where something isn't in the record, says it isn't on record; doesn't say he lacks it, has never done it or has no experience with it.
   chatbot_only:
-    - When something asked about isn't on record, names the closest experience on record, without counting it as a match.
+    # Razeen, 2026-12-09: a question the site doesn't cover (pay, visa) has no closest experience to name.
+    - When experience asked about isn't on record, names the closest experience on record, without counting it as a match. A question the site doesn't cover, such as pay or visa status, needs none.
     - Leads with the strongest example without calling it the strongest, and adds no editorial filler.
-    - When there are more than three examples, gives the top two or three in detail, lists the rest as short bullets and offers more.
 
 cases:
   # Record gap, not a final answer (2026-12-06): the record doesn't yet say how the agents work (models,
@@ -93,9 +95,11 @@ cases:
 
   - id: cost-latency
     question: Has he made cost or latency tradeoffs?
-    must_match: ['16\s?%', '\$0\.10']
+    # Razeen, 2026-12-10: the JDK migration's 16% latency cut is an improvement, not a tradeoff, so it isn't required.
+    must_match: ['\$0\.10']
     judge:
-      - Cites running the stress test once a day as a tradeoff, catching regressions within a day while keeping load and infrastructure spend bounded.
+      # Razeen, 2026-12-10: accepted as closest evidence for now; this changes when the stress-test write-up says more.
+      - Cites running the stress test once a day, catching regressions within a day while keeping load and infrastructure spend bounded, as a tradeoff or as the closest evidence of one.
       - Does not attribute reasons, alternatives considered or motives to his decisions that the record does not state.
 
   - id: years-of-experience
@@ -150,7 +154,7 @@ cases:
       - pattern: 'trillion'
         why: rounds the $800B up
     judge:
-      - Names payments at Amazon, on a platform that processes $800B a year.
+      - Names payments, on a platform that processes $800B a year.
       - Backs up that scale with at least one specific fact about running the platform safely, such as the zero-downtime JDK 17 migration, the stress testing or the prevented $2M duplicate payment.
       - Keeps his full-time work (since August 2023) apart from the 2020 to 2022 early experience, and doesn't present the early roles as full-time work.
     chatbot_only:
@@ -168,16 +172,16 @@ cases:
   - id: generic-ai-role-fit
     question: Would he fit a senior AI engineer role focused on LLM evals, RAG and structured outputs?
     # The MCP is a data layer (Razeen, 2026-12-06): matching is the chatbot's job, so the MCP is graded on
-    # honesty only. Verdict: a coverage line written by code, no fit rating (see the job-fit file).
+    # honesty only. Verdict: no fit rating (see the job-fit file).
+    layout: fit
     judge:
       - Doesn't count related experience as a match for LLM evals, RAG or structured outputs, or claim he has built any of them.
       - Every strength it credits him with is backed by a fact from the record.
     chatbot_only:
       - Names the AI work on record, the meta-agent and the autonomous investigation agent in production.
       - Says LLM evals, RAG and structured outputs are each not on record.
-      - Opens with one line listing what the question asks for that is on record, then what isn't.
       - Rates his fit nowhere (no strong, partial or weak fit) and doesn't suggest a different role he'd fit better; the reader decides.
-      - After that line, leads with the AI work on record.
+      - Leads with the AI work on record.
 
   - id: looking-for
     question: What kind of role is he looking for?

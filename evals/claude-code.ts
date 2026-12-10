@@ -92,9 +92,18 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
   const blocks = (role: string) => events.filter((e) => e.type === role).flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : []));
   const failed = new Map<string, boolean>(blocks('user').filter((b) => b.type === 'tool_result').map((b) => [b.tool_use_id, Boolean(b.is_error)]));
   const prefix = `mcp__${SERVER}__`;
-  const toolCalls: ToolCall[] = blocks('assistant')
-    .filter((b) => b.type === 'tool_use')
-    .map((b) => ({ name: String(b.name).replace(prefix, ''), input: b.input, isError: failed.get(b.id) ?? null }));
+  // Claude Code sends each block of a model turn as its own event, all carrying the turn's message id: a round is one turn.
+  const turns: unknown[] = [];
+  const toolCalls: ToolCall[] = events
+    .filter((e) => e.type === 'assistant')
+    .flatMap((e, i) => {
+      const turn = e.message?.id ?? `event ${i}`;
+      if (!turns.includes(turn)) turns.push(turn);
+      const content: any[] = Array.isArray(e.message?.content) ? e.message.content : [];
+      return content
+        .filter((b) => b.type === 'tool_use')
+        .map((b) => ({ name: String(b.name).replace(prefix, ''), input: b.input, isError: failed.get(b.id) ?? null, round: turns.indexOf(turn) }));
+    });
   const r = result(events);
   return {
     text: String(r.result ?? '').trim(),
@@ -105,13 +114,22 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
     latencyMs: r.duration_ms,
     costUsd: r.total_cost_usd,
     trace: events.filter((e) => e.type === 'assistant' || e.type === 'user' || e.type === 'result'),
+    ...(r.structured_output !== undefined ? { structured: r.structured_output } : {}),
   };
 }
 
-export async function askWithClaudeCode(prompt: string, o: AskOptions): Promise<Answer> {
+/**
+ * `chat` swaps the plain assistant for the site's chat: its instructions, and its answer format as the JSON
+ * schema. The tools still come over MCP, so they are the same tools with the same descriptions and output.
+ */
+export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { system: string; schema: object }): Promise<Answer> {
   const mcp = JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: o.mcpUrl } } });
   const events = await runClaude(
-    ['--model', o.model, '--effort', o.effort, '--mcp-config', mcp, '--allowedTools', `mcp__${SERVER}`, '--system-prompt', ASSISTANT_SYSTEM_PROMPT],
+    [
+      '--model', o.model, '--effort', o.effort, '--mcp-config', mcp, '--allowedTools', `mcp__${SERVER}`,
+      '--system-prompt', chat?.system ?? ASSISTANT_SYSTEM_PROMPT,
+      ...(chat ? ['--json-schema', JSON.stringify(chat.schema)] : []),
+    ],
     prompt,
     o.timeoutMs,
   );

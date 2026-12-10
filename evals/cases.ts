@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { LAYOUTS, type Layout } from '../src/lib/cited-answer.ts';
 
 const Forbidden = z.object({ pattern: z.string(), why: z.string() }).strict();
 const Rules = z.array(z.string()).default([]);
@@ -16,6 +17,7 @@ const CaseSpec = z
     id: z.string().regex(/^[a-z0-9-]+$/),
     question: z.string(),
     posting: z.string().optional(),
+    layout: z.enum(LAYOUTS).optional(),
     must_match: z.array(z.string()).default([]),
     must_not_match: z.array(Forbidden).default([]),
     judge: Rules,
@@ -37,8 +39,10 @@ export interface EvalCase {
   mustMatch: string[];
   mustNotMatch: Forbidden[];
   judge: string[];
-  /** Presentation rules for the v2 chatbot. Not graded until it exists. */
+  /** Presentation rules for the chat, graded with --chat. */
   chatbotOnly: string[];
+  /** The layout the chat should pick (cited-answer.ts): "fit" for a posting, "answer" otherwise, unless the case says. */
+  layout: Layout;
 }
 
 /** Turns parsed case files into runnable cases. `always` rules of earlier files apply to later files too. */
@@ -69,6 +73,7 @@ export function resolveCases(files: { name: string; data: unknown; readPosting?:
         mustNotMatch: [...always.must_not_match, ...c.must_not_match],
         judge: [...always.judge, ...c.judge],
         chatbotOnly: [...always.chatbot_only, ...c.chatbot_only],
+        layout: c.layout ?? (c.posting ? 'fit' : 'answer'),
       });
     }
   }
