@@ -46,8 +46,11 @@ export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars:
 /**
  * The answering model and its caps. Each call's output, the tool rounds and the tools per round are all bounded.
  * Sonnet since 2026-12-07 (Razeen's call): on the same 9 eval cases it passed 23/27 against Haiku's 6/27.
+ * 16,000 output tokens a call since 2026-12-10 (Razeen's call, the eval's own cap): Sonnet 5.5 thinks by default,
+ * thinking counts toward the cap, and a posting's answer alone reached about 3,400 tokens in the eval, so 2,000 cut
+ * answers off. A call pays for what it writes, not for the cap; the cap sets each question's reservation (budget.ts).
  */
-export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 2000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'medium' } as const;
+export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 16000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'medium' } as const;
 
 /** Where the /ask page sends questions. A GET there returns whether the chat is on and the Turnstile site key. */
 export const CHAT_PATH = '/api/chat';

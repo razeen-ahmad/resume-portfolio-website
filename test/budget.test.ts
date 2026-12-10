@@ -1,4 +1,5 @@
 // The spending cap: worst cases computed from the caps, reserved before any call, settled after.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { answerMaxUsd, callMaxUsd, OVERHEAD_TOKENS, TOOL_OUTPUT_MAX_BYTES } from '../src/lib/assistant.ts';
 import { memoryStore, reserve, RESERVATION_TTL_MS, settle, status } from '../src/lib/budget.ts';
@@ -20,7 +21,8 @@ describe('worst case per question', () => {
     const prompt = 5000;
     const expected = Array.from({ length: ANSWER.maxToolRounds + 1 }, (_, k) =>
       callCostUsd(ANSWER.model, {
-        input_tokens: OVERHEAD_TOKENS + prompt + (k ? TOOL_OUTPUT_MAX_BYTES : 0) + k * ANSWER.maxTokens,
+        input_tokens: 0,
+        cache_creation_input_tokens: OVERHEAD_TOKENS + prompt + (k ? TOOL_OUTPUT_MAX_BYTES : 0) + k * ANSWER.maxTokens,
         output_tokens: ANSWER.maxTokens,
       })!,
     ).reduce((a, b) => a + b);
@@ -29,9 +31,9 @@ describe('worst case per question', () => {
     expect(sum).toBeCloseTo(expected, 12);
   });
 
-  // CHAT_BUDGET_USD in wrangler.jsonc. Every valid question must fit under it, or the chat would refuse the
-  // biggest ones as "paused" even with nothing spent. Sonnet's worst case is about $0.77 for a short question.
-  const CAP_USD = 1.5;
+  // CHAT_BUDGET_USD as deployed, read from wrangler.jsonc. Every valid question must fit under it, or the chat would
+  // refuse the biggest ones as "paused" even with nothing spent.
+  const CAP_USD = Number(readFileSync('wrangler.jsonc', 'utf8').match(/"CHAT_BUDGET_USD":\s*"([\d.]+)"/)?.[1]);
   it('fits under the total cap, even for the largest question allowed', () => {
     const short = answerMaxUsd('Razeen Ahmad', 'Has Razeen used Python?', []);
     const largest = answerMaxUsd('Razeen Ahmad', '漢'.repeat(LIMITS.questionChars), []);

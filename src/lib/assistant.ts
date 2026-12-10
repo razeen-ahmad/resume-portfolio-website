@@ -123,11 +123,12 @@ const promptBytes = (name: string, question: string, history: ChatMessage[]) =>
 /**
  * Most the `call`th Claude call (from 0) can cost. A token is at least one byte of UTF-8, so bytes bound
  * tokens. Each call's input is the prompt, plus tool output (capped) and every earlier call's output
- * (capped by max_tokens) once tools have run.
+ * (capped by max_tokens) once tools have run. At worst all of it is written to the cache, which costs more than
+ * plain input; a cache read costs less than either.
  */
 export function callMaxUsd(call: number, prompt: number): number {
   const input = OVERHEAD_TOKENS + prompt + (call > 0 ? TOOL_OUTPUT_MAX_BYTES : 0) + call * ANSWER.maxTokens;
-  return priced({ input_tokens: input, output_tokens: ANSWER.maxTokens });
+  return priced({ input_tokens: 0, cache_creation_input_tokens: input, output_tokens: ANSWER.maxTokens });
 }
 
 /** Most answering a question can cost, from the caps: one call per tool round plus the final answer. */
@@ -136,6 +137,15 @@ export function answerMaxUsd(name: string, question: string, history: ChatMessag
   let usd = 0;
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) usd += callMaxUsd(call, prompt);
   return usd;
+}
+
+export interface Tokens {
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  /** The most one call wrote, thinking included: compare with ANSWER.maxTokens. */
+  mostOutput: number;
 }
 
 export interface AnswerResult {
@@ -150,6 +160,8 @@ export interface AnswerResult {
   leadDropped?: boolean;
   /** What the calls cost. A failed call counts at its maximum, since it may have been billed. */
   costUsd: number;
+  /** Tokens over all calls, for the logs: whether the cache is read, and how near the cap the biggest call came. */
+  tokens: Tokens;
   calls: number;
   tools: string[];
   error?: string;
@@ -167,6 +179,7 @@ export async function answerQuestion(
   const prompt = promptBytes(c.profile.name, question, history);
   const messages: Anthropic.MessageParam[] = [...history.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: question }];
   let costUsd = 0;
+  const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 };
   let toolBytes = 0;
   // Set when a limit ends the lookups early: the answer then says what it didn't check, never that it isn't on the
   // site (Razeen, 2026-12-10).
@@ -174,7 +187,7 @@ export async function answerQuestion(
   const used: string[] = [];
   const format = answerFormat(c, now);
   const done = (kind: AnswerResult['kind'], text: string, calls: number, error?: string): AnswerResult => ({
-    kind, text, costUsd, calls, tools: used, ...(error ? { error } : {}),
+    kind, text, costUsd, tokens, calls, tools: used, ...(error ? { error } : {}),
   });
 
   // Runs one tool call. Every call gets a result, even one over a limit, as the API requires.
@@ -202,6 +215,9 @@ export async function answerQuestion(
       res = await client.messages.create({
         model: ANSWER.model,
         max_tokens: ANSWER.maxTokens,
+        // Each call resends the last one's prompt, so the API keeps it for 5 minutes and the next call reads it at a
+        // tenth of the price. No raw text is stored: the privacy page's 30 days still holds (checked 2026-12-10).
+        cache_control: { type: 'ephemeral' },
         system,
         tools,
         messages,
@@ -214,6 +230,11 @@ export async function answerQuestion(
       return done('error', '', call + 1, errorName(e));
     }
     costUsd += priced(res.usage);
+    tokens.input += res.usage.input_tokens;
+    tokens.cacheRead += res.usage.cache_read_input_tokens ?? 0;
+    tokens.cacheWrite += res.usage.cache_creation_input_tokens ?? 0;
+    tokens.output += res.usage.output_tokens;
+    tokens.mostOutput = Math.max(tokens.mostOutput, res.usage.output_tokens);
 
     if (res.stop_reason === 'tool_use') {
       if (call === ANSWER.maxToolRounds) return done('incomplete', '', call + 1);

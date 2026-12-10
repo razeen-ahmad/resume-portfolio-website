@@ -11,7 +11,7 @@ import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
 import { handleChat, type ChatEnv } from '../src/worker/chat.ts';
 
 const NOW = new Date('2026-12-07T12:00:00Z');
-const ENV: ChatEnv = { CHAT_ENABLED: 'true', CHAT_BUDGET_USD: '1.50', TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'secret', TYPESAFE_API_KEY: 'ts-key' };
+const ENV: ChatEnv = { CHAT_ENABLED: 'true', CHAT_BUDGET_USD: '5.00', TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'secret', TYPESAFE_API_KEY: 'ts-key' };
 const QUESTION = 'Has Razeen worked on payments?';
 const HAIKU_USAGE = { input_tokens: 4000, output_tokens: 300 };
 const PAYMENTS = { ask: 'Payments', match: 'direct', note: '', evidence: [{ id: 'summary-amazon', quote: 'working on a payments platform' }] };
@@ -92,12 +92,12 @@ describe('/api/chat', () => {
 
   it('is paused when the question could take spending past the cap, calling neither Jev nor Claude', async () => {
     const s = setup();
-    s.store.setSpent(1.49);
+    s.store.setSpent(4.99);
     const r = await json(await handleChat(ask(), ENV, s.deps));
     expect(r).toMatchObject({ kind: 'paused', answer: PAUSED_REPLY });
     expect(s.fetch.mock.calls.map((c) => c[0])).toEqual([SITEVERIFY_URL]);
     expect(s.create).not.toHaveBeenCalled();
-    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: 1.49, reservedUsd: 0 });
+    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: 4.99, reservedUsd: 0 });
   });
 
   it('is paused with no valid budget', async () => {
@@ -140,7 +140,7 @@ describe('/api/chat', () => {
     expect(r).toMatchObject({ status: 502, kind: 'error', answer: ERROR_REPLY });
     const { spentUsd, reservedUsd } = status(s.store, NOW.getTime());
     expect(reservedUsd).toBe(0);
-    expect(spentUsd).toBeGreaterThan((4000 * 0.1 + 2000 * 0.5) / 1e6); // at least the overhead and a full 2,000-token reply
+    expect(spentUsd).toBeGreaterThan((4000 * 0.1 + 2000 * 0.5) / 1e6); // at least the overhead and a long reply
   });
 
   it('spends nothing without an Anthropic key', async () => {

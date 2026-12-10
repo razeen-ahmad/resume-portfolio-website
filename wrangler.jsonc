@@ -14,6 +14,6 @@
   // The chat's settings. Secrets (ANTHROPIC_API_KEY, TYPESAFE_API_KEY, TURNSTILE_SECRET_KEY) are set with
   // `wrangler secret put`, never here. TURNSTILE_SITE_KEY is public and works only on razeenahmad.com:
   // `npm run preview` swaps in Cloudflare's always-pass test keys for localhost.
-  "vars": { "CHAT_ENABLED": "true", "CHAT_BUDGET_USD": "1.50", "TURNSTILE_SITE_KEY": "0x4AAAAAAGj5sZ9P8X0F5sfU" },
+  "vars": { "CHAT_ENABLED": "true", "CHAT_BUDGET_USD": "10.00", "TURNSTILE_SITE_KEY": "0x4AAAAAAGj5sZ9P8X0F5sfU" },
   "observability": { "enabled": true }
 }

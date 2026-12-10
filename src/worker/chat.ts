@@ -105,7 +105,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     const a = await answerQuestion(deps.claude, deps.content, question, history, deps.now);
     spentUsd = gate.costUsd + a.costUsd;
     const kind: ChatKind = a.kind === 'answer' || a.kind === 'off_topic' ? a.kind : 'error';
-    log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd });
+    log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });
     if (a.kind === 'answer') return reply('answer', a.text, 200, a.cited);
     if (a.kind === 'off_topic') return reply('off_topic', OFF_TOPIC_REPLY);
     if (a.kind === 'incomplete') return reply('error', INCOMPLETE_REPLY);
