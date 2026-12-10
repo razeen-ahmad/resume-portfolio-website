@@ -29,7 +29,7 @@ See PLAN.md for the thesis, phases and open items.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
-  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `judge`,
+  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `as-chat` (asks as the site's chat on the subscription, for `--chat` and the local preview), `judge`,
   `report`, run by `run.ts` (prices in `src/lib/cost.ts`). Results stay local in `evals/results/`.
 
 ## Commands (Node 22: `nvm use`)
@@ -37,6 +37,9 @@ See PLAN.md for the thesis, phases and open items.
 - `npm run preview`: the real Worker, site, /mcp and the chat, at localhost:8787. It swaps in Cloudflare's always-pass
   Turnstile test keys, since the real site key works only on razeenahmad.com. The chat's API keys come from
   `.dev.vars` (gitignored; Razeen's to fill, never read it); without them the chat answers with an error and spends nothing
+- `npm run preview:subscription`: the same at localhost:8787, but the chat answers on Razeen's Claude subscription
+  (through Claude Code, with the chat's instructions, format, model, effort and output cap) instead of the API. Use it to
+  test the chat end to end without spending API credits; the chat's lookup limits and prompt caching run only on the API
 - `npm test`: content checks, MCP, chat and eval unit tests (no API calls)
 - `npm run eval`: asks Claude each eval question with the live MCP attached, grades the answers, writes
   `evals/results/<run>/report.md` and `review.md`. Runs on Razeen's Claude subscription through headless Claude

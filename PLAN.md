@@ -99,8 +99,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
       Claude with the MCP's five tools, instructions and output: Sonnet 5.5 since 2026-12-07 (Razeen's call). On the same
       9 eval cases Sonnet passed 23/27 against Haiku's 6/27, job postings 19/21 against 0/21, at about 15x the cost per
-      answer. The $1.50 cap stays: each Sonnet question reserves about $0.77 worst case, so one question runs at a time
-      and the chat pauses after about $0.73 of real spend. No question text stored. "Ask" is in the nav
+      answer. The cap is $10 in total since 2026-12-10 (Razeen; it was $1.50): with 16,000 output tokens a call, a question
+      reserves $2.42 to $2.96 worst case, so about $7 is usable, roughly 85 postings with prompt caching. No question text stored. "Ask" is in the nav
       (Razeen, 2026-12-07: linked right away). The privacy page says what goes to TypeSafe AI, Anthropic and Turnstile,
       checked line by line against the code and their terms (2026-12-07). Razeen chose to launch with Jev and disclose
       that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.
@@ -135,6 +135,15 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       - Then: an eval backend that asks the chat itself, so the `chatbot_only` rules grade it.
       - Found by the live test (2026-12-07, all labeled real): a fit rating; the meta-agent offered as distributed-systems
         work; "product teams" credited from bullets that don't say it; Kotlin called uncertain instead of searched.
+      - Suggested questions (Razeen, 2026-12-10; after this ship): before the first question, starters: "Who is
+        Razeen?", "What's the biggest system he's worked on?", "Paste a job posting to see how he fits." (opens the
+        box for a paste). After an answer, the model writes up to three follow-ups, each shown under the item it
+        relates to: click sends it, "+" puts it in the box to edit. Each must pass Jev's topic check and the lead's check
+        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown.
+      - Reusing answers to cut cost (Razeen, 2026-12-10; next iteration): preset answers for the starters, written once,
+        checked by the same code and reviewed by him, with some variety so they aren't static. Saved answers for repeated
+        typed questions are the eventual goal; they mean storing something derived from each question, so they wait for
+        the question-logging decision and a privacy page change. Prompt caching is on since 2026-12-10.
 - [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
       Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
       counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and
