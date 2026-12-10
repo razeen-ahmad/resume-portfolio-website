@@ -2,27 +2,34 @@ name: Razeen Ahmad
 # Approved by Razeen (2026-12-05). Any change to a claim needs his approval.
 headline: Software engineer who takes AI into production on business-critical systems at $800B/year scale, and brings teams along with it.
 summary:
-  - text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
+  - id: summary-amazon
+    text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
     source: resume
-  - text: Degrees in both Computer Science and Finance from the University of Minnesota, both summa cum laude.
+  - id: summary-degrees
+    text: Degrees in both Computer Science and Finance from the University of Minnesota, both summa cum laude.
     source: resume
-  - text: Motivated by complex challenges that use both technical and business backgrounds to make data-driven business decisions.
+  - id: summary-motivation
+    text: Motivated by complex challenges that use both technical and business backgrounds to make data-driven business decisions.
     source: linkedin
 open_to: Based in Austin, TX. Open to onsite, hybrid or remote work, and to relocating.
 looking_for:
+  id: looking-for
   text: "Interested in AI or product engineering roles where I own systems end to end. I'm as comfortable presenting my work as I am building it, and I like working through problems directly with the people who use it."
   source: razeen
 outside_work:
+  id: outside-work
   text: "I'm a huge Minnesota Timberwolves fan, and I follow Real Madrid. I recently crossed a big one off my bucket list: seeing El Clásico in person with my brother and friends. I've played the cello since 5th grade, including in the All-State Orchestra my junior year of high school, and I love listening to classical music."
   source: razeen
 contact:
   email: hello@razeenahmad.com
   linkedin: https://www.linkedin.com/in/razeen-ahmad/
 education:
-  - school: University of Minnesota, Twin Cities (College of Science and Engineering)
+  - id: education-cs
+    school: University of Minnesota, Twin Cities (College of Science and Engineering)
     degree: B.S., Computer Science
     honors: Summa Cum Laude
-  - school: University of Minnesota, Twin Cities (Carlson School of Management)
+  - id: education-finance
+    school: University of Minnesota, Twin Cities (Carlson School of Management)
     degree: B.S. in Business, Finance
     honors: Summa Cum Laude
 skills:

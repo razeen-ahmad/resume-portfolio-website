@@ -47,7 +47,7 @@ export function rank<T>(query: string, items: T[], text: (item: T) => string): R
 // it's used (src/lib/skills.ts).
 export function searchExperience(c: Content, query: string, now = new Date()) {
   const highlights = allRoles(c).flatMap(({ role }) =>
-    role.highlights.map((h) => ({ role: roleLabel(role), role_type: role.type, period: role.period, duration: roleDuration(role, now), ...h })),
+    role.highlights.map((h) => ({ role: roleLabel(role), role_id: role.id, role_type: role.type, period: role.period, duration: roleDuration(role, now), ...h })),
   );
   const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
   const skills = skillsWithEvidence(c);

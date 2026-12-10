@@ -1,7 +1,7 @@
 // The answer step: Claude with the MCP's tools, run in-process, within the caps.
 import { describe, it, expect } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import { answerQuestion, callMaxUsd, chatInstructions, chatTools, type MessagesClient } from '../src/lib/assistant.ts';
+import { answerQuestion, callMaxUsd, chatInstructions, chatTools, TOOL_OUTPUT_MAX_BYTES, type MessagesClient } from '../src/lib/assistant.ts';
 import { ANSWER, EMAIL, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 import { callCostUsd } from '../src/lib/cost.ts';
@@ -85,9 +85,13 @@ describe('answer step', () => {
   });
 
   it('stops pulling tool output past the per-question cap', async () => {
-    const { client, sent } = fake(tools(['get_resume', {}], ['get_resume', {}], ['get_resume', {}], ['get_resume', {}]), text('Ok.'));
+    // As many résumés as fit under the cap, then one more: the count follows the content's size.
+    const size = Buffer.byteLength(toolText(toolResult(content, 'get_resume', {}, NOW)));
+    const fit = Math.floor(TOOL_OUTPUT_MAX_BYTES / size);
+    const calls = Array.from({ length: fit + 1 }, () => ['get_resume', {}] as [string, Record<string, unknown>]);
+    const { client, sent } = fake(tools(...calls), text('Ok.'));
     await answerQuestion(client, content, 'q', [], NOW);
-    expect(lastResults(sent[1]).map((x) => !!x.is_error)).toEqual([false, false, false, true]);
+    expect(lastResults(sent[1]).map((x) => !!x.is_error)).toEqual([...Array(fit).fill(false), true]);
   });
 
   it(`stops after ${ANSWER.maxToolRounds} tool rounds`, async () => {

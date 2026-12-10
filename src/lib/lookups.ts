@@ -6,6 +6,23 @@ import { duration, monthCount, monthOf, monthsCovered, period, spanOf } from './
 export const allRoles = (c: Content) => c.timeline.chapters.flatMap((chapter) => chapter.roles.map((role) => ({ chapter, role })));
 export const allProjects = (c: Content) => allRoles(c).flatMap(({ role }) => role.projects.map((project) => ({ role, project })));
 export const findProject = (c: Content, id: string) => allProjects(c).find(({ project }) => project.id === id);
+/** A project's citable text: its context, then each section's points. */
+export const projectPoints = (p: Project) => [p.context, ...p.sections.flatMap((s) => s.points)];
+
+/**
+ * The employer behind each role, résumé bullet and project point, by id: the company and its section's title
+ * ("Amazon payments"). A lead may name the employer of what it quotes.
+ */
+export function employerOf(c: Content): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const { chapter, role } of allRoles(c)) {
+    const names = [role.company, chapter.title];
+    m.set(role.id, names);
+    for (const h of role.highlights) m.set(h.id, names);
+    for (const p of role.projects) for (const x of projectPoints(p)) m.set(x.id, names);
+  }
+  return m;
+}
 
 export const roleLabel = (r: Role) => `${r.title}, ${r.company}`;
 
@@ -28,17 +45,19 @@ export function chapterDates(ch: Chapter, now: Date) {
   return { period: spanOf(periods), duration: duration(monthsCovered(periods, now)) };
 }
 
-/**
- * Full-time experience: the full-time roles, each month counted once. `excludes` names what's left out:
- * a chapter whose roles are all internships, or the internships themselves in a mixed chapter.
- */
-export function fullTimeExperience(c: Content, now: Date) {
-  const periods = allRoles(c).flatMap(({ role }) => (role.type === 'full-time' ? [role.period!] : []));
-  const left = c.timeline.chapters.flatMap((ch) => {
+/** What the full-time total leaves out: a chapter whose roles are all internships, or the internships themselves in a mixed chapter. */
+export function internshipsLeftOut(c: Content) {
+  return c.timeline.chapters.flatMap((ch) => {
     const out = ch.roles.filter((r) => r.type !== 'full-time');
     if (out.length === 0) return [];
     return out.length < ch.roles.length ? out.map(roleLabel) : [ch.period ? `${ch.title}, ${period(ch.period)}` : ch.title];
   });
+}
+
+/** Full-time experience: the full-time roles, each month counted once. `excludes` names what's left out. */
+export function fullTimeExperience(c: Content, now: Date) {
+  const periods = allRoles(c).flatMap(({ role }) => (role.type === 'full-time' ? [role.period!] : []));
+  const left = internshipsLeftOut(c);
   return {
     total: duration(monthsCovered(periods, now)),
     period: period(spanOf(periods)),

@@ -3,32 +3,33 @@ import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { period } from '../lib/dates.ts';
 import { resumeAnchor } from '../lib/lookups.ts';
+import { FIELD_IDS, skillGroupId } from '../lib/blocks.ts';
 const p = content.profile;
 ---
 <Base title="Résumé">
   <div class="resume">
     <p class="no-print actions"><a class="button" href="/resume.pdf" download="Razeen Ahmad Resume.pdf">Download PDF</a></p>
     <h1>{p.name}</h1>
-    <p class="muted">{p.contact.email} · {p.open_to}</p>
+    <p class="muted">{p.contact.email} · <span id={FIELD_IDS.open_to}>{p.open_to}</span></p>
     <h2>Experience</h2>
     {content.timeline.chapters.map((ch) => ch.period ? (
       <section class="resume-role" id={resumeAnchor(ch)}>
         <header><strong>{ch.title}</strong><span class="period">{period(ch.period)}</span></header>
-        <ul>{ch.roles.flatMap((r) => r.highlights.map((h) => <li><strong>{r.company} ({r.title}):</strong> {h.text}</li>))}</ul>
+        <ul>{ch.roles.flatMap((r) => r.highlights.map((h) => <li id={h.id}><strong>{r.company} ({r.title}):</strong> {h.text}</li>))}</ul>
       </section>
     ) : ch.roles.map((r) => (
       <section class="resume-role" id={resumeAnchor(ch, r)}>
         <header><strong>{r.company}</strong> · {r.title}{r.period && <span class="period">{period(r.period)}</span>}</header>
-        <ul>{r.highlights.map((h) => <li>{h.text}</li>)}</ul>
+        <ul>{r.highlights.map((h) => <li id={h.id}>{h.text}</li>)}</ul>
       </section>
     )))}
     <h2>Skills</h2>
     <dl class="skills">
-      {Object.entries(p.skills.groups).map(([g, list]) => (<><dt>{g}</dt><dd>{list.join(', ')}</dd></>))}
+      {Object.entries(p.skills.groups).map(([g, list]) => (<><dt id={skillGroupId(g)}>{g}</dt><dd>{list.join(', ')}</dd></>))}
     </dl>
     <h2>Education</h2>
     <ul class="plain">
-      {p.education.map((e) => <li><strong>{e.school}</strong><br />{e.degree}{e.honors && `, ${e.honors}`}</li>)}
+      {p.education.map((e) => <li id={e.id}><strong>{e.school}</strong><br />{e.degree}{e.honors && `, ${e.honors}`}</li>)}
     </ul>
   </div>
 </Base>

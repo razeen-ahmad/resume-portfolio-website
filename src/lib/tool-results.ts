@@ -2,6 +2,7 @@
 // (src/lib/assistant.ts) both run tools through here, so a recruiter's AI and the site's own chat
 // see the same facts in the same shape. Tool names and descriptions live in tools.ts.
 import { z } from 'zod';
+import { FIELD_IDS, FULL_TIME_ID } from './blocks.ts';
 import { SITE_URL } from './config.ts';
 import { monthOf } from './dates.ts';
 import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from './lookups.ts';
@@ -21,6 +22,16 @@ export const toolInputSchema = (name: ToolName) => z.object((TOOL_INPUTS as Part
 
 export type ToolResult = { data: unknown } | { error: string };
 
+// The profile's single fields, each with the id an answer cites it by (blocks.ts). Claims carry theirs already.
+const fullTime = (c: Content, now: Date) => ({ id: FULL_TIME_ID, ...fullTimeExperience(c, now) });
+
+const withIds = (p: Content['profile']) => ({
+  ...p,
+  headline: { id: FIELD_IDS.headline, text: p.headline },
+  open_to: { id: FIELD_IDS.open_to, text: p.open_to },
+  contact: { id: FIELD_IDS.contact, ...p.contact },
+});
+
 const roleSummary = (r: Role, now: Date) => ({
   id: r.id,
   company: r.company,
@@ -39,14 +50,14 @@ const roleSummary = (r: Role, now: Date) => ({
 export function toolResult(c: Content, name: ToolName, input: Record<string, unknown>, now: Date): ToolResult {
   switch (name) {
     case 'get_profile': {
-      const { outside_work: _omit, ...profile } = c.profile;
-      return { data: { ...profile, skills: skillsView(c), full_time_experience: fullTimeExperience(c, now) } };
+      const { outside_work: _omit, ...profile } = withIds(c.profile);
+      return { data: { ...profile, skills: skillsView(c), full_time_experience: fullTime(c, now) } };
     }
     case 'get_project': {
       const id = String(input.id);
       const hit = findProject(c, id);
       if (!hit) return { error: `No project "${id}". Known ids: ${allProjects(c).map((x) => x.project.id).join(', ')}` };
-      return { data: { role: roleLabel(hit.role), ...hit.project } };
+      return { data: { role: roleLabel(hit.role), role_id: hit.role.id, ...hit.project } };
     }
     case 'find_experience': {
       const query = String(input.query);
@@ -57,11 +68,12 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
         data: {
           url: `${SITE_URL}/resume`,
           name: c.profile.name,
-          full_time_experience: fullTimeExperience(c, now),
+          full_time_experience: fullTime(c, now),
           durations_as_of: monthOf(now),
           experience: c.timeline.chapters.map((ch) => {
             const dates = chapterDates(ch, now);
             return {
+              id: ch.id,
               group: ch.title,
               period: ch.period ?? dates?.period,
               duration: dates?.duration,
@@ -74,7 +86,8 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
         },
       };
     case 'get_contact':
-      return { data: { ...c.profile.contact, looking_for: c.profile.looking_for, open_to: c.profile.open_to } };
+      const p = withIds(c.profile);
+      return { data: { ...p.contact, looking_for: p.looking_for, open_to: p.open_to } };
   }
 }
 

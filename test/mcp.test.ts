@@ -104,6 +104,21 @@ describe('MCP server', () => {
   it('get_profile leaves out the personal outside-work line', async () => {
     expect((await call('get_profile')).data.outside_work).toBeUndefined();
   });
+  it('gives every fact the id an answer cites it by', async () => {
+    const profile = (await call('get_profile')).data;
+    expect(profile.headline).toEqual({ id: 'headline', text: content.profile.headline });
+    expect(profile.open_to.id).toBe('location');
+    expect(profile.contact).toMatchObject({ id: 'contact', email: content.profile.contact.email });
+    expect(profile.summary[0].id).toBe('summary-amazon');
+    expect((await call('get_contact')).data).toMatchObject({ id: 'contact', looking_for: { id: 'looking-for' }, open_to: { id: 'location' } });
+    const project = (await call('get_project', { id: 'stress-testing' })).data;
+    expect(project.context.id).toBe('stress-testing-context');
+    expect(project.sections[0].points[0].id).toBe('stress-testing-platform-choice');
+    const resume = (await call('get_resume')).data;
+    expect(resume.experience[0].roles[0].highlights[0].id).toBe('sde2-meta-agent');
+    expect(resume.education.map((e: { id: string }) => e.id)).toEqual(['education-cs', 'education-finance']);
+    expect((await call('find_experience', { query: 'JDK 17' })).data.highlights[0].id).toBe('sde1-jdk17-migration');
+  });
   it('refuses GET with 405', async () => {
     const res = await handleMcp(new Request('https://razeenahmad.com/mcp'), content);
     expect(res.status).toBe(405);

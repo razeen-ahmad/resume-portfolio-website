@@ -8,7 +8,12 @@ export const Source = z.enum([
   'razeen', // written or approved by Razeen directly
 ]);
 
+// An id is an address for citing and linking a piece of content, not a description of it. Once public it
+// appears in links, so it never changes, even when the text does (Razeen approved the first 44, 2026-12-07).
+export const Id = z.string().regex(/^[a-z0-9-]+$/);
+
 export const Claim = z.object({
+  id: Id,
   text: z.string().min(1),
   source: Source,
 });
@@ -20,11 +25,13 @@ export const Highlight = Claim.extend({ skills: z.array(z.string()).default([]) 
 const YearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'use YYYY-MM or YYYY');
 
 export const Project = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+  id: Id,
   title: z.string(),
   period: z.object({ start: YearMonth, end: YearMonth.optional() }),
   // Projects on the same system share a `system` id, so the timeline can show the thread.
   system: z.string().optional(),
+  // The id of the résumé bullet for this project, in the same role. Its points link there until a write-up exists.
+  resume_line: Id.optional(),
   context: Claim,
   sections: z.array(z.object({ heading: z.string(), points: z.array(Claim).min(1) })).min(1),
   skills: z.array(z.string()).default([]),
@@ -32,7 +39,7 @@ export const Project = z.object({
 });
 
 export const Role = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+  id: Id,
   company: z.string(),
   title: z.string(),
   // Full-time roles make up the full-time total, so each needs its own month dates (checks.ts).
@@ -44,7 +51,7 @@ export const Role = z.object({
 });
 
 export const Chapter = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+  id: Id,
   title: z.string(),
   period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
   // One line in Razeen's own words. Left empty until he writes it; never generated.
@@ -62,7 +69,7 @@ export const Profile = z.object({
   looking_for: Claim,
   outside_work: Claim.optional(),
   contact: z.object({ email: z.email(), linkedin: z.url().optional() }),
-  education: z.array(z.object({ school: z.string(), degree: z.string(), honors: z.string().optional() })),
+  education: z.array(z.object({ id: Id, school: z.string(), degree: z.string(), honors: z.string().optional() })),
   skills: z.object({ source: Source, groups: z.record(z.string(), z.array(z.string())) }),
 });
 

@@ -1,3 +1,5 @@
+import { blocks } from './blocks.ts';
+import { allProjects } from './lookups.ts';
 import { Content } from './schema.ts';
 import { countable } from './dates.ts';
 import { findSkill, listedSkills } from './skills.ts';
@@ -14,12 +16,19 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
   const content = parsed.data;
   const errors: string[] = [];
 
-  // Unique ids across chapters, roles and projects.
+  // Unique ids across chapters, roles, projects and blocks: they share the pages' anchors, and a citation
+  // must point to exactly one place.
   const seen = new Set<string>();
-  for (const ch of content.timeline.chapters) {
-    for (const id of [ch.id, ...ch.roles.flatMap((r) => [r.id, ...r.projects.map((p) => p.id)])]) {
-      if (seen.has(id)) errors.push(`duplicate id: ${id}`);
-      seen.add(id);
+  const structure = content.timeline.chapters.flatMap((ch) => [ch.id, ...ch.roles.flatMap((r) => [r.id, ...r.projects.map((p) => p.id)])]);
+  for (const id of [...structure, ...blocks(content).map((b) => b.id)]) {
+    if (seen.has(id)) errors.push(`duplicate id: ${id}`);
+    seen.add(id);
+  }
+
+  // A project's résumé line must be one of its own role's bullets, or its points would link somewhere else.
+  for (const { role, project } of allProjects(content)) {
+    if (project.resume_line && !role.highlights.some((h) => h.id === project.resume_line)) {
+      errors.push(`resume_line of ${project.id} is not a bullet of ${role.id}: ${project.resume_line}`);
     }
   }
 

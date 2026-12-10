@@ -8,7 +8,7 @@
   "scripts": {
     "content": "node scripts/build-content.ts",
     "dev": "npm run content && astro dev",
-    "build": "npm run content && npm run resume && astro build",
+    "build": "npm run content && npm run resume && astro build && node scripts/check-links.ts",
     "preview": "npm run build && wrangler dev --var TURNSTILE_SITE_KEY:1x00000000000000000000AA --var TURNSTILE_SECRET_KEY:1x0000000000000000000000000000000AA",
     "test": "npm run content && vitest run",
     "check": "npm run content && astro check",

@@ -2,8 +2,9 @@
 // skills they used (`skills` in content/timeline.yaml); this turns that around, so a reader can tell a
 // skill that is only listed from one a bullet or project shows. Shared by the MCP, the content
 // checks and, later, the chatbot.
+import { skillGroupId } from './blocks.ts';
 import { SITE_URL } from './config.ts';
-import { allProjects, allRoles, resumeAnchor, roleLabel } from './lookups.ts';
+import { allProjects, allRoles, projectPoints, roleLabel } from './lookups.ts';
 import type { Content } from './schema.ts';
 
 export interface ListedSkill {
@@ -14,7 +15,7 @@ export interface ListedSkill {
 }
 
 export type Evidence =
-  | { kind: 'highlight'; role: string; text: string; url: string }
+  | { kind: 'highlight'; id: string; role: string; text: string; url: string }
   | { kind: 'project'; role: string; id: string; title: string };
 
 /** Said wherever skills are served, so no reader takes an empty list as "never used it". */
@@ -51,9 +52,9 @@ export function skillsWithEvidence(c: Content) {
     const s = findSkill(skills, tag);
     if (s && !used.get(s)!.some((x) => JSON.stringify(x) === JSON.stringify(e))) used.get(s)!.push(e);
   };
-  for (const { chapter, role } of allRoles(c)) {
+  for (const { role } of allRoles(c)) {
     for (const h of role.highlights) {
-      const e: Evidence = { kind: 'highlight', role: roleLabel(role), text: h.text, url: `${SITE_URL}/resume#${resumeAnchor(chapter, role)}` };
+      const e: Evidence = { kind: 'highlight', id: h.id, role: roleLabel(role), text: h.text, url: `${SITE_URL}/resume/#${h.id}` };
       for (const tag of h.skills) add(tag, e);
     }
   }
@@ -62,8 +63,25 @@ export function skillsWithEvidence(c: Content) {
   }
   return skills.map((s) => {
     const { names: _names, ...rest } = s;
-    return { ...rest, source: c.profile.skills.source, used_in: used.get(s)! };
+    // group_id: the skill group's block, which an answer cites for "listed on his résumé".
+    return { ...rest, group_id: skillGroupId(s.group), source: c.profile.skills.source, used_in: used.get(s)! };
   });
+}
+
+/**
+ * The skills each résumé bullet and project point is tagged with, by id, and the résumé groups they sit in
+ * ("LLM APIs", "AI/ML"). Backend tags, not shown on a page: a lead may name the skills of what it quotes
+ * (Razeen, 2026-12-09: the agents' LLM tag is how the site says they are built on LLMs).
+ */
+export function skillsOfLine(c: Content): Map<string, string[]> {
+  const skills = listedSkills(c);
+  const named = (tags: string[]) => tags.flatMap((t) => [t, ...(findSkill(skills, t) ? [findSkill(skills, t)!.group] : [])]);
+  const m = new Map<string, string[]>();
+  for (const { role } of allRoles(c)) for (const h of role.highlights) if (h.skills.length) m.set(h.id, named(h.skills));
+  for (const { project } of allProjects(c)) {
+    if (project.skills.length) for (const x of projectPoints(project)) m.set(x.id, named(project.skills));
+  }
+  return m;
 }
 
 /** The skills as the MCP serves them: grouped as on the résumé, each with where it's used. */

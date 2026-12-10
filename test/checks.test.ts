@@ -75,13 +75,29 @@ describe('content checks', () => {
     c.timeline.chapters[1].roles[0].id = c.timeline.chapters[0].roles[0].id;
     expect(checkContent(c).errors.join()).toMatch(/duplicate id/);
   });
+  it('reject a claim with no id, a repeated block id, or a block id that is also a role id', () => {
+    const missing = clone();
+    delete missing.timeline.chapters[0].roles[0].highlights[0].id;
+    expect(checkContent(missing).errors.join()).toMatch(/schema: .*highlights\.0\.id/);
+    const twice = clone();
+    twice.profile.summary[1].id = twice.profile.summary[0].id;
+    expect(checkContent(twice).errors.join()).toMatch(/duplicate id: summary-amazon/);
+    const clash = clone();
+    clash.profile.summary[0].id = 'amazon-sde1';
+    expect(checkContent(clash).errors.join()).toMatch(/duplicate id: amazon-sde1/);
+  });
+  it("reject a project whose résumé line isn't one of its role's bullets", () => {
+    const c = clone();
+    c.timeline.chapters[0].roles[0].projects[0].resume_line = 'sde1-runbooks';
+    expect(checkContent(c).errors.join()).toMatch(/resume_line of stress-testing is not a bullet of amazon-sde2/);
+  });
 });
 
 describe('site and PDF résumé stay in step', () => {
   const tex = "\\cvitem{Cut costs 50\\% for \\$2M by shipping ``Fast Path'' -- with (ISC)\\textsuperscript{2}}";
   const withHighlight = (text: string) => {
     const c = clone();
-    c.timeline.chapters = [{ ...c.timeline.chapters[0], roles: [{ ...c.timeline.chapters[0].roles[0], highlights: [{ text, source: 'resume' }] }] }];
+    c.timeline.chapters = [{ ...c.timeline.chapters[0], roles: [{ ...c.timeline.chapters[0].roles[0], highlights: [{ id: 'x', text, source: 'resume' }] }] }];
     return c;
   };
   it('matches a highlight through LaTeX markup', () => {

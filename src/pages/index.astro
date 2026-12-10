@@ -1,13 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
+import { FIELD_IDS } from '../lib/blocks.ts';
 const p = content.profile;
 ---
 <Base>
   <section class="hero">
     <h1>{p.name}</h1>
-    <p class="lede">{p.headline}</p>
-    <p class="muted">{p.looking_for.text} {p.open_to}</p>
+    <p class="lede" id={FIELD_IDS.headline}>{p.headline}</p>
+    <p class="muted"><span id={p.looking_for.id}>{p.looking_for.text}</span> {p.open_to}</p>
     <p class="actions">
       <a class="button" href="/resume/">Résumé</a>
       <a class="button secondary" href="/contact/">Get in touch</a>
@@ -44,7 +45,7 @@ const p = content.profile;
   {p.outside_work && (
     <section>
       <h2>Outside work</h2>
-      <p>{p.outside_work.text}</p>
+      <p id={p.outside_work.id}>{p.outside_work.text}</p>
     </section>
   )}
 </Base>

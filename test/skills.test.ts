@@ -18,11 +18,11 @@ describe('the skills list', () => {
 });
 
 describe('where each skill is used', () => {
-  it('collects the bullets that name it, linked to their résumé section', () => {
+  it('collects the bullets that name it, each with its id and a link to the bullet on the résumé', () => {
     expect(used['Python'].map((e) => e.role)).toEqual(['TDP Software Engineer, AT&T', 'Equity Research Analyst, Carlson Funds']);
-    expect(used['Python'].map((e) => (e.kind === 'highlight' ? e.url : ''))).toEqual([
-      'https://razeenahmad.com/resume#att-tdp',
-      'https://razeenahmad.com/resume#early',
+    expect(used['Python'].map((e) => (e.kind === 'highlight' ? [e.id, e.url] : []))).toEqual([
+      ['att-ml-pipeline', 'https://razeenahmad.com/resume/#att-ml-pipeline'],
+      ['carlson-trading-strategies', 'https://razeenahmad.com/resume/#carlson-trading-strategies'],
     ]);
     expect(used['Java'][0]).toMatchObject({ kind: 'highlight', role: 'Software Development Engineer I, Amazon' });
   });
@@ -35,5 +35,12 @@ describe('where each skill is used', () => {
   it('leaves a skill nothing shows with an empty list', () => {
     expect(used['TypeScript']).toEqual([]);
     expect(used['Lambda']).toEqual([]);
+  });
+});
+
+describe('citing the skills list', () => {
+  it("gives each skill its group's block id", () => {
+    const sqs = skillsWithEvidence(content).find((s) => s.skill === 'SQS');
+    expect(sqs?.group_id).toBe('skills-cloud-devops');
   });
 });
