@@ -19,11 +19,12 @@ See PLAN.md for the thesis, phases and open items.
   built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
   and where it's used), `search.ts`, `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
   page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
-  and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat).
+  and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat), `blocks.ts` (every
+  citable block: its id, text and link; ids are written in the content files and never change once public).
 - The chat (`/ask` → `POST /api/chat`, handled by `src/worker/chat.ts`): `chat-config.ts` (its wording, limits and
   model caps), `chat-request.ts` (what a request may hold), `turnstile.ts` (bot check), `budget.ts` (the spending
   cap's rules; the ledger itself is the `ChatBudget` Durable Object in `src/worker/budget.ts`), `gate.ts` (Jev's topic
-  check: Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools), `plain-text.ts` (strips any markdown from its answers). Never log or store a
+  check: Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote and the lead, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times). Never log or store a
   question's text.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
@@ -43,4 +44,4 @@ See PLAN.md for the thesis, phases and open items.
   before deploying). Cases' `chatbot_only` rules wait for the v2 chatbot; only `judge` rules grade the MCP
 - `npx astro check`: types
 - `npm run resume`: website PDF → `public/resume.pdf` (needs `brew install tectonic`); `npm run resume:private`:
-  your own copy with phone, in `resume/`. `npm run build` includes the website PDF.
+  your own copy with phone, in `resume/`. `npm run build` includes the website PDF, and fails if a block's link has no anchor on its page.

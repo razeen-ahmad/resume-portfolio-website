@@ -106,12 +106,35 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.
       Next slice: per-visitor limits (deferred 2026-12-07). Follow-ups: ask TypeSafe in writing about retention and
       marketing use; an eval backend that asks the chatbot itself, so the `chatbot_only` rules can grade it
-- [ ] Citations (agreed 2026-12-06, not built): every claim gets a stable id and the URL of the page section that
-      shows it, alongside its `source` (where it came from). MCP results and chatbot answers link each fact; the
-      chatbot cites by id and code rejects an id that doesn't exist. Project points need project pages first
-- [ ] Chatbot job-fit verdict (decided 2026-12-06, option B, not built): the chatbot marks each of the posting's main
-      requirements on record, closest only, or not on record, citing claim ids; code writes the opening line from those
-      statuses ("On record: … Not on record: …"), so no fit rating or suggested other role can appear. Eval: `chatbot_only` rules
+- [ ] Cited answers (in progress; citations agreed 2026-12-06, job-fit option B 2026-12-06, shape decided 2026-12-07).
+      Razeen's rule (2026-12-07): the chat gives accurate, cited information; narrative and extrapolation come from him,
+      not generated per answer, so a list of quotes is an acceptable answer. Covers every answer, not only job postings.
+      - Blocks: every résumé bullet, project point, paragraph and profile entry gets a stable id written in the content
+        files (an address, not meaning; Razeen approved the 44 ids, 2026-12-07). The build fails on a missing or repeated
+        id. Tool output (MCP and chat) carries the ids; each id links to its place on a page. No project pages yet
+        (Razeen, 2026-12-07): a project's points link to its résumé line until his write-up exists.
+      - Answer: for each thing the question asks about (each requirement, for a posting), the model returns direct matches
+        as word-for-word quotes with block ids, its own closest matches in a separate, labeled group, or nothing found.
+      - Checks in code before a visitor sees it: every id exists; every quote appears in the block it cites; quotes are
+        long enough to mean something; for "nothing found", code runs the site search itself and moves any hit into the
+        closest group. A listed skill alone is a closest match, never direct. No second model checks answers for now
+        (Razeen, 2026-12-07: unless we see a great need); the eval's judge catches wrong matches offline.
+      - Layouts (Razeen, 2026-12-08), picked by the model in the same call: "fit" (a pasted posting, or a role's
+        requirements) shows the three groups and no headline; "answer" (everything else) opens with one short sentence
+        by the model, then his lines, linked, and points to his email for what the site doesn't cover. The lead is the
+        model's only free text besides the notes; code drops it if it rates him, runs long, or names a number or name
+        that isn't in its quotes or the question (option C: A, model sentences throughout, was dropped because of the
+        extrapolation finding below). First view: three matches in full, the rest one line each (what was asked, a
+        closest match's note, source pills), "Show more" for their quotes; it leads and gives light details (Razeen,
+        2026-12-09). The chat history and the eval read the whole answer; code lays out the first view the same way
+        every time, so unit tests check it, not the judge. Each quote ends in a small numbered pill linking to where
+        the site shows it, like a paper's reference; no "Based on" label. A question about his best work covers AI
+        agents, scale and reliability, and leadership, each labeled by the kind of role it suits, and code ends it by
+        asking what role they hire for (Razeen, 2026-12-08 and 09).
+      - Razeen's piece by hand: the group names; he started a code-written opening line, dropped with the headline.
+      - Then: an eval backend that asks the chat itself, so the `chatbot_only` rules grade it.
+      - Found by the live test (2026-12-07, all labeled real): a fit rating; the meta-agent offered as distributed-systems
+        work; "product teams" credited from bullets that don't say it; Kotlin called uncertain instead of searched.
 - [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
       Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
       counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and
