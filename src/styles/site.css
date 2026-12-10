@@ -77,4 +77,30 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .turn .q::before { content: "> "; content: "> " / ""; color: var(--muted); }
 .turn .a { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--line); }
 .turn .a[data-kind="pending"] { color: var(--muted); }
+/* A cited answer: a lead sentence or group headings, then quotes from the site. */
+.turn .a .lead, .turn .a .group-name { margin: 0 0 .5rem; }
+.turn .a .group-name:not(:first-child) { margin-top: 1rem; }
+.turn .a .ask-him, .turn .a .ask-role { margin: 1rem 0 0; }
+/* A source, like a reference in a paper: a small numbered pill after the quote. */
+.turn .a .ref { margin-left: .3rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 999px;
+  font-size: .7rem; vertical-align: .15em; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.turn .a .ref:hover, .turn .a .ref:focus-visible { color: var(--accent); border-color: var(--accent); }
+.turn .a .group-name { font-weight: 600; }
+.turn .a .asked { margin: .5rem 0 0; }
+.turn .a .note { margin: .15rem 0 0; color: var(--muted); }
+/* While an answer is written: a bar paced from how long answers take, with stripes running back against the fill,
+   which makes a wait feel shorter (Harrison et al., 2010). It fills only when the answer arrives. */
+.turn .a .wait { margin: 0; color: var(--muted); }
+.turn .a .progress { height: 6px; max-width: 18rem; margin-top: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.turn .a .progress span { display: block; height: 100%; width: 0; border-radius: inherit; background-color: var(--accent);
+  background-image: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--bg) 35%, transparent) 6px 12px);
+  animation: progress-ribs .8s linear infinite; }
+.turn .a .progress span.done { transition: width .15s ease-out; }
+@keyframes progress-ribs { from { background-position: 0 0; } to { background-position: -12px 0; } }
+@media (prefers-reduced-motion: reduce) { .turn .a .progress span { animation: none; } }
+/* Where a quoted line sits on the site, such as its role. */
+.turn .a .where { color: var(--muted); font-size: .85em; }
+.turn .a ul { margin: .25rem 0 0; padding-left: 1.25rem; }
+.turn .a ul.short { margin-top: .75rem; }
+.turn .a .more { margin-top: 1rem; font-size: .9rem; }
 .turn .a[data-kind="off_topic"], .turn .a[data-kind="paused"], .turn .a[data-kind="error"] { color: var(--muted); }

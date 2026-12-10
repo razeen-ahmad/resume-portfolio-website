@@ -14,6 +14,8 @@ const NOW = new Date('2026-12-07T12:00:00Z');
 const ENV: ChatEnv = { CHAT_ENABLED: 'true', CHAT_BUDGET_USD: '1.50', TURNSTILE_SITE_KEY: 'site-key', TURNSTILE_SECRET_KEY: 'secret', TYPESAFE_API_KEY: 'ts-key' };
 const QUESTION = 'Has Razeen worked on payments?';
 const HAIKU_USAGE = { input_tokens: 4000, output_tokens: 300 };
+const PAYMENTS = { ask: 'Payments', match: 'direct', note: '', evidence: [{ id: 'summary-amazon', quote: 'working on a payments platform' }] };
+const PAYMENTS_TEXT = 'Direct match\n\nPayments\n- “working on a payments platform”';
 
 function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
   const store = memoryStore();
@@ -31,7 +33,7 @@ function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' 
   });
   const create = vi.fn(async (_p: Anthropic.MessageCreateParamsNonStreaming) => {
     if (o.claude === 'throw') throw new Error('overloaded');
-    const t = o.claude === 'off_topic' ? OFF_TOPIC_REPLY : 'Yes: he works on payments at Amazon.';
+    const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS] });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
   const claude: MessagesClient | null = o.claude === null ? null : { messages: { create } };
@@ -114,7 +116,8 @@ describe('/api/chat', () => {
   it('answers a career question and settles what Jev and Claude cost', async () => {
     const s = setup();
     const r = await json(await handleChat(ask(), ENV, s.deps));
-    expect(r).toMatchObject({ status: 200, kind: 'answer', answer: 'Yes: he works on payments at Amazon.' });
+    expect(r).toMatchObject({ status: 200, kind: 'answer', answer: PAYMENTS_TEXT });
+    expect((r as unknown as { cited: { direct: { ask: string }[] } }).cited.direct[0].ask).toBe('Payments');
     const claude = (4000 * PRICES[ANSWER.model].input + 300 * PRICES[ANSWER.model].output) / 1e6;
     expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: expect.closeTo(claude + (500 * 0.042) / 1e6, 12), reservedUsd: 0 });
   });

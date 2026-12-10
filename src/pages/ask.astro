@@ -27,8 +27,11 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
 </Base>
 
 <script>
-  import { CHAT_PATH, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
+  import { CHAT_PATH, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
+  import { FIRST_DETAIL, MORE_STEP, parts, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
+  import { SITE_URL } from '../lib/config.ts';
+  import { expectedMs, progressAt } from '../lib/progress.ts';
 
   interface Turnstile {
     render(el: string, opts: Record<string, unknown>): string;
@@ -104,13 +107,92 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     const a = document.createElement('div');
     a.className = 'a';
     a.dataset.kind = 'pending';
-    a.textContent = 'Thinking…';
+    // While it's written: what it's doing, and a bar paced from how long answers take (progress.ts). Screen readers
+    // get the words; the bar has no value to read, since its progress is an estimate.
+    const bar = el('div', 'progress');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', 'Answer in progress');
+    bar.appendChild(el('span'));
+    a.appendChild(el('p', 'wait', WAIT.first));
+    a.appendChild(bar);
     // appendChild, not append: the Workers types redefine Element.append for HTMLRewriter.
     turn.appendChild(q);
     turn.appendChild(a);
     turns.appendChild(turn);
     turns.scrollTop = turns.scrollHeight; // the window keeps its size; show the new question at the bottom
     return a;
+  }
+
+  // Everything below is set with textContent: no text from the answer is ever parsed as HTML.
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  // A quote, then a small numbered pill linking to where the site shows it, like a reference in a paper
+  // (Razeen, 2026-12-08). A place cited twice keeps its number. Links only ever go to this site.
+  function quote(q: Quote, refs: Map<string, number>, withText = true) {
+    const f = document.createDocumentFragment();
+    if (withText) f.appendChild(document.createTextNode(`“${q.text}”`));
+    // Where the line sits on the site, so an internship's bullet reads as one (Razeen, 2026-12-10).
+    if (withText && q.section) f.appendChild(el('span', 'where', ` (${q.section})`));
+    if (!q.url?.startsWith(`${SITE_URL}/`)) return f;
+    if (!refs.has(q.url)) refs.set(q.url, refs.size + 1);
+    const n = refs.get(q.url)!;
+    const a = el('a', 'ref', String(n));
+    a.href = q.url;
+    a.setAttribute('aria-label', `Source ${n}`);
+    f.appendChild(a);
+    return f;
+  }
+
+  // One bullet: its text, then its quotes, or on a one-line match only their pills.
+  function bullet(text: string, quotes: Quote[], refs: Map<string, number>, withText = true) {
+    const li = el('li');
+    if (text) li.appendChild(document.createTextNode(text));
+    quotes.forEach((q, n) => {
+      if (n && withText) li.appendChild(document.createTextNode(' / '));
+      li.appendChild(quote(q, refs, withText));
+    });
+    return li;
+  }
+
+  // The answer's parts (cited-answer.ts): the first matches in full, the rest one line each, and a button that
+  // shows the next few in full.
+  function showCited(target: HTMLElement, c: CitedAnswer, detailed = FIRST_DETAIL) {
+    target.textContent = '';
+    const refs = new Map<string, number>();
+    const draw = (p: Part): HTMLElement[] => {
+      switch (p.kind) {
+        case 'text':
+          return [el('p', p.role, p.text)];
+        case 'item': {
+          const ul = el('ul');
+          for (const q of p.quotes) ul.appendChild(bullet('', [q], refs));
+          return [...(p.label ? [el('p', 'asked', p.label)] : []), ...(p.note ? [el('p', 'note', p.note)] : []), ul];
+        }
+        case 'short': {
+          // One line each: what was asked, the note on a closest match, and pills for its sources.
+          const ul = el('ul', 'short');
+          for (const i of p.items) ul.appendChild(bullet(`${i.label}${i.note ? `: ${i.note}` : ''}`, i.quotes, refs, false));
+          return [ul];
+        }
+        case 'list': {
+          const ul = el('ul');
+          for (const x of p.items) ul.appendChild(bullet(x, [], refs));
+          return [el('p', 'group-name', p.heading), ul];
+        }
+        case 'more': {
+          const more = el('button', 'button secondary more', SHOW_MORE);
+          more.type = 'button';
+          more.addEventListener('click', () => showCited(target, c, detailed + MORE_STEP));
+          return [more];
+        }
+      }
+    };
+    for (const p of parts(c, detailed)) for (const e of draw(p)) target.appendChild(e);
   }
 
   // Keep whole recent turns, within the limits /api/chat accepts.
@@ -126,8 +208,16 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     busy = true;
     send.disabled = true;
     const answerEl = addTurn(question);
+    const wait = answerEl.querySelector<HTMLElement>('.wait')!;
+    const fill = answerEl.querySelector<HTMLElement>('.progress span')!;
+    const started = performance.now();
+    const expected = expectedMs(question);
+    const tick = setInterval(() => (fill.style.width = `${(progressAt(performance.now() - started, expected) * 100).toFixed(1)}%`), 100);
+    // A long wait says why: a posting is checked one requirement at a time.
+    const slow = setTimeout(() => (wait.textContent = WAIT.later), WAIT.afterMs);
     let kind = 'error';
     let answer = ERROR_REPLY;
+    let cited: CitedAnswer | undefined;
     try {
       const turnstileToken = await takeToken();
       const pending = fetch(CHAT_PATH, {
@@ -136,12 +226,18 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
         body: JSON.stringify({ question, history, turnstileToken }),
       });
       if (widget) w.turnstile!.reset(widget); // ready the next token while this answer is written
-      const data = (await (await pending).json()) as { answer?: string; kind?: string };
-      if (typeof data.answer === 'string') [kind, answer] = [data.kind ?? 'error', data.answer];
+      const data = (await (await pending).json()) as { answer?: string; kind?: string; cited?: CitedAnswer };
+      if (typeof data.answer === 'string') [kind, answer, cited] = [data.kind ?? 'error', data.answer, data.cited];
     } catch {
       // keep the error reply
     }
-    answerEl.textContent = answer;
+    clearTimeout(slow);
+    clearInterval(tick);
+    fill.classList.add('done'); // a fast finish: the bar fills, then the answer replaces it
+    fill.style.width = '100%';
+    await new Promise((r) => setTimeout(r, 150));
+    if (cited) showCited(answerEl, cited);
+    else answerEl.textContent = answer;
     answerEl.dataset.kind = kind;
     turns.scrollTop = answerEl.parentElement!.offsetTop - 12; // start reading from the question, not the answer's end
     if (kind === 'answer' || kind === 'off_topic') {

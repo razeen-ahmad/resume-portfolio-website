@@ -1,0 +1,326 @@
+// An answer a visitor can check. For each thing the question asks about, the model says what it found and
+// quotes the site; code checks every quote against the block it cites, drops what fails, and searches the site
+// for anything left without evidence. The visitor sees quotes from the site, a few words naming each thing asked
+// about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
+// sentence that code checks too (Razeen, 2026-12-08: option C).
+import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
+import { GROUP_NAMES, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
+import { employerOf } from './lookups.ts';
+import { skillsOfLine } from './skills.ts';
+import { ungroundedNumbers } from './numbers.ts';
+import { plainText } from './plain-text.ts';
+import type { Content } from './schema.ts';
+
+export const MATCHES = ['direct', 'closest', 'none'] as const;
+
+/**
+ * How an answer is laid out (Razeen, 2026-12-08). "fit": a pasted job posting, or a role's requirements, in three
+ * groups. "answer": everything else, straight: a lead sentence, then his lines, each linked.
+ */
+export const LAYOUTS = ['fit', 'answer'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
+/** What the model returns; the API holds it to answerSchema. */
+export interface ModelAnswer {
+  on_topic: boolean;
+  layout: Layout;
+  lead: string;
+  /** A question about his best work, whose answer depends on the role. */
+  depends_on_role?: boolean;
+  items: { ask: string; match: (typeof MATCHES)[number]; note: string; evidence: { id: string; quote: string }[] }[];
+}
+
+/** The JSON schema the model's answer must follow. Ids are an enum, so it can't cite one that doesn't exist. */
+export function answerSchema(ids: string[]) {
+  const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+  return obj({
+    on_topic: { type: 'boolean', description: 'False for a question that is not about his career.' },
+    layout: { type: 'string', enum: [...LAYOUTS] },
+    lead: { type: 'string', description: 'For the answer layout: one short sentence answering the question, saying only what the quotes say. Empty for fit.' },
+    depends_on_role: { type: 'boolean', description: 'True only when the question asks for his best or most impressive work, which depends on the role. Code then asks what role they are hiring for.' },
+    items: {
+      type: 'array',
+      description: 'One per thing the question asks about, the most important first.',
+      items: obj({
+        ask: { type: 'string', description: 'A few words naming it, such as "Java" or "on-call experience".' },
+        match: { type: 'string', enum: [...MATCHES] },
+        note: { type: 'string', description: 'For closest only: how the evidence relates, and what it does not say. Empty otherwise.' },
+        evidence: {
+          type: 'array',
+          items: obj({ id: { type: 'string', enum: ids }, quote: { type: 'string', description: 'Copied word for word from that fact.' } }),
+        },
+      }),
+    },
+  });
+}
+
+export interface Quote {
+  id: string;
+  /** The site's own words, as they appear there. */
+  text: string;
+  url?: string;
+  /** The heading it sits under on the site (blocks.ts), so a lifted-out line keeps its context. */
+  section?: string;
+}
+export interface CitedItem {
+  ask: string;
+  /** The model's words, on a closest match only. */
+  note?: string;
+  quotes: Quote[];
+}
+export interface CitedAnswer {
+  layout: Layout;
+  /** The model's one sentence on an "answer" layout, if it passed the checks; otherwise empty. */
+  lead: string;
+  direct: CitedItem[];
+  closest: CitedItem[];
+  notMentioned: string[];
+  /** Ends by asking what role they're hiring for: a question about his best work, which depends on the role. */
+  askRole?: boolean;
+  /** The chat's limits ended its lookups early, so what it found nothing for is shown as not checked, not as missing. */
+  cutShort?: boolean;
+}
+
+/** A quote from his own words must be this long, so a fragment can't pass as evidence. */
+export const MIN_QUOTE_WORDS = 4;
+
+/** Quotes kept per thing asked about: the first ones, which the model is told to make its strongest. */
+export const MAX_QUOTES = 2;
+
+/** Matches shown in full at first (Razeen's rule: the top two or three), and how many more each "show more" adds. */
+export const FIRST_DETAIL = 3;
+export const MORE_STEP = 3;
+
+/** The lead is one short sentence; longer, it is dropped. */
+export const MAX_LEAD_WORDS = 40;
+
+/** Words that rate him or his work. The lead may not use them: what the quotes say is the visitor's to weigh. */
+const RATING = /\b(fit|fits|candidate|strong|stronger|strongest|ideal|perfect|excellent|impressive|great|exceptional|outstanding|extensive|expert|seasoned)\b/i;
+
+const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Where these words appear in the text, in this order and as whole words, ignoring case and punctuation.
+const phrase = (text: string, w: string[]) =>
+  w.length ? text.match(new RegExp(`(?<![\\p{L}\\p{N}])[$]?${w.map(escape).join('[^\\p{L}\\p{N}]+')}%?(?![\\p{L}\\p{N}])`, 'iu'))?.[0] : undefined;
+
+/**
+ * The block's own words for a quote, or undefined if the quote isn't in it. Case, spacing and punctuation
+ * may differ; the words and their order may not, and the quote must start and end on whole words. A fact
+ * (dates, durations) is short and written by code, so it is shown whole, whatever part the model quoted; so is the
+ * list entry a quote falls in, such as a degree with its school and honors (Razeen, 2026-12-09), or the email alone
+ * from the contact line.
+ */
+export function findQuote(b: Block, quote: string): string | undefined {
+  const w = words(quote);
+  if (w.length === 0) return undefined;
+  // The words must be there even when the whole is shown: a fact once passed with words it doesn't hold.
+  if (b.kind === 'fact') return phrase(b.text, w) && b.text;
+  if (b.kind === 'list') return b.text.split(LIST_SEPARATOR).find((entry) => phrase(entry, w)) ?? phrase(b.text, w);
+  if (b.kind === 'claim' && w.length < MIN_QUOTE_WORDS && w.length < words(b.text).length) return undefined;
+  return phrase(b.text, w);
+}
+
+/**
+ * Names in a sentence that none of the sources contain: any capitalized word but the first of each sentence
+ * (Kafka, LangChain, Google), unless it is one of `allowed`. A sentence's first word goes unchecked, since
+ * every sentence starts with a capital.
+ */
+export function unknownNames(text: string, sources: string[], allowed: string[] = []): string[] {
+  const ok = new Set(allowed.map((a) => a.toLowerCase()));
+  const found = new Set<string>();
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const tokens = sentence.match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*[\p{L}\p{N}+#]|[\p{L}\p{N}]/gu) ?? [];
+    // A compound such as "LLM-based" names only its capitalized parts.
+    for (const t of tokens.slice(1).flatMap((x) => x.split('-'))) {
+      if (!/\p{Lu}/u.test(t) || ok.has(t.toLowerCase())) continue;
+      if (!sources.some((s) => phrase(s, [t]))) found.add(t);
+    }
+  }
+  return [...found];
+}
+
+/**
+ * The lead if it passes, otherwise empty: one short sentence, no rating, and no amount, percent or name that
+ * isn't in the answer's own quotes or the question. Whether its wording is faithful to the quotes, code can't
+ * tell; the eval's judge checks that.
+ */
+export function checkLead(lead: string, sources: string[], allowed: string[] = []): string {
+  if (!lead || words(lead).length > MAX_LEAD_WORDS || RATING.test(lead)) return '';
+  if (ungroundedNumbers(lead, sources).length || unknownNames(lead, sources, allowed).length) return '';
+  return lead;
+}
+
+// Blocks that say what was asked, word for word: the evidence for something the model found nothing for, or whose
+// quotes all failed. Not the site search, whose stems would count "production" as "product". Facts are left out;
+// they're dates, not what he did.
+function search(all: Block[], ask: string): Quote[] {
+  const w = words(ask);
+  return all
+    .filter((b) => b.kind !== 'fact' && phrase(b.text, w))
+    .slice(0, 2)
+    .map((b) => ({ id: b.id, text: b.text, url: b.url, ...(b.section ? { section: b.section } : {}) }));
+}
+
+const holder = (b: Block | undefined, quote: string) => {
+  const text = b && findQuote(b, quote);
+  return b && text ? { b, text } : undefined;
+};
+
+// The block that holds a quote its cited block doesn't: the words are checked word for word all the same, only the
+// id was wrong (a role's id with that role's bullet). Not facts, which are shown whole and would match a bare date.
+const elsewhere = (all: Block[], quote: string) => {
+  for (const b of all) if (b.kind !== 'fact') { const f = holder(b, quote); if (f) return f; }
+  return undefined;
+};
+
+/**
+ * Checks the model's answer and sorts it into the three groups. `quoted` counts the quotes given for a direct or
+ * closest match, and `dropped` those that failed: on no block of the site (the cited one first), or too short to
+ * mean anything.
+ * `leadDropped`: the model wrote a lead and the checks dropped it. `question` is the visitor's, for the lead's
+ * checks only: a name or number the visitor used may be repeated.
+ */
+export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '') {
+  const all = citable(c, now);
+  const index = new Map(all.map((b) => [b.id, b]));
+  const layout: Layout = String(a.layout).toLowerCase() === 'answer' ? 'answer' : 'fit'; // enum casing may change
+  const out: CitedAnswer = { layout, lead: '', direct: [], closest: [], notMentioned: [] };
+  let dropped = 0;
+  let quoted = 0;
+  for (const item of a.items) {
+    const ask = plainText(item.ask);
+    if (!ask) continue;
+    const quotes: Quote[] = [];
+    if (item.match !== 'none') {
+      for (const e of item.evidence) {
+        quoted++;
+        const cited = index.get(e.id.toLowerCase()); // the API may change an enum value's capitalization
+        const found = holder(cited, e.quote) ?? elsewhere(all, e.quote);
+        if (!found) dropped++;
+        else if (!quotes.some((q) => q.id === found.b.id && q.text === found.text)) quotes.push({ id: found.b.id, text: found.text, url: found.b.url, ...(found.b.section ? { section: found.b.section } : {}) });
+      }
+    }
+    const note = plainText(item.note);
+    // The skills list shows he lists a skill, not that he used it: alone, it is a closest match at most.
+    const used = quotes.filter((q) => index.get(q.id)!.kind !== 'skills');
+    if (item.match === 'direct' && used.length) out.direct.push({ ask, quotes: used.slice(0, MAX_QUOTES) });
+    else if (item.match === 'direct' && quotes.length) out.closest.push({ ask, note: SKILL_ONLY_NOTE, quotes: quotes.slice(0, MAX_QUOTES) });
+    else if (item.match === 'closest' && quotes.length) out.closest.push({ ask, ...(note ? { note } : {}), quotes: quotes.slice(0, MAX_QUOTES) });
+    else {
+      const found = search(all, ask);
+      const skillsOnly = found.length > 0 && found.every((q) => index.get(q.id)!.kind === 'skills');
+      if (found.length) out.closest.push({ ask, ...(skillsOnly ? { note: SKILL_ONLY_NOTE } : {}), quotes: found });
+      else out.notMentioned.push(ask);
+    }
+  }
+  // When nothing was found, the line pointing to his email says it all (Razeen, 2026-12-08), so there is no lead.
+  const found = out.direct.length + out.closest.length > 0;
+  const lead = layout === 'answer' && found ? plainText(a.lead ?? '') : '';
+  // The lead may name what the quotes say, and the employer and skill tags of each quoted line (Razeen, 2026-12-09:
+  // employers "as long as accurate"; the tags are how the site records what isn't in a line's words).
+  const shown = [...out.direct, ...out.closest].flatMap((i) => i.quotes);
+  const employers = employerOf(c);
+  const tags = skillsOfLine(c);
+  const about = shown.flatMap((q) => [...(employers.get(q.id) ?? []), ...(tags.get(q.id) ?? [])]);
+  const sources = [...shown.map((q) => q.text), ...about, question];
+  out.lead = checkLead(lead, sources, words(c.profile.name));
+  if (layout === 'answer' && found && a.depends_on_role === true) out.askRole = true;
+  return { cited: out, dropped, quoted, leadDropped: lead !== '' && out.lead === '' };
+}
+
+/**
+ * From the model's answer to what the visitor reads. Shared by the chat and the eval, so the eval grades exactly
+ * what a visitor would see.
+ */
+export function finishAnswer(c: Content, a: ModelAnswer, now: Date, question = '', cutShort = false) {
+  if (!a.on_topic) return { kind: 'off_topic' as const, text: OFF_TOPIC_REPLY, dropped: 0, quoted: 0, leadDropped: false };
+  const { cited, dropped, quoted, leadDropped } = citeAnswer(c, a, now, question);
+  if (cutShort) cited.cutShort = true;
+  if (isEmpty(cited)) return { kind: 'incomplete' as const, text: '', dropped, quoted, leadDropped };
+  return { kind: 'answer' as const, text: answerText(cited), cited, dropped, quoted, leadDropped };
+}
+
+export const isEmpty = (a: CitedAnswer) => !a.direct.length && !a.closest.length && !a.notMentioned.length;
+
+/**
+ * The matches shown in full when `detailed` of them are: direct matches first, then closest, each in the model's
+ * order (strongest first). The rest show as one line each: what was asked and the note on a closest match (which
+ * says what the site doesn't show), with its sources as pills on the page; the quotes come with "Show more"
+ * (Razeen, 2026-12-09: the first view leads and gives light details).
+ */
+export const inDetail = (a: CitedAnswer, detailed: number) => new Set([...a.direct, ...a.closest].slice(0, detailed));
+export const hasMore = (a: CitedAnswer, detailed: number) => a.direct.length + a.closest.length > detailed;
+
+/** "a", "a or b", "a, b or c". */
+const either = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs.at(-1)}`);
+
+/** One part of an answer as shown, in order. The page draws these; answerText writes them as plain text. */
+export type Part =
+  | { kind: 'text'; role: 'lead' | 'group-name' | 'ask-him' | 'ask-role'; text: string }
+  | { kind: 'item'; label?: string; note?: string; quotes: Quote[] }
+  | { kind: 'short'; items: { label: string; note?: string; quotes: Quote[] }[] }
+  | { kind: 'list'; heading: string; items: string[] }
+  | { kind: 'more' };
+
+/**
+ * An answer's parts with the first `detailed` matches in full. "fit": the three groups. "answer": the lead, his
+ * lines with no heading over the direct matches (nor a label, when one thing was asked and found), closest matches
+ * under their heading, and what the site doesn't cover in one line that points to his email (with no lead, when
+ * that is all there is). An answer about his best work ends by asking what role they hire for.
+ */
+export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
+  const full = inDetail(a, detailed);
+  const fit = a.layout === 'fit';
+  // A best-work answer's labels name the kind of role each suits: they always show.
+  const labeled = fit || a.askRole || a.direct.length !== 1 || a.closest.length > 0 || a.notMentioned.length > 0;
+  const group = (heading: string | undefined, items: CitedItem[]): Part[] => {
+    if (!items.length) return [];
+    const long = items.filter((i) => full.has(i));
+    const short = items.filter((i) => !full.has(i));
+    return [
+      ...(heading ? [{ kind: 'text', role: 'group-name', text: heading } as const] : []),
+      ...long.map((i) => ({ kind: 'item', ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes }) as const),
+      ...(short.length ? [{ kind: 'short', items: short.map((i) => ({ label: i.ask, ...(i.note ? { note: i.note } : {}), quotes: i.quotes })) } as const] : []),
+    ];
+  };
+  const missing: Part[] = !a.notMentioned.length
+    ? []
+    : fit
+      ? [{ kind: 'list', heading: a.cutShort ? NOT_CHECKED_HEADING : GROUP_NAMES.notMentioned, items: a.notMentioned }]
+      : [{ kind: 'text', role: 'ask-him', text: (a.cutShort ? notChecked : notOnSite)(either(a.notMentioned)) }];
+  return [
+    ...(!fit && a.lead ? [{ kind: 'text', role: 'lead', text: a.lead } as const] : []),
+    ...group(fit ? GROUP_NAMES.direct : undefined, a.direct),
+    ...group(GROUP_NAMES.closest, a.closest),
+    ...missing,
+    ...(a.askRole ? [{ kind: 'text', role: 'ask-role', text: ROLE_QUESTION } as const] : []),
+    ...(hasMore(a, detailed) ? [{ kind: 'more' } as const] : []),
+  ];
+}
+
+/**
+ * The answer as plain text, with the first `detailed` matches in full, by default all of them: what the chat
+ * history and the eval read. "Show more" is the page's (parts), so the eval grades what it shows, and a follow-up
+ * knows everything the answer holds (Razeen, 2026-12-09).
+ */
+export function answerText(a: CitedAnswer, detailed = Infinity): string {
+  const q = (x: Quote) => `“${x.text}”${x.section ? ` (${x.section})` : ''}`;
+  const text = (p: Part): string => {
+    switch (p.kind) {
+      case 'text':
+        return p.text;
+      case 'item': {
+        const head = p.label && p.note ? `${p.label}: ${p.note}` : (p.label ?? p.note);
+        return [...(head ? [head] : []), ...p.quotes.map((x) => `- ${q(x)}`)].join('\n');
+      }
+      case 'short':
+        return p.items.map((i) => `- ${i.label}${i.note ? `: ${i.note}` : ''}`).join('\n');
+      case 'list':
+        return [p.heading, ...p.items.map((x) => `- ${x}`)].join('\n');
+      case 'more':
+        return MORE_OFFER;
+    }
+  };
+  return parts(a, detailed).map(text).join('\n\n');
+}

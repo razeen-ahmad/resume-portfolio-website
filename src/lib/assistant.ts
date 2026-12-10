@@ -1,12 +1,14 @@
 // The chat's answer step: Claude (the model in chat-config.ts) with the MCP's five tools, run in-process. It sees the same tool
 // descriptions (tools.ts), the same instructions and the same tool output (tool-results.ts) as an AI
-// assistant connected to /mcp, so the chat is a proxy for the MCP. Opinionated guidance comes later.
+// assistant connected to /mcp, so the chat is a proxy for the MCP. It answers in JSON the API holds to a
+// schema, and code checks every quote before a visitor sees it (cited-answer.ts).
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { ANSWER, EMAIL, OFF_TOPIC_REPLY } from './chat-config.ts';
+import { citable } from './blocks.ts';
+import { ANSWER, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
+import { answerSchema, finishAnswer, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
 import { callCostUsd, type Usage } from './cost.ts';
-import { plainText } from './plain-text.ts';
 import type { Content } from './schema.ts';
 import { toolInputSchema, toolResult, toolText } from './tool-results.ts';
 import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
@@ -14,25 +16,78 @@ import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
 /** Tool output one question may pull in, in bytes. Every tool once plus five searches is about 40,000. */
 export const TOOL_OUTPUT_MAX_BYTES = 50_000;
 
+/** What the model is told when a limit ends its lookups (Razeen, 2026-12-10: answer with what was found). */
+const LAST_LOOKUP = 'Answer now with what you found, and give anything you didn\'t get to check as "none".';
+
 /**
  * Tokens the bound below can't see in the text: the API's own tool-use prompt, message framing, and
  * the short error results this module writes. Generous on purpose.
  */
 export const OVERHEAD_TOKENS = 4000;
 
+// Razeen's rule (2026-12-07): the chat gives accurate, cited information; narrative and extrapolation are his to
+// write, not the model's. So an answer is quotes from the site, sorted by how well they match (cited-answer.ts).
+// 2026-12-08: a pasted posting gets the three groups; anything else a straight answer, whose one lead sentence is
+// the model's only free text beyond the notes, and is checked by code too. A question about his best work gets his
+// work labeled by the kind of role it suits, and code asks what role they hire for (Razeen, 2026-12-08).
 export const chatInstructions = (name: string) =>
   [
     serverInstructions(name),
     '',
     `You answer visitors on ${name}'s website. Answer only questions about his career: his work history, skills, ` +
-      'projects, education, fit for a role (a pasted job posting counts), or how to contact him. Use the tools for every fact. ' +
-      'For anything else, reply with exactly this and nothing more:',
-    OFF_TOPIC_REPLY,
+      'projects, education, fit for a role (a pasted job posting counts), what he is looking for, or how to contact ' +
+      'him. For anything else, set on_topic to false and give no items.',
     '',
-    'Write plain text: short paragraphs and "-" for bullets. No markdown: no headings, bold, tables or link syntax.',
-    // The MCP's instructions say "point to get_contact", which an AI assistant follows; a visitor can't.
-    "Visitors can't see your tools: never name a tool or describe how you looked something up. Where the " +
-      `instructions above say to point to get_contact, give his email address instead: ${EMAIL}.`,
+    'Pick a layout:',
+    '- "fit": a pasted job posting, or a question about his fit for a role that names what the role needs. Each ' +
+      'requirement is an item (and the location, if the posting names one; if it doesn\'t, give no location item). ' +
+      'Go through the posting line by line: every requirement, technical or not (such as handling ambiguity), and ' +
+      'every technology it names is an item. Leave lead empty.',
+    '- "answer": everything else, such as whether he has done something, a project, what he is looking for, or how ' +
+      'to reach him. Items are the things the question asks about, or for an open question the parts of the answer. ' +
+      'In lead, write one short sentence that answers the question straight, saying only what your quotes say. Code ' +
+      'drops a lead that rates him (words such as fit, strong or impressive, even the visitor\'s own) or names a ' +
+      'number, company or technology that is in neither your quotes nor the question. When the question asks for his ' +
+      'best or most impressive work, that depends on the role: give a few items covering his main kinds of work (AI ' +
+      'agents, scale and reliability, and leading or influencing engineers), each labeled by the kind of role it ' +
+      'suits (such as "For an AI role"), never ranked; say in lead that it depends on the role, and set ' +
+      'depends_on_role to true, so code ends the answer by asking what role they are hiring for. Otherwise set it false.',
+    'A follow-up such as "more on that" keeps the layout of the answer it follows.',
+    '',
+    'An answer is a list of quotes from this site, and code checks each one. Order the items by how much the question ' +
+      'or posting weighs them, most first, so the answer leads with his strongest matches; his title or years come ' +
+      'first only if that is what was asked first. In a posting, its required qualifications come before its preferred ones, as best you can tell. Look each one up. The résumé is a summary: what he led, and how, is ' +
+      'often only in a project\'s write-up. So open the write-up (get_project) of every project that touches the ' +
+      'question, and search (find_experience) for anything the résumé doesn\'t show. Look things up at most ' +
+      `${ANSWER.maxToolsPerRound} at a time, in at most ${ANSWER.maxToolRounds} rounds. Then give each item a match:`,
+    `- "direct": a fact on the site says he has done it. In evidence, give the fact's id from the tool output and a ` +
+      `quote copied word for word from its text, at least ${MIN_QUOTE_WORDS} words; a contact detail or degree may be ` +
+      "quoted alone. For dates and durations, cite the id beside them: a role's, an employer's, or full-time-experience. " +
+      'A degree is direct only when a posting asks for that degree. When it asks for a background (a field, or a kind ' +
+      'of role or work), cite each of his degrees that relates to it as closest evidence. Industry experience comes from his ' +
+      'work, never from a degree. ' +
+      'A requirement that offers choices (this, that or the other) is met by any one of them. Leave note empty.',
+    '- "closest": nothing says it, but related work exists. Quote that work the same way, and in note say in one ' +
+      "sentence what kind of work it actually is, how it relates and what it doesn't say. Related experience is closest, never direct. So is a skill that " +
+      "is only on his skills list: the list shows he lists it, not that he used it. For a direct match, cite a bullet or " +
+      'project that shows the skill in use (each skill\'s used_in names them). His own words about what he likes or ' +
+      'wants can answer a posting\'s behavioral asks, as what he says, never as proof of work he has done.',
+    '- "none": nothing in his work relates, even loosely, or the site doesn\'t cover it (pay, visa status, a phone ' +
+      'number). Search for it with find_experience before choosing this, and if any of his work touches it, even ' +
+      'partly (similar work, or the same practice in another setting), it is closest instead. Leave evidence empty; the answer then points ' +
+      'the visitor to his email. Write its ask in lowercase unless it starts with a name: it is shown mid-sentence. ' +
+      'Never guess.',
+    // Not for a posting (2026-12-10): a posting lists every requirement already.
+    'In an "answer" (not a posting), when the question asks for specifics (how something was built, which tools or ' +
+      'models it used, how it was tested) and the site doesn\'t give them, add one "none" item naming them.',
+    'A lead or note says only what its quotes and the site say: not where something happened (in production or in a ' +
+      'test) or why, unless a quote says so, nothing about the rest of his work, such as the languages it used, and ' +
+      'never that he lacks something or has never done it: say the site doesn\'t show it.',
+    `Give at most ${MAX_QUOTES} quotes per item, the strongest first. A quote that isn't word for word is dropped. ` +
+      'Write nothing else: no summary, no rating of his fit, and no role he would suit better (the role labels for a ' +
+      'question about his best work are the one exception).',
+    // The MCP's instructions speak to an AI assistant with tools; a visitor sees only the lead and the notes.
+    "Visitors can't see your tools: never name a tool or describe how you looked something up in a lead or a note.",
   ].join('\n');
 
 export function chatTools(): Anthropic.Tool[] {
@@ -55,9 +110,15 @@ function priced(u: Usage): number {
   return usd;
 }
 
-// The prompt's own size, in bytes: the instructions, the tool definitions, the history and the question.
+/** The format the API holds the answer to: ids limited to what the site can cite. */
+export const answerFormat = (c: Content, now: Date) =>
+  ({ type: 'json_schema', schema: answerSchema(citable(c, now).map((b) => b.id)) }) as const;
+
+// The prompt's own size, in bytes: the instructions, the tool definitions, the answer format, the history and
+// the question. The format's ids barely change between questions, so a fixed allowance covers them.
+export const FORMAT_BYTES = 4000;
 const promptBytes = (name: string, question: string, history: ChatMessage[]) =>
-  bytes(chatInstructions(name)) + bytes(JSON.stringify(chatTools())) + bytes(question) + history.reduce((n, m) => n + bytes(m.content), 0);
+  bytes(chatInstructions(name)) + bytes(JSON.stringify(chatTools())) + FORMAT_BYTES + bytes(question) + history.reduce((n, m) => n + bytes(m.content), 0);
 
 /**
  * Most the `call`th Claude call (from 0) can cost. A token is at least one byte of UTF-8, so bytes bound
@@ -81,6 +142,12 @@ export interface AnswerResult {
   /** "incomplete": the limits ran out before an answer; "error": a call failed. */
   kind: 'answer' | 'off_topic' | 'incomplete' | 'error';
   text: string;
+  /** For an answer: what the visitor sees, quotes grouped by match. `text` is the same as plain text. */
+  cited?: CitedAnswer;
+  /** Quotes that failed the checks. */
+  dropped?: number;
+  /** The lead sentence failed its checks. */
+  leadDropped?: boolean;
   /** What the calls cost. A failed call counts at its maximum, since it may have been billed. */
   costUsd: number;
   calls: number;
@@ -101,7 +168,11 @@ export async function answerQuestion(
   const messages: Anthropic.MessageParam[] = [...history.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: question }];
   let costUsd = 0;
   let toolBytes = 0;
+  // Set when a limit ends the lookups early: the answer then says what it didn't check, never that it isn't on the
+  // site (Razeen, 2026-12-10).
+  let cutShort = false;
   const used: string[] = [];
+  const format = answerFormat(c, now);
   const done = (kind: AnswerResult['kind'], text: string, calls: number, error?: string): AnswerResult => ({
     kind, text, costUsd, calls, tools: used, ...(error ? { error } : {}),
   });
@@ -116,7 +187,10 @@ export async function answerQuestion(
     if (!input.success) return fail(`Invalid input for ${name}: ${z.prettifyError(input.error)}`);
     const r = toolResult(c, name, input.data, now);
     const text = toolText(r);
-    if (toolBytes + bytes(text) > TOOL_OUTPUT_MAX_BYTES) return fail('This question has used its share of tool output. Answer with the results you already have.');
+    if (toolBytes + bytes(text) > TOOL_OUTPUT_MAX_BYTES) {
+      cutShort = true;
+      return fail(`This question has used its share of tool output. ${LAST_LOOKUP}`);
+    }
     toolBytes += bytes(text);
     used.push(name);
     return { type: 'tool_result', tool_use_id: block.id, content: text, ...('error' in r ? { is_error: true } : {}) };
@@ -131,7 +205,9 @@ export async function answerQuestion(
         system,
         tools,
         messages,
-        output_config: { effort: ANSWER.effort },
+        output_config: { effort: ANSWER.effort, format },
+        // The last call may only answer, with what was found.
+        ...(call === ANSWER.maxToolRounds ? { tool_choice: { type: 'none' as const } } : {}),
       });
     } catch (e) {
       costUsd += callMaxUsd(call, prompt);
@@ -143,19 +219,30 @@ export async function answerQuestion(
       if (call === ANSWER.maxToolRounds) return done('incomplete', '', call + 1);
       messages.push({ role: 'assistant', content: res.content });
       const calls = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
-      messages.push({ role: 'user', content: calls.map(run) });
+      const results: Anthropic.ContentBlockParam[] = calls.map(run);
+      if (call === ANSWER.maxToolRounds - 1) {
+        cutShort = true;
+        results.push({ type: 'text', text: `Those were your last lookups. ${LAST_LOOKUP}` });
+      }
+      messages.push({ role: 'user', content: results });
       continue;
     }
 
-    const text = plainText(
-      res.content
-        .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-        .map((b) => b.text)
-        .join(''),
-    );
-    if (res.stop_reason === 'refusal' || text === OFF_TOPIC_REPLY) return done('off_topic', OFF_TOPIC_REPLY, call + 1);
-    if (!text) return done('incomplete', '', call + 1);
-    return done('answer', res.stop_reason === 'max_tokens' ? `${text} …` : text, call + 1);
+    if (res.stop_reason === 'refusal') return done('off_topic', OFF_TOPIC_REPLY, call + 1);
+    if (res.stop_reason === 'max_tokens') return done('incomplete', '', call + 1); // the JSON is cut off
+    const raw = res.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('');
+    let answer: ModelAnswer;
+    try {
+      answer = JSON.parse(raw);
+    } catch {
+      return done('error', '', call + 1, 'answer not JSON');
+    }
+    const f = finishAnswer(c, answer, now, question, cutShort);
+    if (f.kind !== 'answer') return done(f.kind, f.text, call + 1);
+    return { ...done('answer', f.text, call + 1), cited: f.cited, dropped: f.dropped, leadDropped: f.leadDropped };
   }
   return done('incomplete', '', ANSWER.maxToolRounds + 1); // not reached: the last round returns above
 }

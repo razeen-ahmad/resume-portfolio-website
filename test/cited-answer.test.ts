@@ -1,0 +1,263 @@
+// Cited answers: every quote is checked against the block it cites, and what fails never reaches a visitor.
+import { describe, it, expect } from 'vitest';
+import { blockIndex, citable } from '../src/lib/blocks.ts';
+import { answerSchema, answerText, checkLead, citeAnswer, findQuote, FIRST_DETAIL, hasMore, parts, unknownNames, type ModelAnswer } from '../src/lib/cited-answer.ts';
+import { SITE_URL } from '../src/lib/config.ts';
+import { MORE_OFFER, notOnSite, ROLE_QUESTION, SKILL_ONLY_NOTE } from '../src/lib/chat-config.ts';
+import { content } from '../src/lib/content.ts';
+
+const NOW = new Date('2026-12-07T12:00:00Z');
+const block = (id: string) => blockIndex(content, NOW).get(id)!;
+type Item = ModelAnswer['items'][number];
+const item = (ask: string, match: Item['match'], evidence: [string, string][] = [], note = ''): Item => ({
+  ask, match, note, evidence: evidence.map(([id, quote]) => ({ id, quote })),
+});
+const cite = (...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'fit', lead: '', items }, NOW);
+const straight = (lead: string, question: string, ...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'answer', lead, items }, NOW, question);
+
+describe('checking a quote', () => {
+  it("accepts the block's words in order, and shows them as the site has them", () => {
+    expect(findQuote(block('sde1-jdk17-migration'), 'drove zero-downtime JDK 17 migration')).toBe('Drove zero-downtime JDK 17 migration');
+    expect(findQuote(block('sde1-jdk17-migration'), 'JDK 17 migration for $800B/year payments platform')).toBe('JDK 17 migration for $800B/year payments platform');
+    expect(findQuote(block('sde1-runbooks'), 'cut oncall incident response time 50%')).toBe('Cut oncall incident response time 50%');
+  });
+
+  it("links a quote cited under the wrong id to the block that holds its words, and drops one no block holds", () => {
+    const { cited, dropped } = cite(
+      item('Internships', 'direct', [
+        ['amazon-intern', 'Shipped extendible data aggregation tool to reduce incoming tickets by 12%'],
+        ['full-time-experience', 'Internships at three companies before 2023'],
+      ]),
+    );
+    expect(cited.direct[0].quotes).toEqual([
+      { id: 'intern-aggregation-tool', text: 'Shipped extendible data aggregation tool to reduce incoming tickets by 12%', url: block('intern-aggregation-tool').url, section: block('intern-aggregation-tool').section },
+    ]);
+    expect(dropped).toBe(1);
+  });
+
+  it('shows a list entry whole, so a degree keeps its school and honors', () => {
+    const cs = block('education-cs');
+    expect(findQuote(cs, 'B.S., Computer Science')).toBe(cs.text);
+    expect(cs.text).toContain('University of Minnesota');
+    expect(findQuote(cs, 'B.S., Finance')).toBeUndefined();
+  });
+
+  it('rejects changed words, a paraphrase, part of a word, or a quote too short to mean anything', () => {
+    expect(findQuote(block('sde1-jdk17-migration'), 'drove a zero-downtime JDK 17 migration')).toBeUndefined();
+    expect(findQuote(block('sde2-architecture-decision'), 'worked with product teams on an architecture decision')).toBeUndefined();
+    expect(findQuote(block('sde2-meta-agent'), 'eveloped meta-agent that builds')).toBeUndefined();
+    expect(findQuote(block('sde2-meta-agent'), 'meta-agent')).toBeUndefined();
+  });
+
+  it('accepts one entry from a list, and shows a date or duration whole', () => {
+    expect(findQuote(block('skills-cloud-devops'), 'SQS')).toBe('SQS');
+    expect(findQuote(block('contact'), 'hello@razeenahmad.com')).toBe('hello@razeenahmad.com');
+    expect(findQuote(block('education-finance'), 'Summa Cum Laude')).toBe(block('education-finance').text);
+    expect(findQuote(block('amazon-sde2'), '9 months')).toBe('Software Development Engineer II, Amazon, full-time, Apr 2026 – Present, 9 months');
+    // The tool's note on what the total leaves out is in the fact's text, so quoting it shows the whole fact.
+    expect(findQuote(block('full-time-experience'), 'Internships: Early experience, 2020 – 2022')).toBe(block('full-time-experience').text);
+    // Words the fact doesn't hold fail like any quote, even though a fact is shown whole.
+    expect(findQuote(block('full-time-experience'), '5 years of full-time experience')).toBeUndefined();
+  });
+});
+
+describe('sorting an answer', () => {
+  it('puts checked quotes under direct and closest, and keeps the note only on closest', () => {
+    const { cited, dropped } = cite(
+      item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']], 'ignored'),
+      item('Working with product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], "Senior engineers, not product teams."),
+    );
+    expect(dropped).toBe(0);
+    expect(cited.direct).toEqual([{ ask: 'Java', quotes: [{ id: 'sde1-jdk17-migration', text: 'Drove zero-downtime JDK 17 migration', url: `${SITE_URL}/resume/#sde1-jdk17-migration`, section: 'Software Development Engineer I, Amazon' }] }]);
+    expect(cited.closest[0]).toMatchObject({ ask: 'Working with product teams', note: 'Senior engineers, not product teams.' });
+  });
+
+  it('drops a failed quote; with none left, searches the site, and says "not mentioned" only if that finds nothing', () => {
+    const { cited, dropped } = cite(
+      item('Product teams', 'direct', [['sde2-rules-engine', 'shipped features with product teams']]),
+      item('Kafka', 'none'),
+      item('Kotlin', 'direct', [['skills-languages', 'Kotlin']]),
+    );
+    expect(dropped).toBe(2);
+    expect(cited.direct).toEqual([]);
+    expect(cited.notMentioned).toEqual(['Product teams', 'Kafka', 'Kotlin']);
+  });
+
+  it('counts only exact words when it searches: "production" in the headline is not "product"', () => {
+    expect(cite(item('Product teams', 'none')).cited.notMentioned).toEqual(['Product teams']);
+  });
+
+  it("finds what the model missed: a skill it called not mentioned goes under closest, quoting the site's line", () => {
+    const { cited } = cite(item('SQS', 'none'));
+    expect(cited.notMentioned).toEqual([]);
+    expect(cited.closest).toEqual([{ ask: 'SQS', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-cloud-devops', text: block('skills-cloud-devops').text, url: block('skills-cloud-devops').url, section: 'Skills' }] }]);
+  });
+
+  it('counts the skills list alone as a closest match, never a direct one', () => {
+    const { cited } = cite(
+      item('TypeScript', 'direct', [['skills-languages', 'TypeScript']]),
+      item('Python', 'direct', [['skills-languages', 'Python'], ['att-ml-pipeline', 'deploying an ML pipeline (Python, PySpark']]),
+    );
+    expect(cited.closest).toEqual([{ ask: 'TypeScript', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-languages', text: 'TypeScript', url: `${SITE_URL}/resume/#skills-languages`, section: 'Skills' }] }]);
+    expect(cited.direct).toEqual([{ ask: 'Python', quotes: [{ id: 'att-ml-pipeline', text: 'deploying an ML pipeline (Python, PySpark', url: `${SITE_URL}/resume/#att-ml-pipeline`, section: 'TDP Software Engineer, AT&T' }] }]);
+  });
+
+  it('keeps the first two quotes for each thing asked about', () => {
+    const { cited } = cite(
+      item('Load testing', 'direct', [
+        ['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform'],
+        ['stress-testing-platform-choice', 'Scored three load-testing platforms'],
+        ['stress-testing-daily-run', 'The stress test runs in the deployment pipeline once a day'],
+      ]),
+    );
+    expect(cited.direct[0].quotes.map((q) => q.id)).toEqual(['sde2-stress-testing', 'stress-testing-platform-choice']);
+  });
+
+  it('strips markdown from what the model writes, and repeats no quote', () => {
+    const { cited } = cite(item('**Java**', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration'], ['sde1-jdk17-migration', 'drove zero-downtime JDK 17 migration']]));
+    expect(cited.direct[0].ask).toBe('Java');
+    expect(cited.direct[0].quotes).toHaveLength(1);
+  });
+
+  it('writes the answer as plain text in the order the visitor sees it', () => {
+    const { cited } = cite(
+      item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]),
+      item('Product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], 'Engineers, not product teams.'),
+      item('Kafka', 'none'),
+    );
+    expect(answerText(cited)).toBe(
+      [
+        'Direct match',
+        'Java\n- “Drove zero-downtime JDK 17 migration” (Software Development Engineer I, Amazon)',
+        'Closest match',
+        'Product teams: Engineers, not product teams.\n- “contested architecture decision among senior engineers” (Software Development Engineer II, Amazon)',
+        'Not mentioned on the site\n- Kafka',
+      ].join('\n\n'),
+    );
+  });
+});
+
+describe('the first view', () => {
+  const five = cite(
+    item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]),
+    item('Load testing', 'direct', [['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform']]),
+    item('On-call', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]),
+    item('ECS', 'direct', [['stress-testing-cascade', 'failed health checks caused ECS to replace the task']]),
+    item('Product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], 'Engineers, not product teams.'),
+    item('Kafka', 'none'),
+  ).cited;
+
+  it('gives the first three matches in full and the rest one line each, light: what was asked and a closest match\'s note', () => {
+    expect(answerText(five, FIRST_DETAIL)).toBe(
+      [
+        'Direct match',
+        'Java\n- “Drove zero-downtime JDK 17 migration” (Software Development Engineer I, Amazon)',
+        'Load testing\n- “Built automated stress testing for a business-critical payments platform” (Software Development Engineer II, Amazon)',
+        'On-call\n- “Cut oncall incident response time 50%” (Software Development Engineer I, Amazon)',
+        '- ECS',
+        'Closest match',
+        '- Product teams: Engineers, not product teams.',
+        'Not mentioned on the site\n- Kafka',
+        MORE_OFFER,
+      ].join('\n\n'),
+    );
+    expect(hasMore(five, FIRST_DETAIL)).toBe(true);
+  });
+
+  it("keeps a one-line match's quotes in its part, for the page's source pills", () => {
+    const short = parts(five).find((p) => p.kind === 'short' && p.items[0].label === 'ECS');
+    expect(short).toMatchObject({ items: [{ label: 'ECS', quotes: [{ id: 'stress-testing-cascade', url: block('stress-testing-cascade').url }] }] });
+  });
+
+  it('writes everything in full for the history and the eval, with no offer', () => {
+    const all = answerText(five);
+    expect(all).toContain('ECS\n- “failed health checks caused ECS to replace the task” (Software Development Engineer II, Amazon)');
+    expect(all).toContain('Product teams: Engineers, not product teams.\n- “contested architecture decision among senior engineers” (Software Development Engineer II, Amazon)');
+    expect(all).not.toContain(MORE_OFFER);
+    expect(hasMore(five, 6)).toBe(false);
+  });
+});
+
+describe('a straight answer (the answer layout)', () => {
+  const PYTHON = item('Python', 'direct', [['att-ml-pipeline', 'deploying an ML pipeline (Python, PySpark']]);
+
+  it('ends by asking what role they hire for when the answer depends on the role, and only then', () => {
+    const best = (layout: 'fit' | 'answer', depends_on_role: boolean, ...items: Item[]) =>
+      citeAnswer(content, { on_topic: true, layout, lead: 'It depends on the role.', depends_on_role, items }, NOW, 'His best work?').cited;
+    const ai = item('For an AI role', 'direct', [['sde2-meta-agent', 'Developed meta-agent that builds multi-agent systems']]);
+    expect(answerText(best('answer', true, ai))).toBe(
+      ['It depends on the role.', 'For an AI role\n- “Developed meta-agent that builds multi-agent systems” (Software Development Engineer II, Amazon)', ROLE_QUESTION].join('\n\n'),
+    );
+    expect(answerText(best('answer', false, ai))).not.toContain(ROLE_QUESTION);
+    expect(answerText(best('fit', true, ai))).not.toContain(ROLE_QUESTION);
+    expect(answerText(best('answer', true, item('Kafka', 'none')))).not.toContain(ROLE_QUESTION); // nothing found
+  });
+
+  it('opens with the lead, then his lines with no heading or label, when one thing was asked and found', () => {
+    const { cited, leadDropped } = straight('Yes, he has used Python.', 'Has he used Python?', PYTHON);
+    expect(leadDropped).toBe(false);
+    expect(answerText(cited)).toBe('Yes, he has used Python.\n\n- “deploying an ML pipeline (Python, PySpark” (TDP Software Engineer, AT&T)');
+  });
+
+  it('labels each thing when several were asked, and points to his email for what the site does not cover', () => {
+    const { cited } = straight('He has used Python; the site does not say whether he needs a visa.', 'Python? Visa?', PYTHON, item('Visa sponsorship', 'none'));
+    expect(answerText(cited)).toBe(
+      [
+        'He has used Python; the site does not say whether he needs a visa.',
+        'Python\n- “deploying an ML pipeline (Python, PySpark” (TDP Software Engineer, AT&T)',
+        notOnSite('Visa sponsorship'),
+      ].join('\n\n'),
+    );
+  });
+
+  it('leaves the lead out when nothing was found: the line pointing to his email says it all', () => {
+    const { cited, leadDropped } = straight("The site doesn't say.", 'Visa? Pay?', item('visa sponsorship', 'none'), item('pay', 'none'));
+    expect(leadDropped).toBe(false);
+    expect(answerText(cited)).toBe("There doesn't seem to be anything on the website about visa sponsorship or pay. You can always reach Razeen at hello@razeenahmad.com.");
+  });
+
+  it('drops a lead that rates him, or names a number or a technology that is in neither the quotes nor the question', () => {
+    expect(straight('Yes, he is a strong Python engineer.', 'Python?', PYTHON)).toMatchObject({ leadDropped: true, cited: { lead: '' } });
+    expect(straight('Yes, he used Python and Kafka.', 'Python?', PYTHON).leadDropped).toBe(true);
+    expect(straight('Yes, he used Python for 5% of the pipeline.', 'Python?', PYTHON).leadDropped).toBe(true);
+    expect(straight('Not on the site, but he has used Python.', 'Does he know Kafka?', PYTHON).leadDropped).toBe(false);
+  });
+
+  it("lets the lead name the employer of a line it quotes, and no other", () => {
+    expect(straight('Yes, he used Python at AT&T.', 'Python?', PYTHON).leadDropped).toBe(false);
+    expect(straight('Yes, he used Python at Amazon.', 'Python?', PYTHON).leadDropped).toBe(true);
+  });
+
+  it("lets the lead name the skills a quoted line is tagged with, and their résumé group", () => {
+    const agent = item('Agents', 'direct', [['sde2-meta-agent', 'Developed meta-agent that builds multi-agent systems']]);
+    expect(straight('He has built LLM agents.', 'Agents?', agent).leadDropped).toBe(false);
+    expect(straight('He has built AI agents.', 'Agents?', agent).leadDropped).toBe(false);
+    const jdk = item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]);
+    expect(straight('He has built AI agents.', 'Java?', jdk).leadDropped).toBe(true); // tagged Java only
+  });
+
+  it('ignores a lead on the fit layout, and reads the layout whatever its capitalization', () => {
+    expect(citeAnswer(content, { on_topic: true, layout: 'fit', lead: 'Yes.', items: [PYTHON] }, NOW).cited.lead).toBe('');
+    expect(citeAnswer(content, { on_topic: true, layout: 'ANSWER' as 'answer', lead: 'Yes.', items: [PYTHON] }, NOW).cited.layout).toBe('answer');
+  });
+
+  it('checks names only past the first word of a sentence, and lets his own name through', () => {
+    expect(unknownNames('Kafka is not on the site. He used Spark at Google.', ['Spark'], ['razeen'])).toEqual(['Google']);
+    expect(checkLead("Razeen's résumé lists Python.", ['Python'], ['razeen', 'ahmad'])).toBe("Razeen's résumé lists Python.");
+  });
+
+  it('checks only the capitalized parts of a hyphenated word', () => {
+    expect(unknownNames('He has built LLM-based agents.', ['LLM APIs'])).toEqual([]);
+    expect(unknownNames('He has built Kafka-based queues.', ['Spark'])).toEqual(['Kafka']);
+  });
+});
+
+describe('the format the API enforces', () => {
+  it('lets the model cite only ids that exist', () => {
+    const ids = citable(content, NOW).map((b) => b.id);
+    const schema = answerSchema(ids) as any;
+    expect(schema.properties.items.items.properties.evidence.items.properties.id.enum).toEqual(ids);
+    expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'items']);
+    expect(JSON.stringify(schema)).not.toMatch(/minLength|maxLength|minimum|oneOf/); // unsupported by structured outputs
+  });
+});

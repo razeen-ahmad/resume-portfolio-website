@@ -1,7 +1,8 @@
-// /api/chat: a visitor's question, answered from the career record. In order: the kill switch, the
+// /api/chat: a visitor's question, answered with quotes from the site. In order: the kill switch, the
 // request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check,
 // then Claude with the MCP's tools. The question itself is never stored or logged.
 import { answerMaxUsd, answerQuestion, type MessagesClient } from '../lib/assistant.ts';
+import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest } from '../lib/chat-request.ts';
 import { checkTopic, gateMaxUsd } from '../lib/gate.ts';
@@ -36,8 +37,9 @@ export interface ChatDeps {
   log?: (entry: Record<string, unknown>) => void;
 }
 
-const reply = (kind: ChatKind, answer: string, status = 200) =>
-  Response.json({ answer, kind }, { status, headers: { 'cache-control': 'no-store' } });
+// `answer` is plain text, for the history the page sends back. `cited`, on an answer, is what the page shows.
+const reply = (kind: ChatKind, answer: string, status = 200, cited?: CitedAnswer) =>
+  Response.json({ answer, kind, ...(cited ? { cited } : {}) }, { status, headers: { 'cache-control': 'no-store' } });
 
 export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps): Promise<Response> {
   const enabled = env.CHAT_ENABLED === 'true';
@@ -104,7 +106,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     spentUsd = gate.costUsd + a.costUsd;
     const kind: ChatKind = a.kind === 'answer' || a.kind === 'off_topic' ? a.kind : 'error';
     log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd });
-    if (a.kind === 'answer') return reply('answer', a.text);
+    if (a.kind === 'answer') return reply('answer', a.text, 200, a.cited);
     if (a.kind === 'off_topic') return reply('off_topic', OFF_TOPIC_REPLY);
     if (a.kind === 'incomplete') return reply('error', INCOMPLETE_REPLY);
     return reply('error', ERROR_REPLY, 502);
