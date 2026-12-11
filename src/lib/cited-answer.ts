@@ -36,7 +36,7 @@ export function answerSchema(ids: string[]) {
   return obj({
     on_topic: { type: 'boolean', description: 'False for a question that is not about his career.' },
     layout: { type: 'string', enum: [...LAYOUTS] },
-    lead: { type: 'string', description: 'For the answer layout: one short sentence answering the question, saying only what the quotes say. Empty for fit.' },
+    lead: { type: 'string', description: 'For the answer layout: one short sentence answering the question, saying only what the quotes say, and nothing about what the site does not cover (code adds that). Empty for fit, or when nothing asked is on the site.' },
     depends_on_role: { type: 'boolean', description: 'True only when the question asks for his best or most impressive work, which depends on the role. Code then asks what role they are hiring for.' },
     items: {
       type: 'array',

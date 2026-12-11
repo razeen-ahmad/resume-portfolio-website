@@ -30,6 +30,7 @@ export const OVERHEAD_TOKENS = 4000;
 // 2026-12-08: a pasted posting gets the three groups; anything else a straight answer, whose one lead sentence is
 // the model's only free text beyond the notes, and is checked by code too. A question about his best work gets his
 // work labeled by the kind of role it suits, and code asks what role they hire for (Razeen, 2026-12-08).
+// 2026-12-10 (Razeen): the lead leaves what the site doesn't cover to code's closing line, which it had repeated.
 export const chatInstructions = (name: string) =>
   [
     serverInstructions(name),
@@ -45,7 +46,10 @@ export const chatInstructions = (name: string) =>
       'every technology it names is an item. Leave lead empty.',
     '- "answer": everything else, such as whether he has done something, a project, what he is looking for, or how ' +
       'to reach him. Items are the things the question asks about, or for an open question the parts of the answer. ' +
-      'In lead, write one short sentence that answers the question straight, saying only what your quotes say. Code ' +
+      'In lead, write one short sentence that answers the question straight, saying only what your quotes say. Leave ' +
+      'out what the site doesn\'t cover and how to reach him: code ends the answer with its own line naming what the ' +
+      'site doesn\'t mention, with his email, so lead would repeat it. When nothing the question asks about is on the ' +
+      'site, leave lead empty. Code ' +
       'drops a lead that rates him (words such as fit, strong or impressive, even the visitor\'s own) or names a ' +
       'number, company or technology that is in neither your quotes nor the question. When the question asks for his ' +
       'best or most impressive work, that depends on the role: give a few items covering his main kinds of work (AI ' +
@@ -75,7 +79,9 @@ export const chatInstructions = (name: string) =>
     '- "none": nothing in his work relates, even loosely, or the site doesn\'t cover it (pay, visa status, a phone ' +
       'number). Search for it with find_experience before choosing this, and if any of his work touches it, even ' +
       'partly (similar work, or the same practice in another setting), it is closest instead. Leave evidence empty; the answer then points ' +
-      'the visitor to his email. Write its ask in lowercase unless it starts with a name: it is shown mid-sentence. ' +
+      'the visitor to his email, so add no item for his contact details unless the question asks for them. Write its ' +
+      'ask in lowercase unless it starts with a name: it is shown mid-sentence, after "about", so write it to read ' +
+      'naturally there, such as "his phone number" or "Kafka". ' +
       'Never guess.',
     // Not for a posting (2026-12-10): a posting lists every requirement already.
     'In an "answer" (not a posting), when the question asks for specifics (how something was built, which tools or ' +
