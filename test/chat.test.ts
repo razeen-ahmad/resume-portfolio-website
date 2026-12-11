@@ -32,12 +32,12 @@ function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' 
     }
     throw new Error(`unexpected fetch ${url}`);
   });
-  const create = vi.fn(async (_p: Anthropic.MessageCreateParamsNonStreaming) => {
+  const create = vi.fn(async (_p: Anthropic.MessageStreamParams) => {
     if (o.claude === 'throw') throw new Error('overloaded');
     const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS] });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
-  const claude: MessagesClient | null = o.claude === null ? null : { messages: { create } };
+  const claude: MessagesClient | null = o.claude === null ? null : { messages: { stream: (p) => ({ finalMessage: () => create(p) }) } };
   const logs: Record<string, unknown>[] = [];
   const deps = { content, ledger, claude, fetch: fetch as unknown as typeof globalThis.fetch, now: NOW, log: (e: Record<string, unknown>) => logs.push(e) };
   return { store, ledger, fetch, create, logs, deps };

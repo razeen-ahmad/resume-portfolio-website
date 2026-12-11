@@ -22,21 +22,21 @@ const tools = (...calls: [string, Record<string, unknown>][]) =>
 
 /** A fake client that replies from a script, and records what it was sent. */
 function fake(...replies: (Anthropic.Message | Error)[]) {
-  const sent: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  const sent: Anthropic.MessageStreamParams[] = [];
   const client: MessagesClient = {
     messages: {
-      create: async (p) => {
+      stream: (p) => {
         sent.push(structuredClone(p));
         const r = replies[Math.min(sent.length - 1, replies.length - 1)];
-        if (r instanceof Error) throw r;
-        return r;
+        // Like the SDK, a failed call surfaces when the message is awaited.
+        return { finalMessage: async () => { if (r instanceof Error) throw r; return r; } };
       },
     },
   };
   return { client, sent };
 }
 
-const lastResults = (p: Anthropic.MessageCreateParamsNonStreaming) => p.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
+const lastResults = (p: Anthropic.MessageStreamParams) => p.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
 
 describe('answer step', () => {
   it('sends Claude the MCP instructions, the five tools as the MCP describes them, the caps and the answer format', async () => {

@@ -12,6 +12,8 @@ import { asChatResult, askAsChat } from '../evals/as-chat.ts';
 import { UsageLimitError } from '../evals/claude-code.ts';
 
 const PORT = 8788;
+// Only this machine may ask: anything else on the network could otherwise spend Razeen's subscription.
+const HOST = '127.0.0.1';
 const MCP_URL = 'http://localhost:8787/mcp'; // the local Worker's MCP: this checkout's content
 
 const server = createServer(async (req, res) => {
@@ -33,9 +35,9 @@ const server = createServer(async (req, res) => {
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   // `npm run preview` with one more var: the Worker sends questions here.
-  const worker = spawn('npm', ['run', 'preview', '--', '--var', `CHAT_SUBSCRIPTION_URL:http://localhost:${PORT}`], { stdio: 'inherit', detached: true });
+  const worker = spawn('npm', ['run', 'preview', '--', '--var', `CHAT_SUBSCRIPTION_URL:http://${HOST}:${PORT}`], { stdio: 'inherit', detached: true });
   const stop = () => {
     try {
       process.kill(-worker.pid!); // npm, its shell and wrangler

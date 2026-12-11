@@ -87,6 +87,11 @@ describe('sorting an answer', () => {
     expect(cite(item('Product teams', 'none')).cited.notMentioned).toEqual(['Product teams']);
   });
 
+  it('looks for a one-word ask only in lists of names: "Next" (Next.js) is not "the next source"', () => {
+    expect(citable(content, NOW).some((b) => b.kind === 'claim' && /\bnext\b/i.test(b.text))).toBe(true); // the line is there
+    expect(cite(item('Next', 'none')).cited.notMentioned).toEqual(['Next']);
+  });
+
   it("finds what the model missed: a skill it called not mentioned goes under closest, quoting the site's line", () => {
     const { cited } = cite(item('SQS', 'none'));
     expect(cited.notMentioned).toEqual([]);
@@ -233,6 +238,8 @@ describe('a straight answer (the answer layout)', () => {
     expect(straight('Yes, he is a strong Python engineer.', 'Python?', PYTHON)).toMatchObject({ leadDropped: true, cited: { lead: '' } });
     expect(straight('Yes, he used Python and Kafka.', 'Python?', PYTHON).leadDropped).toBe(true);
     expect(straight('Yes, he used Python for 5% of the pipeline.', 'Python?', PYTHON).leadDropped).toBe(true);
+    expect(straight('Yes, he has used Python for 12 years.', 'Python?', PYTHON).leadDropped).toBe(true); // a bare count
+    expect(straight('Yes, he has used Python, though not for 12 years.', 'Python for 12 years?', PYTHON).leadDropped).toBe(false);
     expect(straight('Not on the site, but he has used Python.', 'Does he know Kafka?', PYTHON).leadDropped).toBe(false);
   });
 

@@ -7,7 +7,7 @@ import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
 import { askAbout, GROUP_NAMES, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
-import { ungroundedNumbers } from './numbers.ts';
+import { ungroundedFigures } from './numbers.ts';
 import { plainText } from './plain-text.ts';
 import type { Content } from './schema.ts';
 
@@ -141,23 +141,25 @@ export function unknownNames(text: string, sources: string[], allowed: string[] 
 }
 
 /**
- * The lead if it passes, otherwise empty: one short sentence, no rating, and no amount, percent or name that
+ * The lead if it passes, otherwise empty: one short sentence, no rating, and no number (in digits) or name that
  * isn't in the answer's own quotes or the question. Whether its wording is faithful to the quotes, code can't
  * tell; the eval's judge checks that.
  */
 export function checkLead(lead: string, sources: string[], allowed: string[] = []): string {
   if (!lead || words(lead).length > MAX_LEAD_WORDS || RATING.test(lead)) return '';
-  if (ungroundedNumbers(lead, sources).length || unknownNames(lead, sources, allowed).length) return '';
+  if (ungroundedFigures(lead, sources).length || unknownNames(lead, sources, allowed).length) return '';
   return lead;
 }
 
 // Blocks that say what was asked, word for word: the evidence for something the model found nothing for, or whose
 // quotes all failed. Not the site search, whose stems would count "production" as "product". Facts are left out;
-// they're dates, not what he did.
+// they're dates, not what he did. A one-word ask is looked for only in lists of names (skills, degrees), since in a
+// sentence it is often an ordinary word: "Next" (Next.js) would match "the next source" (Razeen, 2026-12-10).
 function search(all: Block[], ask: string): Quote[] {
   const w = words(ask);
+  const where = (b: Block) => (w.length > 1 ? b.kind !== 'fact' : b.kind === 'skills' || b.kind === 'list');
   return all
-    .filter((b) => b.kind !== 'fact' && phrase(b.text, w))
+    .filter((b) => where(b) && phrase(b.text, w))
     .slice(0, 2)
     .map((b) => ({ id: b.id, text: b.text, url: b.url, ...(b.section ? { section: b.section } : {}) }));
 }

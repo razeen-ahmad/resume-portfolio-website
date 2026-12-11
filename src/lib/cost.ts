@@ -9,7 +9,8 @@ export interface Usage {
 }
 
 // `longPrompt`: every rate is multiplied by this factor when a prompt is over 100,000 tokens (Haiku 5.5's
-// published tiers; the others aren't recorded here because the eval never sends prompts that long).
+// published tiers). Opus 5.5 and Sonnet 5.5 have none: their whole context window is at these rates (checked
+// 2026-12-10), so the chat's worst-case bound holds at any prompt size.
 export const PRICES: Record<string, { input: number; output: number; cacheRead: number; longPrompt?: number }> = {
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },

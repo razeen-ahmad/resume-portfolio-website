@@ -35,7 +35,8 @@ function chat(request: Request, env: Env): Promise<Response> | Response {
   return handleChat(request, env, {
     content,
     ledger: env.CHAT_BUDGET.getByName('total'), // one ledger for all spend
-    // No retries: each call is counted against the budget exactly once.
+    // No retries: each call is counted against the budget exactly once. Calls stream, so the timeout is the wait for
+    // a reply to start; the output cap bounds how long one takes to write.
     claude: env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 45_000 }) : null,
     answer: localAnswers(env.CHAT_SUBSCRIPTION_URL),
     fetch: (input, init) => fetch(input, init),

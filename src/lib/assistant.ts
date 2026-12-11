@@ -103,9 +103,12 @@ export function chatTools(): Anthropic.Tool[] {
   });
 }
 
-/** The one SDK method the loop uses, so tests can pass a fake. */
+/**
+ * The one SDK method the loop uses, so tests can pass a fake. Each call streams: the client's timeout then covers the
+ * wait for a reply to start, not its writing, so an answer within the output cap isn't cut off for taking long.
+ */
 export interface MessagesClient {
-  messages: { create(params: Anthropic.MessageCreateParamsNonStreaming): PromiseLike<Anthropic.Message> };
+  messages: { stream(params: Anthropic.MessageStreamParams): { finalMessage(): PromiseLike<Anthropic.Message> } };
 }
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
@@ -218,11 +221,11 @@ export async function answerQuestion(
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) {
     let res: Anthropic.Message;
     try {
-      res = await client.messages.create({
+      res = await client.messages.stream({
         model: ANSWER.model,
         max_tokens: ANSWER.maxTokens,
         // Each call resends the last one's prompt, so the API keeps it for 5 minutes and the next call reads it at a
-        // tenth of the price. No raw text is stored: the privacy page's 30 days still holds (checked 2026-12-10).
+        // twentieth of the input price (src/lib/cost.ts). No raw text is stored: the privacy page's 30 days still holds (checked 2026-12-10).
         cache_control: { type: 'ephemeral' },
         system,
         tools,
@@ -230,7 +233,7 @@ export async function answerQuestion(
         output_config: { effort: ANSWER.effort, format },
         // The last call may only answer, with what was found.
         ...(call === ANSWER.maxToolRounds ? { tool_choice: { type: 'none' as const } } : {}),
-      });
+      }).finalMessage();
     } catch (e) {
       costUsd += callMaxUsd(call, prompt);
       return done('error', '', call + 1, errorName(e));
