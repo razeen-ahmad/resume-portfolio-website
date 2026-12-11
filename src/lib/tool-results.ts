@@ -9,7 +9,7 @@ import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuratio
 import type { Content, Role } from './schema.ts';
 import { searchExperience } from './search.ts';
 import { SKILLS_NOTE, skillsView } from './skills.ts';
-import type { ToolName } from './tools.ts';
+import { NO_MATCH_NOTE, type ToolName } from './tools.ts';
 
 /** Each tool's inputs, as Zod shapes (the form the MCP SDK takes). Tools not listed take none. */
 export const TOOL_INPUTS = {
@@ -61,7 +61,9 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
     }
     case 'find_experience': {
       const query = String(input.query);
-      return { data: { query, durations_as_of: monthOf(now), skills_note: SKILLS_NOTE, ...searchExperience(c, query, now) } };
+      const found = searchExperience(c, query, now);
+      const none = !found.highlights.length && !found.projects.length && !found.skills.length;
+      return { data: { query, durations_as_of: monthOf(now), skills_note: SKILLS_NOTE, ...found, ...(none ? { next: NO_MATCH_NOTE } : {}) } };
     }
     case 'get_resume':
       return {

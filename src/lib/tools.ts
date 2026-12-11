@@ -1,3 +1,9 @@
+// What an empty search says, so an assistant reads the whole résumé before calling something missing: the search
+// matches words, and the site may say it in others ("$0.10/month" for "cost"). Razeen approved it and find_experience's
+// description below, 2026-12-10.
+export const NO_MATCH_NOTE =
+  "No line on the site uses these words. It may say it in other words: read get_resume before saying the site doesn't cover it.";
+
 // The MCP tools, described once. The server sends `forAgents` to AI assistants (the site's own chat
 // sends the same text to Claude); the /mcp page shows `forPeople`. Adding or renaming a tool here updates all three.
 export const TOOLS = {
@@ -19,7 +25,8 @@ export const TOOLS = {
       'Search roles, highlights, projects and skills for a technology or kind of work, e.g. "Java", "agents", "load testing". ' +
       'Results are ranked; "partial" marks facts that match only part of the query. Returns facts with their sources, ' +
       "each highlight's role with its dates and computed duration, and each skill with the bullets and projects that use it. " +
-      'An empty result means the site has no record of it, not that he lacks it. ' +
+      'It matches words, not meaning: an empty result means no line uses those words, not that the site doesn\'t ' +
+      'cover it, so read get_resume before saying it isn\'t there. ' +
       'For broad questions (leadership, 0 to 1 work, ambiguity), call get_resume and judge from the full record instead.',
     forPeople: 'Search for a technology or kind of work, e.g. “Java” or “agents”',
   },
