@@ -63,11 +63,13 @@ export const notOnSite = (things: string) =>
 // that way rather than called missing from the site, with a button for each that asks about it (Razeen's wording,
 // 2026-12-10, his pick of the button's question, and his OK on the wording for several things).
 export const NOT_CHECKED_HEADING = "Didn't get to these. For more details, ask about them next!";
-const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+/** Things named in a sentence: "a", "a or b", "a, b or c" (or "and"). */
+export const inWords = (xs: string[], joiner: 'and' | 'or') =>
+  xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${joiner} ${xs.at(-1)}`;
 export const notChecked = (things: string[]) =>
   things.length === 1
     ? `I ran out of lookups before ${things[0]}. Ask about ${things[0]} next and I'll check it.`
-    : `I ran out of lookups before ${and(things)}. Ask about them next and I'll check them.`;
+    : `I ran out of lookups before ${inWords(things, 'and')}. Ask about them next and I'll check them.`;
 export const askAbout = (thing: string) => `What does his résumé show about ${thing}?`;
 
 export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars: 20_000 };

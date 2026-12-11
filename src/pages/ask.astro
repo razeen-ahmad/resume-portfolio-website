@@ -223,8 +223,9 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   }
 
   // The answer's parts (cited-answer.ts): the first matches in full, the rest one line each, and a button that
-  // shows the next few in full.
-  function showCited(target: HTMLElement, c: CitedAnswer, detailed = FIRST_DETAIL) {
+  // shows the next few in full. `cut`: the question was a paste cut to fit, so the answer opens by saying so, and
+  // still does after "Show more" redraws it.
+  function showCited(target: HTMLElement, c: CitedAnswer, cut: boolean, detailed = FIRST_DETAIL) {
     target.textContent = '';
     target.classList.remove('reveal');
     const refs = new Map<string, number>();
@@ -252,11 +253,12 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
         case 'more': {
           const more = el('button', 'button secondary more', SHOW_MORE);
           more.type = 'button';
-          more.addEventListener('click', () => showCited(target, c, detailed + MORE_STEP));
+          more.addEventListener('click', () => showCited(target, c, cut, detailed + MORE_STEP));
           return [more];
         }
       }
     };
+    if (cut) target.appendChild(el('p', 'note', CUT_ANSWER_NOTE));
     for (const p of parts(c, detailed)) for (const e of draw(p)) target.appendChild(e);
   }
 
@@ -389,10 +391,9 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
       fold(waiting);
       await pause(FINISH.shrink);
     }
-    if (cited) showCited(body, cited);
+    if (cited) showCited(body, cited, cutNote);
     else body.textContent = answer;
     reveal(body);
-    if (cutNote && cited) body.insertBefore(el('p', 'note', CUT_ANSWER_NOTE), body.firstChild); // the Worker's types own prepend()
     if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
     answerEl.dataset.kind = kind;
     turns.scrollTop = answerEl.parentElement!.offsetTop - 12; // start reading from the question, not the answer's end

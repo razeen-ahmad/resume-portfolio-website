@@ -4,7 +4,7 @@
 // about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
 // sentence that code checks too (Razeen, 2026-12-08: option C).
 import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
-import { askAbout, GROUP_NAMES, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
+import { askAbout, GROUP_NAMES, inWords, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
 import { ungroundedFigures } from './numbers.ts';
@@ -254,9 +254,6 @@ export const isEmpty = (a: CitedAnswer) => !a.direct.length && !a.closest.length
 export const inDetail = (a: CitedAnswer, detailed: number) => new Set([...a.direct, ...a.closest].slice(0, detailed));
 export const hasMore = (a: CitedAnswer, detailed: number) => a.direct.length + a.closest.length > detailed;
 
-/** "a", "a or b", "a, b or c". */
-const either = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs.at(-1)}`);
-
 /** A button that asks a question: it shows `label` and sends `question`. */
 export interface Ask {
   label: string;
@@ -301,7 +298,7 @@ export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
     ? []
     : fit
       ? [{ kind: 'list', heading: a.cutShort ? NOT_CHECKED_HEADING : GROUP_NAMES.notMentioned, items: a.notMentioned, ...asks }]
-      : [{ kind: 'text', role: 'ask-him', text: a.cutShort ? notChecked(a.notMentioned) : notOnSite(either(a.notMentioned)), ...asks }];
+      : [{ kind: 'text', role: 'ask-him', text: a.cutShort ? notChecked(a.notMentioned) : notOnSite(inWords(a.notMentioned, 'or')), ...asks }];
   return [
     ...(!fit && a.lead ? [{ kind: 'text', role: 'lead', text: a.lead } as const] : []),
     ...group(fit ? GROUP_NAMES.direct : undefined, a.direct),

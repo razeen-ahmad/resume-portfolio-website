@@ -72,7 +72,6 @@ const percentile = (xs: number[], q: number) => {
   return s[Math.min(s.length - 1, Math.floor(q * s.length))];
 };
 const sum = (xs: (number | null)[]) => xs.reduce<number>((a, b) => a + (b ?? 0), 0);
-/** How often each value appears, most first: "fit 21, answer 6". */
 /**
  * Whether the live chat would have cut this answer short: more tool rounds, or more tools in one round, than it
  * allows. The subscription backend doesn't apply those limits, so the eval counts them instead.
@@ -83,6 +82,7 @@ export function overChatLimits(calls: ToolCall[]): boolean {
   return perRound.size > ANSWER.maxToolRounds || [...perRound.values()].some((n) => n > ANSWER.maxToolsPerRound);
 }
 
+/** How often each value appears, most first: "fit 21, answer 6". */
 const tally = (xs: (string | undefined)[]) => {
   const n = new Map<string, number>();
   for (const x of xs) if (x !== undefined) n.set(x, (n.get(x) ?? 0) + 1);

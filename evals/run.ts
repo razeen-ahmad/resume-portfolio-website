@@ -139,8 +139,8 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   if (!chat) return backend.answer(c.prompt, o);
   // As the chat: same instructions and format, and the answer checked and written out by the chat's own code.
   const now = new Date();
-  // The page's box holds LIMITS.questionChars and cuts a longer paste without saying so; the visitor still expects
-  // the whole posting covered, so the judge keeps grading against all of it.
+  // The page's box holds LIMITS.questionChars and cuts a longer paste. The page says so, and its note above the
+  // answer isn't in this text; the judge still grades against the whole posting, as a visitor may expect it covered.
   const asked = c.prompt.slice(0, LIMITS.questionChars);
   const cut = c.prompt.length - asked.length;
   const { answer: a, given, finished: f } = await askAsChat(parsedContent, asked, [], o, now);
