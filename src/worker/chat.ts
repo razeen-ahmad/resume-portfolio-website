@@ -1,11 +1,20 @@
 // /api/chat: a visitor's question, answered with quotes from the site. In order: the kill switch, the
-// request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check,
-// then Claude with the MCP's tools. The question itself is never stored or logged.
+// request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check (which
+// kind of message it is), then Claude with the MCP's tools. The question itself is never stored or logged.
 import { answerMaxUsd, answerQuestion, type AnswerResult, type MessagesClient } from '../lib/assistant.ts';
 import type { CitedAnswer } from '../lib/cited-answer.ts';
-import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
+import {
+  CONTACT_REPLY,
+  ERROR_REPLY,
+  GREETING_REPLY,
+  INCOMPLETE_REPLY,
+  NOT_HUMAN_REPLY,
+  OFF_TOPIC_REPLY,
+  PAUSED_REPLY,
+  SITE_REPLY,
+} from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
-import { checkTopic, gateMaxUsd } from '../lib/gate.ts';
+import { checkTopic, gateMaxUsd, type GateResult } from '../lib/gate.ts';
 import type { Content } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
 
@@ -38,6 +47,13 @@ export interface ChatDeps {
   /** One line per question: what happened and what it cost, never what was asked. */
   log?: (entry: Record<string, unknown>) => void;
 }
+
+// The kinds of message that get a fixed reply, without Claude (Razeen, 2026-12-11). The rest go to Claude.
+const FIXED: Partial<Record<GateResult['verdict'], [ChatKind, string]>> = {
+  off: ['off_topic', OFF_TOPIC_REPLY],
+  site: ['answer', SITE_REPLY],
+  greeting: ['answer', GREETING_REPLY],
+};
 
 // `answer` is plain text, for the history the page sends back. `cited`, on an answer, is what the page shows.
 const reply = (kind: ChatKind, answer: string, status = 200, cited?: CitedAnswer) =>
@@ -98,17 +114,22 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   let spentUsd = maxUsd; // until the calls report their cost, assume the most
   try {
     const gate = await checkTopic(question, earlier, env.TYPESAFE_API_KEY, deps.fetch);
-    const gateLog = { gate: gate.verdict, p: gate.probability, gateError: gate.error };
-    if (gate.verdict === 'other') {
+    const gateLog = { gate: gate.verdict, scores: gate.scores, gateError: gate.error };
+    const fixed = FIXED[gate.verdict];
+    if (fixed) {
       spentUsd = gate.costUsd;
-      log('off_topic', { ...gateLog, costUsd: spentUsd, maxUsd });
-      return reply('off_topic', OFF_TOPIC_REPLY);
+      log(fixed[0], { ...gateLog, costUsd: spentUsd, maxUsd });
+      return reply(...fixed);
     }
     const a = deps.answer ? await deps.answer(question, history) : await answerQuestion(deps.claude!, deps.content, question, history, deps.now);
     spentUsd = gate.costUsd + a.costUsd;
-    const kind: ChatKind = a.kind === 'answer' || a.kind === 'off_topic' ? a.kind : 'error';
+    // A request of Razeen that Claude finds nothing on the site for, such as reviewing the visitor's résumé, gets his
+    // contact line rather than the off-topic reply.
+    const toContact = a.kind === 'off_topic' && gate.verdict === 'request';
+    const kind: ChatKind = toContact ? 'answer' : a.kind === 'answer' || a.kind === 'off_topic' ? a.kind : 'error';
     log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });
     if (a.kind === 'answer') return reply('answer', a.text, 200, a.cited);
+    if (toContact) return reply('answer', CONTACT_REPLY);
     if (a.kind === 'off_topic') return reply('off_topic', OFF_TOPIC_REPLY);
     if (a.kind === 'incomplete') return reply('error', INCOMPLETE_REPLY);
     return reply('error', ERROR_REPLY, 502);

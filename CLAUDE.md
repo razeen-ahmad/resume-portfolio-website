@@ -24,7 +24,8 @@ See PLAN.md for the thesis, phases and open items.
 - The chat (`/ask` → `POST /api/chat`, handled by `src/worker/chat.ts`): `chat-config.ts` (its wording, limits and
   model caps), `chat-request.ts` (what a request may hold), `turnstile.ts` (bot check), `budget.ts` (the spending
   cap's rules; the ledger itself is the `ChatBudget` Durable Object in `src/worker/budget.ts`), `gate.ts` (Jev's topic
-  check: Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote and the lead, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times). Never log or store a
+  check, which sorts each message into a kind: career, job posting, this site, a request of Razeen, a greeting or
+  off-topic; Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote and the lead, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times). Never log or store a
   question's text.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).

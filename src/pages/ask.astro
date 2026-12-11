@@ -31,7 +31,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
   import { FIRST_DETAIL, MORE_STEP, parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
-  import { SITE_URL } from '../lib/config.ts';
+  import { REPO_URL, SITE_URL } from '../lib/config.ts';
   import { answerMs, progressAt } from '../lib/progress.ts';
 
   interface Turnstile {
@@ -173,6 +173,21 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
     if (className) e.className = className;
     if (text) e.textContent = text;
     return e;
+  }
+
+  // A plain reply, such as a fixed one, in one block so it fades in whole. The only link it can hold is the site's
+  // code (the reply to a question about the site), so that one address becomes a link and the rest stays text.
+  function showPlain(target: HTMLElement, text: string) {
+    const block = el('div');
+    text.split(REPO_URL).forEach((part, i) => {
+      if (i) {
+        const a = el('a', undefined, REPO_URL);
+        a.href = REPO_URL;
+        block.appendChild(a);
+      }
+      if (part) block.append(part);
+    });
+    target.replaceChildren(block);
   }
 
   // A quote, then a small numbered pill linking to where the site shows it, like a reference in a paper
@@ -392,7 +407,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
       await pause(FINISH.shrink);
     }
     if (cited) showCited(body, cited, cutNote);
-    else body.textContent = answer;
+    else showPlain(body, answer);
     reveal(body);
     if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
     answerEl.dataset.kind = kind;

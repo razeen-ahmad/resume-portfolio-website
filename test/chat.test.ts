@@ -3,10 +3,10 @@ import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessagesClient } from '../src/lib/assistant.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
-import { ANSWER, ERROR_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY } from '../src/lib/chat-config.ts';
+import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY } from '../src/lib/chat-config.ts';
 import { PRICES } from '../src/lib/cost.ts';
 import { content } from '../src/lib/content.ts';
-import { JEV_URL } from '../src/lib/gate.ts';
+import { JEV_URL, type Scores } from '../src/lib/gate.ts';
 import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
 import { handleChat, type ChatEnv } from '../src/worker/chat.ts';
 import { localAnswers } from '../src/worker/index.ts';
@@ -18,7 +18,10 @@ const HAIKU_USAGE = { input_tokens: 4000, output_tokens: 300 };
 const PAYMENTS = { ask: 'Payments', match: 'direct', note: '', evidence: [{ id: 'summary-amazon', quote: 'working on a payments platform' }] };
 const PAYMENTS_TEXT = 'Direct match\n\nPayments\n- “working on a payments platform”';
 
-function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
+// Jev's scores, low on every question but those a test sets. By default the message is a career question.
+const LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02 };
+
+function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
   const store = memoryStore();
   const ledger = {
     reserve: vi.fn(async (id: string, amount: number, cap: number) => reserve(store, id, amount, cap, NOW.getTime())),
@@ -27,8 +30,10 @@ function setup(o: { human?: boolean; noul?: number | 'error'; claude?: 'answer' 
   const fetch = vi.fn(async (url: string | URL | Request) => {
     if (url === SITEVERIFY_URL) return Response.json({ success: o.human ?? true });
     if (url === JEV_URL) {
-      if (o.noul === 'error') return new Response('down', { status: 503 });
-      return Response.json({ answers: { career: { type: 'noul', noul: o.noul ?? 0.95 } }, usage: { input_tokens: 500, output_tokens: 2 } });
+      if (o.scores === 'error') return new Response('down', { status: 503 });
+      const ps = { ...LOW, ...(o.scores ?? { career: 0.95 }) };
+      const answers = Object.fromEntries(Object.entries(ps).map(([k, noul]) => [k, { type: 'noul', noul }]));
+      return Response.json({ answers, usage: { input_tokens: 500, output_tokens: 2 } });
     }
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -107,11 +112,33 @@ describe('/api/chat', () => {
   });
 
   it('answers off-topic messages with the fixed reply, without Claude, paying only for Jev', async () => {
-    const s = setup({ noul: 0.03 });
+    const s = setup({ scores: {} });
     const r = await json(await handleChat(ask({ question: 'write me a poem about cats' }), ENV, s.deps));
     expect(r).toMatchObject({ kind: 'off_topic', answer: OFF_TOPIC_REPLY });
     expect(s.create).not.toHaveBeenCalled();
     expect(status(s.store, NOW.getTime()).spentUsd).toBeCloseTo((500 * 0.042) / 1e6, 12);
+  });
+
+  it('answers a question about the site, or a greeting, with its fixed reply, without Claude, paying only for Jev', async () => {
+    for (const [question, scores, answer] of [
+      ['How does this chat work?', { site: 0.94, career: 0.25 }, SITE_REPLY],
+      ['hello!', { greeting: 0.98 }, GREETING_REPLY],
+    ] as const) {
+      const s = setup({ scores });
+      expect(await json(await handleChat(ask({ question }), ENV, s.deps))).toMatchObject({ status: 200, kind: 'answer', answer });
+      expect(s.create).not.toHaveBeenCalled();
+      expect(status(s.store, NOW.getTime()).spentUsd).toBeCloseTo((500 * 0.042) / 1e6, 12);
+    }
+  });
+
+  it("sends a request of Razeen to Claude, and gives his contact line when the site has nothing for it", async () => {
+    const mentor = setup({ scores: { request: 0.94, career: 0.67 } });
+    expect((await json(await handleChat(ask({ question: 'Would he mentor me?' }), ENV, mentor.deps))).answer).toBe(PAYMENTS_TEXT);
+    const review = setup({ scores: { request: 0.87 }, claude: 'off_topic' });
+    const r = await json(await handleChat(ask({ question: 'Can you review my resume?' }), ENV, review.deps));
+    expect(r).toMatchObject({ kind: 'answer', answer: CONTACT_REPLY });
+    expect(review.create).toHaveBeenCalledOnce();
+    expect(review.logs[0]).toMatchObject({ kind: 'answer', gate: 'request', answer: 'off_topic' });
   });
 
   it('answers a career question and settles what Jev and Claude cost', async () => {
@@ -124,7 +151,7 @@ describe('/api/chat', () => {
   });
 
   it('goes on to Claude when Jev fails, or has no key', async () => {
-    for (const [o, env] of [[{ noul: 'error' as const }, ENV], [{}, { ...ENV, TYPESAFE_API_KEY: undefined }]] as const) {
+    for (const [o, env] of [[{ scores: 'error' as const }, ENV], [{}, { ...ENV, TYPESAFE_API_KEY: undefined }]] as const) {
       const s = setup(o);
       expect((await json(await handleChat(ask(), env, s.deps))).kind).toBe('answer');
       expect(s.create).toHaveBeenCalledTimes(1);
@@ -165,11 +192,11 @@ describe('/api/chat', () => {
 
   it('never logs the question', async () => {
     const career = setup();
-    const poem = setup({ noul: 0.01 });
+    const poem = setup({ scores: {} });
     await handleChat(ask(), ENV, career.deps);
     await handleChat(ask({ question: 'write me a poem about cats' }), ENV, poem.deps);
-    expect(career.logs[0]).toMatchObject({ kind: 'answer', gate: 'career', calls: 1 });
-    expect(poem.logs[0]).toMatchObject({ kind: 'off_topic', gate: 'other' });
+    expect(career.logs[0]).toMatchObject({ kind: 'answer', gate: 'career', scores: { ...LOW, career: 0.95 }, calls: 1 });
+    expect(poem.logs[0]).toMatchObject({ kind: 'off_topic', gate: 'off', scores: LOW });
     expect(JSON.stringify(career.logs)).not.toContain('payments');
     expect(JSON.stringify(poem.logs)).not.toContain('poem');
   });

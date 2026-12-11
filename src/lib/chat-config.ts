@@ -1,5 +1,7 @@
 // The site chat's fixed settings and wording, in one place. The Worker, the /ask page and the tests
 // all read them from here.
+import { REPO_URL } from './config.ts';
+
 export const EMAIL = 'hello@razeenahmad.com';
 
 /** Razeen's words (2026-12-07). Claude is told to reply with exactly this too, so the page can tell it apart. */
@@ -12,6 +14,17 @@ export const PAUSED_REPLY = `The chat is paused for now. You can still email me 
 export const NOT_HUMAN_REPLY = "Couldn't confirm you're not a bot. Reload the page and try again.";
 export const ERROR_REPLY = `Something went wrong answering that. Try again, or email me at ${EMAIL}.`;
 export const INCOMPLETE_REPLY = "I couldn't finish that answer within my limits. Try a narrower question.";
+// The fixed replies for messages Jev's check finds are about the site or a greeting (src/lib/gate.ts), instead of
+// asking Claude: free, and to be revisited with usage data. Razeen's words, 2026-12-11.
+export const SITE_REPLY =
+  "This chat works by referencing Razeen's resume and other career/project data hosted on this website! Every response " +
+  `links back to the specific resume lines that back it up. You can take a look at the GitHub repo for more of the technical details: ${REPO_URL}`;
+export const GREETING_REPLY =
+  "Hey! We're glad you're here to check out Razeen's website :) Feel free to ask any specific questions about Razeen or his " +
+  'career. Or just look around!';
+// Razeen's line for reaching him (2026-12-08). Also the whole reply to a request of him that the site has nothing on,
+// such as reviewing a visitor's résumé (2026-12-11).
+export const CONTACT_REPLY = `You can always reach Razeen at ${EMAIL}.`;
 // What the page shows while an answer is written, and when it changes: what is happening, never how long it will
 // take (Razeen approved, 2026-12-10: the timings only pace the progress bar).
 export const WAIT = {
@@ -57,8 +70,7 @@ export const SHOW_LESS = 'Show less';
 export const MORE_OFFER = 'Show more for the full details on the rest.';
 // For what the site doesn't cover, an answer says so and points to his email instead of guessing (Razeen's
 // wording, 2026-12-08). `things` names what was asked, as "visa sponsorship" or "Kafka or Go".
-export const notOnSite = (things: string) =>
-  `There doesn't seem to be anything on the website about ${things}. You can always reach Razeen at ${EMAIL}.`;
+export const notOnSite = (things: string) => `There doesn't seem to be anything on the website about ${things}. ${CONTACT_REPLY}`;
 // When the chat's limits end its lookups early, what it found nothing for may not have been checked, so it is said
 // that way rather than called missing from the site, with a button for each that asks about it (Razeen's wording,
 // 2026-12-10, his pick of the button's question, and his OK on the wording for several things).

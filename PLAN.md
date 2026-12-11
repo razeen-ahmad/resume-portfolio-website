@@ -106,6 +106,16 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.
       Next slice: per-visitor limits (deferred 2026-12-07). Follow-ups: ask TypeSafe in writing about retention and
       marketing use; an eval backend that asks the chatbot itself, so the `chatbot_only` rules can grade it
+- [ ] Kinds of message (2026-12-11): the topic check let through only 45 of 63 on-topic messages, and no bare job
+      posting. Six rounds of wording later (Razeen's goal: every on-topic message at 0.5 or more), Jev answers five questions
+      per message (career, job posting, this site, a request of Razeen, a greeting) and the highest score at or above 0.5
+      picks the kind. On 155 messages three times each, every career question and posting scored 0.72 or more and 464 of
+      465 got their kind. Razeen's calls: career questions, postings and requests go to Claude, and a request it finds
+      nothing for gets his contact line; site questions and greetings get his fixed replies (the site one links the
+      GitHub repo), revisited once the logs show how often each comes up. Each log line records the kind and the five
+      scores, never the text. By-hand piece: `route()` in `src/lib/gate.ts`, specced in `test/gate.test.ts`. Razeen's
+      fixed-order version passed 26 of 28 tests, which showed that no order passes every close call; Claude wrote the
+      highest-score loop at his request
 - [ ] Cited answers (in progress; citations agreed 2026-12-06, job-fit option B 2026-12-06, shape decided 2026-12-07).
       Razeen's rule (2026-12-07): the chat gives accurate, cited information; narrative and extrapolation come from him,
       not generated per answer, so a list of quotes is an acceptable answer. Covers every answer, not only job postings.
