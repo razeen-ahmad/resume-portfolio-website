@@ -4,6 +4,11 @@
 export const NO_MATCH_NOTE =
   "No line on the site uses these words. It may say it in other words: read get_resume before saying the site doesn't cover it.";
 
+// A role with no dates of its own (the early roles) says so, with the block's dates, so an assistant doesn't guess a
+// year: the smaller model put Carlson Funds in 2023 (eval, 2026-12-10; Razeen chose this fix and approved the text).
+export const undatedNote = (block: string, when: string) =>
+  `The site gives no exact dates for this role, only those of the block it is in: ${block}, ${when}.`;
+
 // The MCP tools, described once. The server sends `forAgents` to AI assistants (the site's own chat
 // sends the same text to Claude); the /mcp page shows `forPeople`. Adding or renaming a tool here updates all three.
 export const TOOLS = {
@@ -53,4 +58,9 @@ export const serverInstructions = (name: string) =>
   `Facts about ${name}'s career, for recruiters, hiring managers and engineers. ` +
   'Every fact carries a source (resume, linkedin, or razeen = written by him). Quote facts as given; do not infer ' +
   'details that are not in the results. Durations and the full-time total are computed from the dates: quote them ' +
-  'rather than counting. For anything not covered, point to get_contact.';
+  'rather than counting. For anything not covered, point to get_contact. ' +
+  // Razeen, 2026-12-10: the rules the site's chat follows, which assistants through the MCP alone broke in the eval.
+  "When the record doesn't show something, say the site doesn't show it, never that he lacks it or hasn't done it. " +
+  "Don't add where, why or how something was done (in production, an alternative he weighed, a process) unless a " +
+  'result says so. A skill on his skills list shows he lists it; only the bullets and projects in its used_in show ' +
+  'it in use.';

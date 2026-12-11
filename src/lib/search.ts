@@ -2,8 +2,10 @@
 // chatbot (to pull facts for the LLM to cite).
 import type { Content } from './schema.ts';
 import { stemmer } from 'stemmer';
+import { period } from './dates.ts';
 import { allProjects, allRoles, projectText, roleDuration, roleLabel } from './lookups.ts';
 import { skillsWithEvidence } from './skills.ts';
+import { undatedNote } from './tools.ts';
 
 export interface Ranked<T> {
   item: T;
@@ -46,9 +48,10 @@ export function rank<T>(query: string, items: T[], text: (item: T) => string): R
 // role's dates and how long the role lasted, counted to `now` if it continues; a skill carries where
 // it's used (src/lib/skills.ts).
 export function searchExperience(c: Content, query: string, now = new Date()) {
-  const highlights = allRoles(c).flatMap(({ role }) =>
-    role.highlights.map((h) => ({ role: roleLabel(role), role_id: role.id, role_type: role.type, period: role.period, duration: roleDuration(role, now), ...h })),
-  );
+  const highlights = allRoles(c).flatMap(({ chapter, role }) => {
+    const dates = !role.period && chapter.period ? { dates: undatedNote(chapter.title, period(chapter.period)) } : {};
+    return role.highlights.map((h) => ({ role: roleLabel(role), role_id: role.id, role_type: role.type, period: role.period, duration: roleDuration(role, now), ...dates, ...h }));
+  });
   const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
   const skills = skillsWithEvidence(c);
 

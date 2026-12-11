@@ -4,12 +4,12 @@
 import { z } from 'zod';
 import { FIELD_IDS, FULL_TIME_ID } from './blocks.ts';
 import { SITE_URL } from './config.ts';
-import { monthOf } from './dates.ts';
+import { monthOf, period } from './dates.ts';
 import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from './lookups.ts';
 import type { Content, Role } from './schema.ts';
 import { searchExperience } from './search.ts';
 import { SKILLS_NOTE, skillsView } from './skills.ts';
-import { NO_MATCH_NOTE, type ToolName } from './tools.ts';
+import { NO_MATCH_NOTE, undatedNote, type ToolName } from './tools.ts';
 
 /** Each tool's inputs, as Zod shapes (the form the MCP SDK takes). Tools not listed take none. */
 export const TOOL_INPUTS = {
@@ -80,7 +80,7 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
               period: ch.period ?? dates?.period,
               duration: dates?.duration,
               ...(ch.summary ? { summary: ch.summary } : {}),
-              roles: ch.roles.map((r) => roleSummary(r, now)),
+              roles: ch.roles.map((r) => ({ ...roleSummary(r, now), ...(!r.period && ch.period ? { dates: undatedNote(ch.title, period(ch.period)) } : {}) })),
             };
           }),
           education: c.profile.education,

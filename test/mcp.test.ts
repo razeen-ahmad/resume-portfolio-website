@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { handleMcp } from '../src/worker/mcp.ts';
 import { route } from '../src/worker/index.ts';
-import { NO_MATCH_NOTE, TOOLS } from '../src/lib/tools.ts';
+import { NO_MATCH_NOTE, TOOLS, undatedNote } from '../src/lib/tools.ts';
 
 const content = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
 const NOW = new Date('2026-12-06T12:00:00Z');
@@ -96,6 +96,14 @@ describe('MCP server', () => {
     for (const h of data.highlights) expect(['resume', 'linkedin', 'razeen']).toContain(h.source);
     expect((await call('find_experience', { query: 'load testing' })).data.projects[0].id).toBe('stress-testing');
     expect(data.next).toBeUndefined();
+  });
+  it('gives a role with no dates of its own the dates of its block, saying so, so no year is guessed', async () => {
+    const early = (await call('get_resume')).data.experience.find((e: any) => e.id === 'early');
+    for (const r of early.roles) expect(r.dates).toBe(undatedNote('Early experience', '2020 – 2022'));
+    const dated = (await call('get_resume')).data.experience[0].roles[0];
+    expect(dated.dates).toBeUndefined();
+    const [h] = (await call('find_experience', { query: 'trading strategies' })).data.highlights;
+    expect(h).toMatchObject({ role_id: 'carlson-funds', dates: undatedNote('Early experience', '2020 – 2022') });
   });
   it('find_experience says to read the résumé when no line uses the words, since it may say them differently', async () => {
     const { data } = await call('find_experience', { query: 'cost tradeoff' });
