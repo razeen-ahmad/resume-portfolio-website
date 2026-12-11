@@ -21,7 +21,7 @@ roles: undecided, not named. Long-term direction: technical/AI PM.
 | Phase | Scope | Done when |
 |---|---|---|
 | **v1: static + signal** ✅ live 2026-12-05 | Home, résumé page + PDF, contact, privacy, read-only MCP (timeline page dropped; revisit with real usage) | Live on the domain; MCP connects from Claude: done |
-| **v2: ask** | First: project entries, eventually one for every résumé bullet: a full write-up for the flagship work, a short one (context, what I did, result) for the rest. Amazon agent work first. Razeen supplies the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval sits behind a switch: whole record in the prompt vs. RAG, compared by the eval set (accuracy, cost, latency), default set by the result. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
+| **v2: ask** | First: project entries, eventually one for every résumé bullet: a full write-up for the flagship work, a short one (context, what I did, result) for the rest. Amazon agent work first. Razeen supplies the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval goes through the MCP, for the chat too (2026-12-10: no switch around it); RAG behind find_experience when the eval set (accuracy, cost, latency) says so. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
 | **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
 | **later** | Demo video or talk; posts as I write them | |
 
@@ -144,6 +144,13 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         checked by the same code and reviewed by him, with some variety so they aren't static. Saved answers for repeated
         typed questions are the eventual goal; they mean storing something derived from each question, so they wait for
         the question-logging decision and a privacy page change. Prompt caching is on since 2026-12-10.
+      - Retrieval (Razeen, 2026-12-10): the chat stays a pure MCP client, so it keeps testing the MCP; it adds only
+        what the MCP shouldn't (checked quotes, layout, the wait, budget, bot check). The keyword search can't find a
+        line that uses other words ("cost tradeoff" missed "$0.10/month" in the eval), so an empty find_experience now
+        says to read get_resume, for every assistant. If misses continue, the MCP serves the whole résumé as a
+        resource (about 5,700 tokens today) for the chat to load, still through the MCP; no switch around it, no tags.
+        Next: search by meaning (RAG) behind find_experience, chosen by the eval. An embedding service would see every
+        question, so the privacy page changes first. The home page's backlog says RAG is being looked into.
 - [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
       Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
       counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and
