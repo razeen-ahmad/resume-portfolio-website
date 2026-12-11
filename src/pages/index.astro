@@ -3,6 +3,15 @@ import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { FIELD_IDS } from '../lib/blocks.ts';
 const p = content.profile;
+// What's built and what's next, about the site rather than his career, so it lives here, not in content/
+// (Razeen, 2026-12-10). One line each, no dates; done items show checked and crossed out.
+const backlog = [
+  { text: 'Answers that show where each claim comes from in my résumé or work portfolio.', done: true },
+  { text: 'A set of evals that tests the answers.', done: true },
+  { text: 'Write-ups for the projects behind my résumé.', done: false },
+  { text: 'Search by meaning (RAG), so answers find related work even when it uses different words.', done: false },
+  { text: 'Self-improving loops, where how people use the site shapes what gets added next.', done: false },
+];
 ---
 <Base>
   <section class="hero">
@@ -31,14 +40,13 @@ const p = content.profile;
       <li><a href="/ask/">Ask the chat</a> on this site.</li>
     </ul>
     <h3 class="sub">What’s next</h3>
-    <ul>
-      <li>Write-ups for the projects behind my résumé.</li>
-      <li>Answers that show where each claim comes from in my résumé or work portfolio.</li>
-      <li>I test the answers with a set of evals.</li>
-      <li>
-        I’m exploring self-improving loops, where how people use the site shapes what gets added next. None of that
-        is running yet.
-      </li>
+    <ul class="backlog">
+      {backlog.map(({ text, done }) => (
+        <li class={done ? 'done' : undefined}>
+          <span class="mark" aria-hidden="true">{done ? '✓' : ''}</span>
+          <span>{done && <span class="visually-hidden">Done: </span>}<span class="text">{text}</span></span>
+        </li>
+      ))}
     </ul>
   </section>
 

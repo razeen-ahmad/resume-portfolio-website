@@ -51,6 +51,13 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .tools dt, .skills dt { font-weight: 600; margin-top: .5rem; }
 .tools dd, .skills dd { margin-left: 0; }
 .plain { list-style: none; padding: 0; } .plain li { margin-bottom: .75rem; }
+/* The home page's backlog: an empty box for what's next, a check and crossed-out text for what's done. */
+.backlog { list-style: none; padding: 0; }
+.backlog li { display: flex; gap: .6rem; align-items: baseline; margin-bottom: .4rem; }
+.backlog .mark { flex: none; width: .95em; height: .95em; border: 1.5px solid var(--line); border-radius: 3px;
+  display: inline-grid; place-items: center; font-size: .8em; line-height: 1; transform: translateY(.1em); }
+.backlog .done .mark { border-color: var(--accent); color: var(--accent); }
+.backlog .done .text { text-decoration: line-through; color: var(--muted); }
 .resume ul { margin: .25rem 0 1rem; }
 
 @media print {
