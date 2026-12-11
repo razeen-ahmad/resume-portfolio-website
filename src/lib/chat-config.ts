@@ -23,8 +23,8 @@ export const SITE_REPLY =
 export const GREETING_REPLY =
   "Hey! We're glad you're here to check out Razeen's website :) Feel free to ask any specific questions about Razeen or his " +
   'career. Or just look around!';
-// Razeen asked for a short reply to thanks (2026-12-11). Claude's draft, after his greeting; waiting on his OK.
-export const THANKS_REPLY = "You're welcome! Feel free to ask anything else about Razeen or his career. Or just look around!";
+// Razeen's pick for thanks, 2026-12-11.
+export const THANKS_REPLY = 'Happy to help!';
 // Razeen's line for reaching him (2026-12-08). Also the whole reply to a request of him that the site has nothing on,
 // such as reviewing a visitor's résumé (2026-12-11).
 export const CONTACT_REPLY = `You can always reach Razeen at ${EMAIL}.`;
