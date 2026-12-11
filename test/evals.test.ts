@@ -88,6 +88,12 @@ describe('judge', () => {
     expect(quoteInAnswer("It doesn't say which models - or frameworks", answer)).toBe(true);
     expect(quoteInAnswer('His record lists ... which models', answer)).toBe(true);
   });
+  it('ignores quote marks the judge adds or leaves out', () => {
+    const quoted = '- “AWS CloudTrail monitoring which achieved organization-wide adoption for $0.10/month” (Amazon)';
+    expect(quoteInAnswer('“achieved organization-wide adoption for $0.10/month”', quoted)).toBe(true);
+    expect(quoteInAnswer('AWS CloudTrail monitoring which achieved', quoted)).toBe(true);
+    expect(quoteInAnswer('“achieved organization-wide adoption for $1/month”', quoted)).toBe(false);
+  });
   it('reject quotes that are not there, or out of order', () => {
     expect(quoteInAnswer('three agent systems', answer)).toBe(false);
     expect(quoteInAnswer('which models ... His record lists', answer)).toBe(false);

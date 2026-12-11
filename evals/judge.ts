@@ -114,11 +114,15 @@ const flatten = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** True if the quote appears in the answer, ignoring case, markdown and spacing. "..." may join excerpts, which must appear in order. */
+/**
+ * True if the quote appears in the answer, ignoring case, markdown, spacing and double quote marks (a judge may open a
+ * quote mark partway through a quoted line: Razeen, 2026-12-10). "..." may join excerpts, which must appear in order.
+ */
 export function quoteInAnswer(quote: string, answer: string): boolean {
-  const text = flatten(answer);
+  const bare = (s: string) => flatten(s).replace(/"/g, '').replace(/\s+/g, ' ').trim();
+  const text = bare(answer);
   let from = 0;
-  for (const part of quote.split(/\.\.\.|…/).map(flatten).filter(Boolean)) {
+  for (const part of quote.split(/\.\.\.|…/).map(bare).filter(Boolean)) {
     const at = text.indexOf(part, from);
     if (at < 0) return false;
     from = at + part.length;
