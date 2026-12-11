@@ -154,7 +154,8 @@ export function checkLead(lead: string, sources: string[], allowed: string[] = [
 // Blocks that say what was asked, word for word: the evidence for something the model found nothing for, or whose
 // quotes all failed. Not the site search, whose stems would count "production" as "product". Facts are left out;
 // they're dates, not what he did. A one-word ask is looked for only in lists of names (skills, degrees), since in a
-// sentence it is often an ordinary word: "Next" (Next.js) would match "the next source" (Razeen, 2026-12-10).
+// sentence it is often an ordinary word: "Next" (Next.js) would match "the next source", a review finding Razeen marked
+// real (2026-12-10).
 function search(all: Block[], ask: string): Quote[] {
   const w = words(ask);
   const where = (b: Block) => (w.length > 1 ? b.kind !== 'fact' : b.kind === 'skills' || b.kind === 'list');
