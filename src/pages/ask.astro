@@ -31,6 +31,7 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
   import { FIRST_DETAIL, MORE_STEP, parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
+  import { CHECK_PATH, CHECK_VIEWBOX } from '../lib/check-mark.ts';
   import { SITE_URL } from '../lib/config.ts';
   import { answerMs, progressAt } from '../lib/progress.ts';
 
@@ -295,10 +296,10 @@ import { EARLY_VERSION_NOTE, LIMITS } from '../lib/chat-config.ts';
   // The check the bar turns into: drawn as a stroke, with nothing to read (the answer itself is announced).
   function checkMark() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('viewBox', CHECK_VIEWBOX);
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M4.2 8.4 7 11.2 11.8 5.4');
+    path.setAttribute('d', CHECK_PATH);
     path.setAttribute('pathLength', '1');
     svg.appendChild(path);
     return svg;

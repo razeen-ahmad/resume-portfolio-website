@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { FIELD_IDS } from '../lib/blocks.ts';
+import { CHECK_PATH, CHECK_VIEWBOX } from '../lib/check-mark.ts';
 const p = content.profile;
 // What's built and what's next, about the site rather than his career, so it lives here, not in content/
 // (Razeen, 2026-12-10). One line each, no dates; done items show checked and crossed out.
@@ -43,7 +44,7 @@ const backlog = [
     <ul class="backlog">
       {backlog.map(({ text, done }) => (
         <li class={done ? 'done' : undefined}>
-          <span class="mark" aria-hidden="true">{done ? '✓' : ''}</span>
+          <span class="mark" aria-hidden="true">{done && <svg viewBox={CHECK_VIEWBOX}><path d={CHECK_PATH} /></svg>}</span>
           <span>{done && <span class="visually-hidden">Done: </span>}<span class="text">{text}</span></span>
         </li>
       ))}
