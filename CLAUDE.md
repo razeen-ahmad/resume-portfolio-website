@@ -20,8 +20,7 @@ See PLAN.md for the thesis, phases and open items.
   and where it's used), `search.ts`, `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
   page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
   and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat), `blocks.ts` (every
-  citable block: its id, text and link; ids are written in the content files and never change once public), `check-mark.ts` (the check mark's
-  shape, for the chat's finish and the home page's backlog).
+  citable block: its id, text and link; ids are written in the content files and never change once public).
 - The chat (`/ask` → `POST /api/chat`, handled by `src/worker/chat.ts`): `chat-config.ts` (its wording, limits and
   model caps), `chat-request.ts` (what a request may hold), `turnstile.ts` (bot check), `budget.ts` (the spending
   cap's rules; the ledger itself is the `ChatBudget` Durable Object in `src/worker/budget.ts`), `gate.ts` (Jev's topic

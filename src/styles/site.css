@@ -51,15 +51,12 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .tools dt, .skills dt { font-weight: 600; margin-top: .5rem; }
 .tools dd, .skills dd { margin-left: 0; }
 .plain { list-style: none; padding: 0; } .plain li { margin-bottom: .75rem; }
-/* The home page's backlog: an empty box for what's next; for what's done, a filled box with the chat's check, and
-   crossed-out text. The box is centered on the first line (line height 1.6), so long items wrap under the text. */
+/* The home page's backlog, marked like a markdown task list in the headings' font: [ ] for what's next, [X] and
+   crossed-out text for what's done (Razeen, 2026-12-10). A capital X: a lowercase x sits low between the brackets,
+   which monospace fonts draw around the capitals. Long items wrap under the text, not the mark. */
 .backlog { list-style: none; padding: 0; }
-.backlog li { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .4rem; }
-.backlog .mark { flex: none; box-sizing: border-box; width: 1rem; height: 1rem; margin-top: calc((1.6em - 1rem) / 2);
-  border: 1.5px solid var(--line); border-radius: 4px; }
-.backlog .mark svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--bg); stroke-width: 2.4;
-  stroke-linecap: round; stroke-linejoin: round; }
-.backlog .done .mark { border: none; background: var(--accent); }
+.backlog li { display: flex; gap: .6rem; align-items: baseline; margin-bottom: .4rem; }
+.backlog .mark { flex: none; font-family: var(--mono); color: var(--muted); white-space: pre; }
 .backlog .done .text { text-decoration: line-through; color: var(--muted); }
 .resume ul { margin: .25rem 0 1rem; }
 
