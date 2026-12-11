@@ -14,14 +14,17 @@ export const PAUSED_REPLY = `The chat is paused for now. You can still email me 
 export const NOT_HUMAN_REPLY = "Couldn't confirm you're not a bot. Reload the page and try again.";
 export const ERROR_REPLY = `Something went wrong answering that. Try again, or email me at ${EMAIL}.`;
 export const INCOMPLETE_REPLY = "I couldn't finish that answer within my limits. Try a narrower question.";
-// The fixed replies for messages Jev's check finds are about the site or a greeting (src/lib/gate.ts), instead of
-// asking Claude: free, and to be revisited with usage data. Razeen's words, 2026-12-11.
+// The fixed replies for messages Jev's check finds are about the site, a greeting or thanks (src/lib/gate.ts), instead
+// of asking Claude: only Jev's check is paid for, and they're to be revisited with usage data. Razeen's words for the
+// site and the greeting, 2026-12-11 ("Its answers" was "Every response", which answers that find nothing don't do).
 export const SITE_REPLY =
-  "This chat works by referencing Razeen's resume and other career/project data hosted on this website! Every response " +
-  `links back to the specific resume lines that back it up. You can take a look at the GitHub repo for more of the technical details: ${REPO_URL}`;
+  "This chat works by referencing Razeen's resume and other career/project data hosted on this website! Its answers " +
+  `link back to the specific resume lines that back them up. You can take a look at the GitHub repo for more of the technical details: ${REPO_URL}`;
 export const GREETING_REPLY =
   "Hey! We're glad you're here to check out Razeen's website :) Feel free to ask any specific questions about Razeen or his " +
   'career. Or just look around!';
+// Razeen asked for a short reply to thanks (2026-12-11). Claude's draft, after his greeting; waiting on his OK.
+export const THANKS_REPLY = "You're welcome! Feel free to ask anything else about Razeen or his career. Or just look around!";
 // Razeen's line for reaching him (2026-12-08). Also the whole reply to a request of him that the site has nothing on,
 // such as reviewing a visitor's résumé (2026-12-11).
 export const CONTACT_REPLY = `You can always reach Razeen at ${EMAIL}.`;

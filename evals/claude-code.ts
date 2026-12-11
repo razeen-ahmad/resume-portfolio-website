@@ -26,8 +26,10 @@ export type CliEvent = { type: string; subtype?: string } & Record<string, any>;
 let folder: string | undefined;
 const emptyFolder = () => (folder ??= mkdtempSync(join(tmpdir(), 'razeen-eval-')));
 
-// A nested session (when run from inside Claude Code) would otherwise inherit the parent's session settings.
-const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$)/.test(k)));
+// A nested session (when run from inside Claude Code) would otherwise inherit the parent's session settings, and an
+// Anthropic API key in the environment would move Claude Code from the subscription onto the API, billed.
+export const cleanEnv = () =>
+  Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$|ANTHROPIC_API_KEY$)/.test(k)));
 
 function runClaude(args: string[], stdin: string, timeoutMs: number, env: Record<string, string> = {}): Promise<CliEvent[]> {
   const base = ['-p', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '', '--output-format', 'stream-json', '--verbose'];

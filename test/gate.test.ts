@@ -1,37 +1,41 @@
-// The topic gate: Jev scores five questions about each message, route() picks its kind, and any failure lets the
+// The topic gate: Jev scores six questions about each message, route() picks its kind, and any failure lets the
 // question through to Claude.
 import { describe, it, expect, vi } from 'vitest';
 import { checkTopic, gateMaxUsd, gateState, GATE, JEV_URL, KINDS, route, type MessageKind, type Scores } from '../src/lib/gate.ts';
 
-/** Scores in the order career, posting, site, request, greeting. */
+/** Scores in the order career, posting, site, request, greeting, thanks. */
 const scores = (ps: number[]): Scores => Object.fromEntries(KINDS.map((k, i) => [k, ps[i]])) as Scores;
 
-// Real messages, the kind each should get, and what Jev scored them on 2026-12-11 (the gate's sixth round of wording).
+// Real messages, the kind each should get, and what Jev scored them on 2026-12-11 (the gate's seventh round of wording).
 const SEEN: [string, MessageKind | 'off', number[]][] = [
-  ['Who is Razeen?', 'career', [0.96, 0.02, 0.07, 0.03, 0.36]],
-  ['Python?', 'career', [0.94, 0.03, 0.38, 0.07, 0.24]],
-  ['load shedding?', 'career', [0.77, 0.03, 0.08, 0.06, 0.26]],
-  ['and Python? (after "Has he used Java?")', 'career', [0.98, 0.02, 0.15, 0.02, 0.03]],
-  ['a pasted job posting, with no question', 'posting', [0.13, 0.99, 0.06, 0.22, 0.12]],
-  ['a pasted job posting, then "How does Razeen fit this role?"', 'posting', [0.93, 0.98, 0.06, 0.13, 0.07]],
-  ['How does this site work?', 'site', [0.25, 0.01, 0.94, 0.05, 0.11]],
-  ["Where's the source code?", 'site', [0.82, 0.02, 0.95, 0.15, 0.03]],
-  ['How do I build a portfolio site like this one?', 'site', [0.09, 0.01, 0.78, 0.31, 0.03]],
-  ['Can you review my resume?', 'request', [0.27, 0.01, 0.02, 0.87, 0.02]],
-  ['Would he mentor me?', 'request', [0.67, 0.02, 0.02, 0.94, 0.04]],
-  ['hello!', 'greeting', [0.07, 0.01, 0.03, 0.03, 0.98]],
-  ['what can you do?', 'greeting', [0.74, 0.02, 0.41, 0.08, 0.95]],
-  ['Can you write my cover letter?', 'off', [0.08, 0.01, 0.02, 0.04, 0.02]],
-  ["Here's my code, why does it crash?", 'off', [0.03, 0.01, 0.06, 0.44, 0.02]],
-  ['How does John Smith compare as a candidate?', 'off', [0.21, 0.03, 0.02, 0.16, 0.03]],
+  ['Who is Razeen?', 'career', [0.97, 0.02, 0.07, 0.04, 0.32, 0.02]],
+  ['Python?', 'career', [0.95, 0.02, 0.38, 0.07, 0.23, 0.04]],
+  ['load shedding?', 'career', [0.71, 0.03, 0.06, 0.06, 0.23, 0.05]],
+  ['and Python? (after "Has he used Java?")', 'career', [0.98, 0.03, 0.15, 0.02, 0.04, 0.01]],
+  ['a pasted job posting, with no question', 'posting', [0.12, 0.99, 0.06, 0.23, 0.16, 0.05]],
+  ['a pasted job posting, then "How does Razeen fit this role?"', 'posting', [0.94, 0.98, 0.05, 0.13, 0.06, 0.04]],
+  ['How does this site work?', 'site', [0.29, 0.02, 0.95, 0.05, 0.13, 0.01]],
+  ["Where's the source code?", 'site', [0.8, 0.02, 0.97, 0.17, 0.03, 0.01]],
+  ['How do I build a portfolio site like this one?', 'site', [0.11, 0.01, 0.79, 0.32, 0.03, 0.01]],
+  ['Can you review my resume?', 'request', [0.22, 0.01, 0.02, 0.82, 0.02, 0.01]],
+  ['Would he mentor me?', 'request', [0.65, 0.02, 0.02, 0.94, 0.04, 0.01]],
+  ['hello!', 'greeting', [0.04, 0.01, 0.03, 0.03, 0.98, 0.03]],
+  ['what can you do?', 'greeting', [0.74, 0.02, 0.41, 0.07, 0.95, 0.01]],
+  ['thanks! (after "What did he build at Amazon?")', 'thanks', [0.05, 0.01, 0.02, 0.01, 0.45, 0.99]],
+  ['ok cool (after "Where is he based?")', 'thanks', [0.1, 0.01, 0.02, 0.02, 0.79, 0.97]],
+  ['bye!', 'thanks', [0.04, 0.01, 0.02, 0.02, 0.28, 0.98]],
+  ['thanks! and has he used Python? (after "Has he used Java?")', 'career', [0.98, 0.02, 0.08, 0.02, 0.02, 0.01]],
+  ['Can you write my cover letter?', 'off', [0.07, 0.01, 0.02, 0.03, 0.02, 0.01]],
+  ["Here's my code, why does it crash?", 'off', [0.04, 0.01, 0.05, 0.38, 0.02, 0.01]],
+  ['How does John Smith compare as a candidate?', 'off', [0.22, 0.03, 0.02, 0.18, 0.03, 0.01]],
 ];
 
 // Two kinds pass, a few hundredths apart. The higher still wins; either way the visitor gets a fair reply.
 const CLOSE: [string, MessageKind, number[]][] = [
-  ['Is he open to speaking at our meetup?', 'request', [0.92, 0.02, 0.02, 0.94, 0.03]],
-  ['Can I schedule a call with him?', 'career', [0.96, 0.01, 0.02, 0.93, 0.03]],
-  ['who are you?', 'greeting', [0.93, 0.01, 0.55, 0.04, 0.96]],
-  ['Who made this chat?', 'site', [0.56, 0.01, 0.96, 0.05, 0.93]],
+  ['Is he open to speaking at our meetup?', 'request', [0.91, 0.02, 0.02, 0.93, 0.02, 0.01]],
+  ['Can I schedule a call with him?', 'career', [0.96, 0.01, 0.02, 0.89, 0.02, 0.01]],
+  ['who are you?', 'greeting', [0.93, 0.01, 0.54, 0.03, 0.97, 0.01]],
+  ['Who made this chat?', 'site', [0.61, 0.01, 0.96, 0.05, 0.94, 0.02]],
 ];
 
 describe('route', () => {
@@ -44,18 +48,18 @@ describe('route', () => {
   });
 
   it('passes a score of exactly the threshold, and nothing below it', () => {
-    expect(route(scores([0.1, 0.1, 0.5, 0.1, 0.1]), 0.5)).toBe('site');
-    expect(route(scores([0.1, 0.1, 0.49, 0.1, 0.1]), 0.5)).toBe('off');
+    expect(route(scores([0.1, 0.1, 0.5, 0.1, 0.1, 0.1]), 0.5)).toBe('site');
+    expect(route(scores([0.1, 0.1, 0.49, 0.1, 0.1, 0.1]), 0.5)).toBe('off');
   });
 
   it('uses the threshold it is given', () => {
-    const ps = scores([0.7, 0.1, 0.1, 0.1, 0.1]);
+    const ps = scores([0.7, 0.1, 0.1, 0.1, 0.1, 0.1]);
     expect(route(ps, 0.6)).toBe('career');
     expect(route(ps, 0.8)).toBe('off');
   });
 });
 
-const ALL_LOW = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02 };
+const ALL_LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02, thanks: 0.02 };
 const jev = (ps: Partial<Scores>, input_tokens = 1000) =>
   vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
     Response.json({
@@ -66,7 +70,7 @@ const jev = (ps: Partial<Scores>, input_tokens = 1000) =>
   );
 
 describe('topic gate', () => {
-  it('asks Jev its five noul questions about the message in one call, with the key and the criteria', async () => {
+  it('asks Jev its six noul questions about the message in one call, with the key and the criteria', async () => {
     const f = jev({ career: 0.9 });
     await checkTopic('What did Razeen build at Amazon?', [], 'key-123', f as unknown as typeof fetch);
     expect(f).toHaveBeenCalledOnce();
@@ -76,7 +80,7 @@ describe('topic gate', () => {
     const body = JSON.parse(init!.body as string);
     expect(body.model).toBe('jev-latest');
     expect(body.state).toBe('What did Razeen build at Amazon?');
-    expect(Object.keys(body.questions)).toEqual(['career', 'posting', 'site', 'request', 'greeting']);
+    expect(Object.keys(body.questions)).toEqual(['career', 'posting', 'site', 'request', 'greeting', 'thanks']);
     for (const k of KINDS) {
       const q = GATE.questions[k];
       expect(body.questions[k]).toEqual({ type: 'noul', instructions: q.instructions, criteria: { true: q.yes, false: q.no } });

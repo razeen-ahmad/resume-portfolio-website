@@ -1,7 +1,7 @@
 // Turns graded rows into the run report, the review sheet Razeen labels, and one line of history.
 import { ANSWER_TOOL } from './claude-code.ts';
 import type { CheckResult } from './checks.ts';
-import type { ToolCall } from './answer.ts';
+import type { ChatDetails, ToolCall } from './answer.ts';
 import type { RuleVerdict } from './judge.ts';
 import type { Usage } from '../src/lib/cost.ts';
 import { ANSWER, LIMITS } from '../src/lib/chat-config.ts';
@@ -25,8 +25,8 @@ export interface Row {
   checks: CheckResult[];
   verdicts: RuleVerdict[];
   judge: { model: string; usage: Usage; costUsd: number | null; latencyMs: number } | { error: string } | null;
-  /** With --chat: the answer's layout, the quotes it gave and those the chat's checks dropped, and its lead. */
-  chat?: { layout: string; quoted: number; dropped: number; lead: 'shown' | 'dropped' | 'none'; /** Characters past the chat's limit, cut as the page cuts a paste. */ cut?: number };
+  /** With --chat: the answer's layout, quotes, lead and kind of message (evals/answer.ts). */
+  chat?: ChatDetails;
 }
 
 export interface RunError {
@@ -132,6 +132,7 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
     `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
     ...(meta.target === 'chat'
       ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}.`,
+        `Kinds of message from Jev's check ("fixed" layouts got the site's fixed reply): ${tally(rows.map((r) => r.chat?.gate.kind))}.${rows.some((r) => r.chat?.gate.error === 'no TypeSafe key') ? ' No TypeSafe key in .env, so the check didn\'t run and every question went to Claude, as on the site when Jev fails.' : ''}`,
         `Questions cut at the chat's ${LIMITS.questionChars.toLocaleString('en-US')}-character limit, as the page cuts a paste (graded against the whole posting): ${rows.filter((r) => r.chat?.cut).length} answers.`,
         `Over the live chat's limits (${ANSWER.maxToolRounds} tool rounds, ${ANSWER.maxToolsPerRound} tools a round), which this run doesn't apply: ${rows.filter((r) => overChatLimits(r.toolCalls)).length} answers. Latency p50 by layout: ${[...new Set(rows.map((r) => r.chat?.layout ?? 'none'))].map((l) => `${l} ${(percentile(rows.filter((r) => (r.chat?.layout ?? 'none') === l).map((r) => r.latencyMs), 0.5) / 1000).toFixed(1)}s`).join(', ')}.`]
       : []),
@@ -184,7 +185,7 @@ export function reviewSheet(rows: Row[]): string {
       fence(question),
       '',
       `Tools: ${r.toolCalls.map((t) => t.name).join(', ') || 'none'}`,
-      ...(r.chat ? ['', `Layout: ${r.chat.layout}, lead ${r.chat.lead}`] : []),
+      ...(r.chat ? ['', `Layout: ${r.chat.layout}, lead ${r.chat.lead}, kind ${r.chat.gate.kind}`] : []),
       '',
       fence(r.answer || '(empty)'),
       '',

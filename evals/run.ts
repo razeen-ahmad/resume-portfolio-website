@@ -9,8 +9,9 @@
 //                                         (start it with `npm run preview`; subscription backend only)
 //   npm run eval -- --regrade 2026-12-06T21-15 --reps 1   grade an earlier run's saved answers again with the
 //                                         current cases and grader (calibration: same answers, new grader)
-//   npm run eval -- --chat --mcp-url http://localhost:8787/mcp   ask as the site's chat: its instructions, model
-//                                         and answer format, checked as the chat checks it; grades `chatbot_only` too
+//   npm run eval -- --chat --mcp-url http://localhost:8787/mcp   ask as the site's chat: Jev's check first (with
+//                                         TYPESAFE_API_KEY in .env), then its instructions, model and answer format,
+//                                         checked as the chat checks it; grades `chatbot_only` too
 //
 // Options: --backend, --model, --judge-model, --effort, --reps, --only, --public-only, --concurrency, --mcp-url,
 // --regrade, --chat. Graded rules are each case's `judge` rules, plus its `chatbot_only` rules with --chat.
@@ -31,6 +32,8 @@ import { runChecks, layoutCheck } from './checks.ts';
 import { askAsChat } from './as-chat.ts';
 import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
 import { costUsd } from '../src/lib/cost.ts';
+import { checkTopic } from '../src/lib/gate.ts';
+import { declinedReply, fixedReply } from '../src/lib/routing.ts';
 import { judge, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
 import { historyEntry, reviewSheet, summarize, type Row, type RunError, type RunMeta } from './report.ts';
 
@@ -143,9 +146,23 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   // answer isn't in this text; the judge still grades against the whole posting, as a visitor may expect it covered.
   const asked = c.prompt.slice(0, LIMITS.questionChars);
   const cut = c.prompt.length - asked.length;
+  // Jev's check first, as on the site, so a question the site would answer with a fixed reply is graded on that reply.
+  // Without a TypeSafe key it doesn't run and the question goes to Claude, as on the site when Jev fails.
+  const started = Date.now();
+  const gate = await checkTopic(asked, [], process.env.TYPESAFE_API_KEY);
+  const gateMs = Date.now() - started;
+  const kind = { kind: gate.verdict, ...(gate.scores ? { scores: gate.scores } : {}), ...(gate.error ? { error: gate.error } : {}) };
+  const fixed = fixedReply(gate.verdict);
+  if (fixed) {
+    const none = { input_tokens: 0, output_tokens: 0 };
+    return { text: fixed.text, toolCalls: [], model: 'fixed reply', stopReason: 'end_turn', usage: none, latencyMs: gateMs, costUsd: gate.costUsd, trace: [],
+      chat: { layout: 'fixed', quoted: 0, dropped: 0, lead: 'none', gate: kind, ...(cut ? { cut } : {}) } };
+  }
   const { answer: a, given, finished: f } = await askAsChat(parsedContent, asked, [], o, now);
   const lead = f.leadDropped ? 'dropped' : f.kind === 'answer' && f.cited.lead ? 'shown' : 'none';
-  return { ...a, text: f.kind === 'incomplete' ? INCOMPLETE_REPLY : f.text, chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, ...(cut ? { cut } : {}) } };
+  const text = f.kind === 'incomplete' ? INCOMPLETE_REPLY : f.kind === 'off_topic' ? declinedReply(gate).text : f.text;
+  return { ...a, text, latencyMs: a.latencyMs + gateMs, ...(a.costUsd === undefined ? {} : { costUsd: a.costUsd + gate.costUsd }),
+    chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, gate: kind, ...(cut ? { cut } : {}) } };
 }
 
 async function runOne(c: EvalCase, rep: number) {
@@ -157,7 +174,7 @@ async function runOne(c: EvalCase, rep: number) {
     if (e instanceof UsageLimitError) stop(e);
     return fail({ case: c.id, rep, kind: 'answer', message: String(e) });
   }
-  if (!args['null-answer'] && !args.regrade && a.model !== model) {
+  if (!args['null-answer'] && !args.regrade && a.chat?.layout !== 'fixed' && a.model !== model) {
     return fail({ case: c.id, rep, kind: 'served_model', message: `asked for ${model}, served by ${a.model}` });
   }
   const status: Row['status'] = a.stopReason === 'max_tokens' ? 'truncated' : a.stopReason === 'refusal' ? 'refused' : 'ok';

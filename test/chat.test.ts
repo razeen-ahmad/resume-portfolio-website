@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessagesClient } from '../src/lib/assistant.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
-import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY } from '../src/lib/chat-config.ts';
+import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY, THANKS_REPLY } from '../src/lib/chat-config.ts';
 import { PRICES } from '../src/lib/cost.ts';
 import { content } from '../src/lib/content.ts';
 import { JEV_URL, type Scores } from '../src/lib/gate.ts';
@@ -19,7 +19,7 @@ const PAYMENTS = { ask: 'Payments', match: 'direct', note: '', evidence: [{ id: 
 const PAYMENTS_TEXT = 'Direct match\n\nPayments\n- “working on a payments platform”';
 
 // Jev's scores, low on every question but those a test sets. By default the message is a career question.
-const LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02 };
+const LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02, thanks: 0.02 };
 
 function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
   const store = memoryStore();
@@ -119,10 +119,11 @@ describe('/api/chat', () => {
     expect(status(s.store, NOW.getTime()).spentUsd).toBeCloseTo((500 * 0.042) / 1e6, 12);
   });
 
-  it('answers a question about the site, or a greeting, with its fixed reply, without Claude, paying only for Jev', async () => {
+  it('answers a question about the site, a greeting or thanks with its fixed reply, without Claude, paying only for Jev', async () => {
     for (const [question, scores, answer] of [
       ['How does this chat work?', { site: 0.94, career: 0.25 }, SITE_REPLY],
       ['hello!', { greeting: 0.98 }, GREETING_REPLY],
+      ['thanks!', { thanks: 0.99, greeting: 0.45 }, THANKS_REPLY],
     ] as const) {
       const s = setup({ scores });
       expect(await json(await handleChat(ask({ question }), ENV, s.deps))).toMatchObject({ status: 200, kind: 'answer', answer });
@@ -139,6 +140,11 @@ describe('/api/chat', () => {
     expect(r).toMatchObject({ kind: 'answer', answer: CONTACT_REPLY });
     expect(review.create).toHaveBeenCalledOnce();
     expect(review.logs[0]).toMatchObject({ kind: 'answer', gate: 'request', answer: 'off_topic' });
+    // A request that career outscored still gets the contact line, and a question that isn't one doesn't.
+    const meetup = setup({ scores: { career: 0.95, request: 0.94 }, claude: 'off_topic' });
+    expect((await json(await handleChat(ask({ question: 'Is he open to speaking at our meetup?' }), ENV, meetup.deps))).answer).toBe(CONTACT_REPLY);
+    const declined = setup({ scores: { career: 0.9, request: 0.3 }, claude: 'off_topic' });
+    expect((await json(await handleChat(ask(), ENV, declined.deps))).answer).toBe(OFF_TOPIC_REPLY);
   });
 
   it('answers a career question and settles what Jev and Claude cost', async () => {

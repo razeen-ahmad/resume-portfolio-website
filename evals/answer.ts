@@ -2,6 +2,7 @@
 // connector (Anthropic's servers call the tools); the API-billed way to run the eval. The
 // subscription way is in claude-code.ts. Both return the same Answer. With --chat, the subscription
 // way gives Claude the chat's instructions and answer format instead (run.ts).
+import type { GateResult, Scores } from '../src/lib/gate.ts';
 import type Anthropic from '@anthropic-ai/sdk';
 import { addUsage, NO_USAGE, type Usage } from '../src/lib/cost.ts';
 
@@ -13,6 +14,20 @@ export interface ToolCall {
   isError: boolean | null;
   /** Which model turn made the call, when the backend says (the subscription's events do). */
   round?: number;
+}
+
+/**
+ * For a chat answer: its layout ("fixed" for one of the site's fixed replies), the quotes given and those its checks
+ * dropped, what became of its lead, and the kind of message Jev's check found.
+ */
+export interface ChatDetails {
+  layout: string;
+  quoted: number;
+  dropped: number;
+  lead: 'shown' | 'dropped' | 'none';
+  /** Characters past the chat's limit, cut as the page cuts a paste. */
+  cut?: number;
+  gate: { kind: GateResult['verdict']; scores?: Scores; error?: string };
 }
 
 export interface Answer {
@@ -28,8 +43,7 @@ export interface Answer {
   trace: unknown[];
   /** The JSON answer, when one was asked for with a schema (the chat's format). */
   structured?: unknown;
-  /** For a chat answer: its layout, the quotes given and those its checks dropped, and what became of its lead. */
-  chat?: { layout: string; quoted: number; dropped: number; lead: 'shown' | 'dropped' | 'none'; /** Characters past the chat's limit, cut as the page cuts a paste. */ cut?: number };
+  chat?: ChatDetails;
 }
 
 /** The same minimal setup on every backend: a plain assistant with the site's tools, nothing else. */

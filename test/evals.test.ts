@@ -6,7 +6,7 @@ import { moneyAndPercents, runChecks, ungroundedNumbers } from '../evals/checks.
 import { matchVerdicts, quoteInAnswer } from '../evals/judge.ts';
 import { finalText, toolCalls } from '../evals/answer.ts';
 import { costUsd } from '../src/lib/cost.ts';
-import { answerFromEvents, checkUsage, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
+import { answerFromEvents, checkUsage, cleanEnv, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
 import { overChatLimits, summarize, wilson, type Row } from '../evals/report.ts';
 import { chatPrompt } from '../evals/as-chat.ts';
 
@@ -200,5 +200,18 @@ describe('asking as the chat on the subscription', () => {
     expect(chatPrompt('And Go?', [{ role: 'user', content: 'Kafka?' }, { role: 'assistant', content: 'Not on the site.' }])).toBe(
       'Earlier in this conversation:\n\nVisitor: Kafka?\n\nYou: Not on the site.\n\nThe visitor now asks:\n\nAnd Go?',
     );
+  });
+});
+
+describe('Claude Code on the subscription', () => {
+  it('never gets an Anthropic API key, which would bill the API instead', () => {
+    const saved = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = 'sk-test';
+    try {
+      expect(cleanEnv()).not.toHaveProperty('ANTHROPIC_API_KEY');
+    } finally {
+      if (saved === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = saved;
+    }
   });
 });

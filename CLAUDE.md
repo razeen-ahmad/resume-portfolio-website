@@ -15,7 +15,7 @@ See PLAN.md for the thesis, phases and open items.
 - Shared logic and shared text live in small modules in `src/lib/`, one job each. Every consumer (pages,
   the MCP server, build scripts, later the chatbot and the nightly job) imports from them. Never copy logic
   or text between consumers: if a second place needs it, extract it into a module first.
-- Today: `config.ts` (site URL), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
+- Today: `config.ts` (the site's URL and its code's, on GitHub), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
   built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
   and where it's used), `search.ts`, `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
   page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
@@ -24,8 +24,8 @@ See PLAN.md for the thesis, phases and open items.
 - The chat (`/ask` → `POST /api/chat`, handled by `src/worker/chat.ts`): `chat-config.ts` (its wording, limits and
   model caps), `chat-request.ts` (what a request may hold), `turnstile.ts` (bot check), `budget.ts` (the spending
   cap's rules; the ledger itself is the `ChatBudget` Durable Object in `src/worker/budget.ts`), `gate.ts` (Jev's topic
-  check, which sorts each message into a kind: career, job posting, this site, a request of Razeen, a greeting or
-  off-topic; Razeen refines its wording and threshold), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote and the lead, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times). Never log or store a
+  check, which sorts each message into a kind: career, job posting, this site, a request of Razeen, a greeting,
+  thanks or off-topic; Razeen refines its wording and threshold), `routing.ts` (what each kind gets: a fixed reply, or Claude and, if it declines a request, the contact line; for the Worker and the eval), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote and the lead, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times). Never log or store a
   question's text.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).

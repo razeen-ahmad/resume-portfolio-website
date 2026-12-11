@@ -1,16 +1,16 @@
-// The chat's first step: what kind of message is this? Jev (TypeSafe AI's decision model) answers five yes/no
+// The chat's first step: what kind of message is this? Jev (TypeSafe AI's decision model) answers six yes/no
 // questions about it in one call, for a fraction of a cent: is it about Razeen's career, a job posting, about this
-// site, a request of Razeen, or a greeting? route() picks the kind, and the kind decides what happens next
-// (src/worker/chat.ts): career questions, postings and requests go to Claude, site questions and greetings get a
-// fixed reply, and anything else gets the off-topic reply without reaching Claude.
+// site, a request of Razeen, a greeting, or thanks? route() picks the kind, and the kind decides what happens next
+// (src/lib/routing.ts): career questions, postings and requests go to Claude, site questions, greetings and thanks
+// get a fixed reply, and anything else gets the off-topic reply without reaching Claude.
 //
 // To refine the gate, edit GATE below: each question's `instructions` are what Jev is asked about the message, `yes`
 // and `no` say what counts as each answer, and `threshold` is the cutoff: Jev returns the probability (0 to 1) that
 // the answer is yes. Add example messages to test/gate.test.ts as the spec. The gate is a cost filter, not a wall:
 // Claude's own instructions decline off-topic messages that get through.
 //
-// This wording came out of six rounds of testing (2026-12-11), on 155 messages three times each: every career
-// question and job posting scored 0.72 or more, no off-topic message passed, and 464 of the 465 got the right kind.
+// This wording came out of seven rounds of testing (2026-12-11), on 167 messages three times each: every career
+// question and job posting scored 0.69 or more, no off-topic message passed, and 500 of the 501 got the right kind.
 import { JEV_INPUT_PER_MTOK } from './cost.ts';
 
 const HERE = "This message was typed into the chat box on Razeen Ahmad's portfolio website.";
@@ -58,12 +58,19 @@ export const GATE = {
     },
     greeting: {
       instructions:
-        `${HERE} Is it only a greeting, thanks or small talk, or a question about what this chat can do or who it is, with no ` +
-        'other question or request?',
-      yes: 'It is a greeting (such as hi or good morning), thanks, small talk like how are you, or asks what this chat can do or who it is.',
+        `${HERE} Is it only a greeting or small talk, or a question about what this chat can do or who it is, with no other ` +
+        'question or request?',
+      yes: 'It is a greeting (such as hi or good morning), small talk like how are you, or asks what this chat can do or who it is.',
       no:
         'It asks or requests something specific, about Razeen or anything else, including how this site or chat works, what ' +
-        'it is built with or what AI it uses.',
+        'it is built with or what AI it uses. Thanks or a goodbye is not a greeting.',
+    },
+    thanks: {
+      instructions:
+        `${HERE} Is it only thanks, an acknowledgment of an answer or a goodbye, such as "thanks!", "great, that helps" or ` +
+        '"bye", with no other question or request?',
+      yes: 'It thanks the chat, acknowledges an answer (such as ok, great or that helps) or says goodbye, and asks nothing else.',
+      no: 'It greets, or asks or requests something, about Razeen or anything else.',
     },
   },
   threshold: 0.5,
@@ -89,7 +96,9 @@ export function route(scores: Scores, threshold: number): MessageKind | 'off' {
 }
 
 export const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
-export const JEV_TIMEOUT_MS = 2000;
+// Jev answered its six questions in 141 ms at p95 and 209 ms at most (2026-12-11). Past this, the chat goes on to Claude
+// without it, which costs a Claude call, so it allows plenty of room (Razeen, 2026-12-11: raised from 2 s).
+export const JEV_TIMEOUT_MS = 4000;
 
 export interface GateResult {
   /** The kind route() picked. "unknown" when Jev couldn't answer (no key, error, timeout): the chat goes on to Claude. */
