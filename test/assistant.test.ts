@@ -72,6 +72,16 @@ describe('answer step', () => {
     expect(sent[1].messages[1].role).toBe('assistant');
   });
 
+  it('tells the chat of each lookup it runs, with its input, for the wait to show', async () => {
+    const { client } = fake(
+      tools(['find_experience', { query: 'x' }], ['delete_everything', {}], ['get_project', { id: 'stress-testing' }], ['find_experience', { query: 'payments' }]),
+      answer(),
+    );
+    const seen: unknown[] = [];
+    await answerQuestion(client, content, 'q', [], NOW, (name, input) => seen.push([name, input]));
+    expect(seen).toEqual([['get_project', { id: 'stress-testing' }], ['find_experience', { query: 'payments' }]]);
+  });
+
   it('marks bad input, unknown tools, unknown projects and calls past the per-turn cap as errors, and keeps going', async () => {
     const six = Array.from({ length: 6 }, () => ['get_contact', {}] as [string, Record<string, unknown>]);
     const { client, sent } = fake(

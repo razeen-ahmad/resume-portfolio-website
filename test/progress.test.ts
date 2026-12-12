@@ -1,6 +1,6 @@
 // The chat's progress bar: paced from the eval's answer times, slow then fast, smooth, never full before the answer.
 import { describe, it, expect } from 'vitest';
-import { ANSWER_MS, answerMs, POSTING_CHARS, progressAt } from '../src/lib/progress.ts';
+import { ANSWER_MS, answerMs, BAND, blockBar, POSTING_CHARS, progressAt, shadeLines } from '../src/lib/progress.ts';
 
 describe('the progress bar', () => {
   const T = 10_000;
@@ -42,5 +42,52 @@ describe('the progress bar', () => {
     expect(answerMs('Has he used Kafka?')).toBe(ANSWER_MS.question);
     expect(answerMs('x'.repeat(POSTING_CHARS))).toBe(ANSWER_MS.posting);
     for (const t of Object.values(ANSWER_MS)) expect(t.slow).toBeGreaterThan(t.typical);
+  });
+});
+
+describe('the bar as blocks (Razeen, 2026-12-12)', () => {
+  it('keeps its length, with whole blocks, then the leading one in eighths, then shade', () => {
+    expect(blockBar(0)).toBe('░░░░░░░░░░');
+    expect(blockBar(0.05)).toBe('▌░░░░░░░░░');
+    expect(blockBar(0.8)).toBe('████████░░');
+    expect(blockBar(0.8 + 1 / 80)).toBe('████████▏░');
+    expect(blockBar(1)).toBe('██████████');
+    expect(blockBar(2)).toBe('██████████');
+    for (let f = 0; f <= 1; f += 0.01) expect([...blockBar(f)]).toHaveLength(10);
+  });
+
+  it("shows a slow answer's crawl toward the ceiling, step by step", () => {
+    const T = 10_000;
+    const seen = new Set<string>();
+    for (let ms = T; ms <= 4 * T; ms += 250) seen.add(blockBar(progressAt(ms, T)));
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('the faint lines (Razeen, 2026-12-12)', () => {
+  const cells = [40, 34, 26];
+  const band = (line: string) => [...line].flatMap((c, i) => (c === '▒' ? [i] : []));
+
+  it('starts as plain light shade, each line its own length', () => {
+    expect(shadeLines(cells, 0)).toEqual(cells.map((n) => '░'.repeat(n)));
+  });
+
+  it('steps a band of darker shade across every line at once, never changing a line’s length', () => {
+    const lines = shadeLines(cells, 3 * BAND.stepMs);
+    expect(lines.map((l) => [...l].length)).toEqual(cells);
+    const at = band(lines[0]);
+    expect(at).toHaveLength(BAND.cells);
+    for (const l of lines) expect(band(l)).toEqual(at);
+    expect(band(shadeLines(cells, 4 * BAND.stepMs)[0])[0]).toBe(at[0] + BAND.step);
+    expect(shadeLines(cells, 3 * BAND.stepMs + BAND.stepMs - 1)).toEqual(lines); // only in steps
+  });
+
+  it('crosses past the longest line, then starts again', () => {
+    const seen = [];
+    for (let ms = 0; ms < 40 * BAND.stepMs; ms += BAND.stepMs) seen.push(band(shadeLines(cells, ms)[0]));
+    expect(seen.some((b) => b.includes(39))).toBe(true);
+    const again = seen.findIndex((b, i) => i > 0 && b.length === 0);
+    expect(again).toBeGreaterThan(0);
+    expect(seen.slice(again + 1).some((b) => b.length)).toBe(true);
   });
 });

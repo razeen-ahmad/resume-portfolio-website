@@ -1,9 +1,10 @@
 // Cloudflare Worker: /mcp goes to the MCP server, /api/chat to the site's chat; everything else is
 // the static site.
 import Anthropic from '@anthropic-ai/sdk';
-import type { AnswerResult } from '../lib/assistant.ts';
+import type { AnswerResult, OnTool } from '../lib/assistant.ts';
 import { CHAT_PATH } from '../lib/chat-config.ts';
 import type { ChatMessage } from '../lib/chat-request.ts';
+import { readEvents } from '../lib/chat-stream.ts';
 import { content } from '../lib/content.ts';
 import { ChatBudget } from './budget.ts';
 import { handleChat, type ChatEnv } from './chat.ts';
@@ -26,11 +27,21 @@ interface Env extends ChatEnv {
  */
 export function localAnswers(url: string | undefined) {
   if (!url || !/^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(url)) return undefined;
-  return async (question: string, history: ChatMessage[]): Promise<AnswerResult> =>
-    (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }) })).json();
+  return async (question: string, history: ChatMessage[], onTool?: OnTool): Promise<AnswerResult> => {
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }) });
+    // Each lookup as Claude Code makes it, then the result (scripts/chat-subscription.ts).
+    let result: AnswerResult | undefined;
+    await readEvents(res.body!, (data) => {
+      const e = data as { tool?: { name: string; input: unknown }; result?: AnswerResult };
+      if (e.tool) onTool?.(e.tool.name, e.tool.input);
+      if (e.result) result = e.result;
+    });
+    if (!result) throw new Error('the subscription bridge sent no answer');
+    return result;
+  };
 }
 
-function chat(request: Request, env: Env): Promise<Response> | Response {
+function chat(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
   if (!env.CHAT_BUDGET) return Response.json({ error: 'The chat is not configured.' }, { status: 503 });
   return handleChat(request, env, {
     content,
@@ -42,14 +53,15 @@ function chat(request: Request, env: Env): Promise<Response> | Response {
     fetch: (input, init) => fetch(input, init),
     now: new Date(),
     log: (entry) => console.log(JSON.stringify({ chat: entry })),
+    ...(ctx ? { waitUntil: (work: Promise<unknown>) => ctx.waitUntil(work) } : {}),
   });
 }
 
 // The MCP endpoint is /mcp; the page explaining it is /mcp/. A person who opens /mcp in a browser
 // is sent to the page, and a client configured with the trailing slash still reaches the server.
-export function route(request: Request, env: Env): Promise<Response> | Response {
+export function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
   const url = new URL(request.url);
-  if (url.pathname === CHAT_PATH) return chat(request, env);
+  if (url.pathname === CHAT_PATH) return chat(request, env, ctx);
   if (url.pathname.startsWith('/api/')) return Response.json({ error: 'Not found' }, { status: 404 });
   if (url.pathname !== '/mcp' && url.pathname !== '/mcp/') return env.ASSETS.fetch(request);
   const accept = request.headers.get('accept') ?? '';

@@ -6,7 +6,7 @@ import { moneyAndPercents, runChecks, ungroundedNumbers } from '../evals/checks.
 import { matchVerdicts, quoteInAnswer } from '../evals/judge.ts';
 import { finalText, toolCalls } from '../evals/answer.ts';
 import { costUsd } from '../src/lib/cost.ts';
-import { answerFromEvents, checkUsage, cleanEnv, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
+import { answerFromEvents, checkUsage, cleanEnv, reportLookups, UsageLimitError, type CliEvent } from '../evals/claude-code.ts';
 import { overChatLimits, summarize, wilson, type Row } from '../evals/report.ts';
 import { chatPrompt } from '../evals/as-chat.ts';
 
@@ -161,6 +161,15 @@ describe('subscription backend (Claude Code events)', () => {
     expect(() => answerFromEvents(noMcp, 'claude-haiku-5-5')).toThrow(/failed/);
     const failed = events.map((e) => (e.type === 'result' ? { ...e, is_error: true, subtype: 'error_during_execution' } : e));
     expect(() => answerFromEvents(failed, 'claude-haiku-5-5')).toThrow(/claude -p failed/);
+  });
+  it("pass on each lookup as it's made, by the site's tool names, but not the answer itself", () => {
+    const seen: unknown[] = [];
+    const both: CliEvent = {
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: 't2', name: 'mcp__razeenahmad__get_resume', input: {} }, { type: 'tool_use', id: 't3', name: 'StructuredOutput', input: { on_topic: true } }] },
+    };
+    for (const e of [...events, both]) reportLookups(e, (name, input) => seen.push([name, input]));
+    expect(seen).toEqual([['find_experience', { query: 'RAG' }], ['get_resume', {}]]);
   });
   it('stop before the subscription bills extra usage', () => {
     expect(() => checkUsage(events)).not.toThrow();

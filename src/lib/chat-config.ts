@@ -50,7 +50,30 @@ export const WAIT = {
     'Still working on it. Thanks for waiting…',
   ],
 } as const;
+// What the wait says for each lookup, as the chat makes it: one per tool, in the present tense (Razeen, 2026-12-11).
+// Each says what it looks at, never what it found. A project goes by its id, as words (2026-12-12): every project
+// has one, it's short, and it never changes once public, so none needs a name written for this.
+export const STEPS = {
+  find_experience: (query: string) => `Searching his experience for “${query}”…`,
+  get_project: (name: string) => `Opening the ${name} project…`,
+  get_resume: 'Reading his résumé…',
+  get_profile: 'Checking his profile…',
+  get_contact: 'Looking up how to reach him…',
+} as const;
+/** A lookup's phrase is at most this many words: longer search words or project ids are cut (Razeen, 2026-12-12). */
+export const STEP_MAX_WORDS = 8;
 export const LOAD_FAILED_REPLY = `The chat couldn't load. Reload the page, or email me at ${EMAIL}.`;
+/**
+ * Before the first question, pills that ask for the visitor (Razeen, 2026-12-10): `question` is sent as if typed;
+ * the last opens the box for a pasted job posting instead.
+ */
+export const starters = (firstName: string) =>
+  [
+    { label: `Who is ${firstName}?`, question: `Who is ${firstName}?` },
+    { label: "What's the biggest system he's worked on?", question: "What's the biggest system he's worked on?" },
+    { label: 'Paste a job posting to see how he fits.', question: '' },
+  ] as const;
+export const PASTE_PLACEHOLDER = 'Paste the job posting here';
 export const EARLY_VERSION_NOTE =
   "Early version. It should only answer from what's on this site, mostly my résumé, and it can still get things wrong.";
 

@@ -70,22 +70,46 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 
 /* The /ask chat. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.ask textarea { width: 100%; font: inherit; padding: .6rem .75rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 0; resize: vertical; }
-.ask textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.ask-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; }
-.ask-note { font-size: .85rem; }
+/* The page fills the window, footer included (Razeen, 2026-12-12). Before the first question, its heading, box and
+   starters sit in the middle; after it, the conversation fills the space and the box drops to the bottom, in steps,
+   like an 8-bit game. */
+body:has(.chat) { display: flex; flex-direction: column; height: 100dvh; }
+main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem; display: flex; flex-direction: column; }
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat::before, .chat::after { content: ""; flex: 1 1 0; transition: flex-grow .56s steps(7); }
+.chat .turns { flex: 0 1 0; transition: flex-grow .56s steps(7); }
+.chat.chatting::before, .chat.chatting::after { flex-grow: 0; }
+.chat.chatting .turns { flex-grow: 1; }
+.chat.chatting .chat-intro, .chat.chatting .starters { display: none; }
+.chat-intro { text-align: center; }
+.chat-intro h1 { margin-top: 0; }
+.starters { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .9rem; }
+.button.pill { border-radius: 999px; padding: .35rem .9rem; font-size: .85rem; }
+/* The box: a prompt, the question (growing as it's typed or pasted) and the button, in one frame. */
+.ask-box { display: flex; align-items: flex-end; gap: .6rem; margin-top: .75rem; padding: .3rem .3rem .3rem .75rem; border: 1px solid var(--line); }
+.ask-box:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ask-box .prompt { font-family: var(--mono); color: var(--accent); padding-bottom: .45rem; }
+.ask textarea { flex: 1; min-width: 0; max-height: 10rem; font: inherit; padding: .4rem 0; color: var(--text); background: none; border: 0; outline: none; resize: none; caret-color: var(--accent); }
+.ask .status:empty { display: none; }
+.ask .status, .ask .paste-note { margin: .35rem 0 0; }
+.ask-note { font-size: .8rem; text-align: center; margin: .6rem 0 0; }
 .button:disabled, .button:disabled:hover { opacity: .5; cursor: default; background: var(--text); border-color: var(--text); color: var(--bg); }
-/* The conversation scrolls inside a fixed window, so the question box below it stays put. */
-.turns { position: relative; height: min(26rem, 45vh); overflow-y: auto; overscroll-behavior: contain;
-  margin: 1.25rem 0 .75rem; padding: 0 1rem; border: 1px solid var(--line); }
+.turns { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 .25rem; }
 .turns:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.turn { margin: 1rem 0; }
-.turn .q { font-family: var(--mono); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.turn .q::before { content: "> "; content: "> " / ""; color: var(--muted); }
+/* A turn reads like a text conversation (Razeen, 2026-12-12): the question boxed on the right, the answer boxed on the
+   left, each under a small label; each pops in, in a few frames. */
+.turn { margin: 1rem 0; display: flex; flex-direction: column; }
+.turn .msg { display: flex; flex-direction: column; animation: pop .27s steps(3) both; }
+.turn .mine { align-self: flex-end; align-items: flex-end; max-width: 85%; }
+.turn .theirs { align-self: flex-start; max-width: 94%; margin-top: .6rem; }
+.turn .who { font-family: var(--mono); font-size: .7rem; color: var(--muted); margin-bottom: .2rem; }
+.turn .q { font-family: var(--mono); font-size: .92rem; margin: 0; padding: .5rem .75rem; border: 1px solid var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
 .turn .q.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .turn .show-all { margin-top: .35rem; padding: .15rem .65rem; font-size: .85rem; }
-.turn .a { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .5rem; padding-left: 1rem; border-left: 2px solid var(--line); }
+.turn .a { white-space: pre-wrap; overflow-wrap: anywhere; padding: .7rem .9rem; border: 1px solid var(--line); background: var(--soft); }
 .turn .a[data-kind="pending"] { color: var(--muted); }
+.turn .theirs:has(> .a[data-kind="pending"]) { width: min(32rem, 94%); } /* the same width whatever the phrase */
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* A cited answer: a lead sentence or group headings, then quotes from the site. */
 .turn .a .lead, .turn .a .group-name { margin: 0 0 .5rem; }
 .turn .a .group-name:not(:first-child) { margin-top: 1rem; }
@@ -97,53 +121,30 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .turn .a .group-name { font-weight: 600; }
 .turn .a .asked { margin: .5rem 0 0; }
 .turn .a .note { margin: .15rem 0 0; color: var(--muted); }
-/* While an answer is written: a bar paced from how long answers take, with stripes running back against the fill,
-   which makes a wait feel shorter (Harrison et al., 2010). It fills only when the answer arrives. */
-.turn .a .wait { margin: 0; color: var(--muted); }
-/* The status line's phrase (say() in ask.astro): a light sweeps across it every 1.5 s, in step with the faint lines;
-   a new phrase rises in as the old one lifts away. */
-.turn .a .wait .phrase { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, var(--muted) 0 35%, var(--text) 50%, var(--muted) 65% 100%); background-size: 300% 100%;
-  animation: phrase-in .25s ease-out both, text-shimmer 1.5s linear infinite; }
-.turn .a .wait .phrase.leaving { animation: phrase-out .2s ease-in forwards, text-shimmer 1.5s linear infinite; }
-@keyframes phrase-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-@keyframes phrase-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-5px); } }
-@keyframes text-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* While an answer is written: a phrase typed in after a blinking block cursor, and a bar of blocks paced from how long
+   answers take (Razeen, 2026-12-12). It fills only when the answer arrives. */
+.turn .a .wait, .turn .a .blocks { margin: 0; font-family: var(--mono); font-size: .85rem; white-space: normal; }
+.turn .a .wait .cursor { color: var(--accent); margin-left: .15rem; animation: blink 1s steps(1) infinite; }
+.turn .a .wait.typing .cursor { animation: none; } /* solid while it types, as in a terminal */
+.turn .a .blocks { margin-top: .3rem; color: var(--accent); line-height: 1.2; }
+.turn .a .blocks .check { font-weight: 700; animation: pop .27s steps(3) both; }
+@keyframes blink { 50% { opacity: 0; } }
 .paste-note { margin: .25rem 0 0; font-size: .9rem; }
-.turn .a .progress { position: relative; width: 100%; height: 6px; max-width: 18rem; margin-top: .5rem; border-radius: 999px;
-  background: var(--line); overflow: hidden; }
-.turn .a .progress span { display: block; height: 100%; width: 0; border-radius: inherit; background-color: var(--accent);
-  background-image: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--bg) 35%, transparent) 6px 12px);
-  animation: progress-ribs .8s linear infinite; }
-.turn .a .progress span.done { transition: width .5s ease-in-out; } /* FINISH.fill in ask.astro */
-/* The finish (FINISH in ask.astro): the full bar shrinks into a circle while the status line and the faint lines fade,
-   then a check is drawn in it. An error's bar folds away instead. */
-.turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s ease-out, max-height .3s ease-out, margin .3s ease-out; }
+/* The finish (FINISH in ask.astro): the full bar gets a check while the status line and the faint lines fold away;
+   an error's bar folds away instead. */
+.turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s steps(3), max-height .3s steps(3), margin .3s steps(3); }
 .turn .a .pending.gone { opacity: 0; max-height: 0 !important; margin-bottom: 0; }
-.turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s ease-out, max-height .3s ease-in-out, margin .3s ease-in-out; }
+.turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s steps(3), max-height .3s steps(3), margin .3s steps(3); }
 .turn .a .pending.checking .wait { opacity: 0; max-height: 0 !important; margin: 0; }
 .turn .a .pending.checking .sketch { opacity: 0; }
-.turn .a .pending.checking .progress { width: 18px; height: 18px; transition: width .3s ease-in-out, height .3s ease-in-out; }
-.turn .a .pending.checking .progress span { animation: none; background-image: none; }
-.turn .a .progress svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--bg); stroke-width: 2;
-  stroke-linecap: round; stroke-linejoin: round; }
-.turn .a .progress svg path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s ease-out; }
-.turn .a .pending.checked .progress svg path { stroke-dashoffset: 0; }
-@keyframes progress-ribs { from { background-position: 0 0; } to { background-position: -12px 0; } }
-/* Faint lines where the answer will go, with a light sweeping across them every 1.5 s. */
-.turn .a .sketch { margin-top: .9rem; display: grid; gap: .55rem; }
-.turn .a .sketch span { display: block; height: .7rem; border-radius: 4px; background: var(--line);
-  background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--text) 8%, transparent) 50%, transparent 100%);
-  background-size: 200% 100%; background-repeat: no-repeat; animation: sketch-sweep 1.5s linear infinite; opacity: .55; }
-.turn .a .sketch span:nth-child(1) { width: 92%; } .turn .a .sketch span:nth-child(2) { width: 78%; } .turn .a .sketch span:nth-child(3) { width: 60%; }
-@keyframes sketch-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
-/* The answer's parts appear one after another. */
-.turn .a .reveal > * { animation: reveal-in .45s ease-out both; animation-delay: calc(var(--i, 0) * 100ms); }
-@keyframes reveal-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* Faint lines where the answer will go, in the bar's light shade; the page steps a darker band across them. */
+.turn .a .sketch { margin-top: .6rem; font-family: var(--mono); font-size: .85rem; line-height: 1.45; color: var(--line); white-space: pre; overflow: hidden; }
+.turn .a .sketch span { display: block; }
+/* The answer's parts pop in one after another, each in a few frames. */
+.turn .a .reveal > * { animation: pop .27s steps(3) both; animation-delay: calc(var(--i, 0) * 100ms); }
 @media (prefers-reduced-motion: reduce) {
-  .turn .a .progress span, .turn .a .sketch span, .turn .a .reveal > * { animation: none; }
-  .turn .a .wait .phrase { animation: none; background: none; color: var(--muted); }
-  .turn .a .pending, .turn .a .pending *, .turn .a .progress svg path { transition: none !important; }
+  .turn .msg, .turn .a .reveal > *, .turn .a .wait .cursor, .turn .a .blocks .check { animation: none; }
+  .chat::before, .chat::after, .chat .turns, .turn .a .pending, .turn .a .pending * { transition: none !important; }
 }
 /* Where a quoted line sits on the site, such as its role. */
 .turn .a .where { color: var(--muted); font-size: .85em; }

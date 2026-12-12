@@ -1,5 +1,5 @@
-// The chat's progress bar while an answer is written. The chat sends nothing until the answer is done, so the bar is
-// paced from the eval's answer times. Razeen's rules (2026-12-10, after watching five versions; test/progress.test.ts
+// The chat's progress bar while an answer is written. The chat sends each lookup as it's made but can't say how far
+// along an answer is, so the bar is paced from the eval's answer times. Razeen's rules (2026-12-10, after watching five versions; test/progress.test.ts
 // checks them):
 // - Slow at first, then faster, on one smooth curve: no corner, no sudden speed-up or stop.
 // - No sudden finish: the bar is paced to the typical answer, which arrives with it at 80%, and the page then glides
@@ -27,6 +27,30 @@ const SHAPE = 1.5;
 export const POSTING_CHARS = 1_000;
 
 export const answerMs = (question: string) => (question.length >= POSTING_CHARS ? ANSWER_MS.posting : ANSWER_MS.question);
+
+/**
+ * The bar as text: `cells` blocks, the leading one filled in eighths, so a slow answer's crawl toward the ceiling
+ * still shows (Razeen, 2026-12-12). Empty cells are shaded, so the bar keeps its length.
+ */
+export function blockBar(fraction: number, cells = 10): string {
+  const eighths = Math.round(Math.min(1, Math.max(0, fraction)) * cells * 8);
+  const full = Math.floor(eighths / 8);
+  const part = eighths % 8;
+  return '█'.repeat(full) + (part ? PARTS[part] : '') + '░'.repeat(cells - full - (part ? 1 : 0));
+}
+const PARTS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
+
+/**
+ * The faint lines where the answer will go, drawn in the bar's light shade, with a darker band stepping across them
+ * (Razeen, 2026-12-12): `step` cells every `stepMs`, from just before the lines to just past the longest, then again.
+ * `cells` is each line's length; the band crosses them all at once.
+ */
+export const BAND = { cells: 6, step: 4, stepMs: 100 } as const;
+export function shadeLines(cells: readonly number[], ms: number): string[] {
+  const steps = Math.ceil((Math.max(0, ...cells) + BAND.cells) / BAND.step);
+  const from = (Math.floor(ms / BAND.stepMs) % steps) * BAND.step - BAND.cells;
+  return cells.map((n) => Array.from({ length: n }, (_, i) => (i >= from && i < from + BAND.cells ? '▒' : '░')).join(''));
+}
 
 /** How full the bar is `ms` into a wait whose typical length is `typicalMs`, from 0 to 1. */
 export function progressAt(ms: number, typicalMs: number): number {

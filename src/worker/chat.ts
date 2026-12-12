@@ -1,14 +1,17 @@
 // /api/chat: a visitor's question, answered with quotes from the site. In order: the kill switch, the
 // request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check (which
-// kind of message it is), then Claude with the MCP's tools. The question itself is never stored or logged.
-import { answerMaxUsd, answerQuestion, type AnswerResult, type MessagesClient } from '../lib/assistant.ts';
+// kind of message it is), then Claude with the MCP's tools, whose reply streams each lookup before the answer.
+// The question itself is never stored or logged.
+import { answerMaxUsd, answerQuestion, type AnswerResult, type MessagesClient, type OnTool } from '../lib/assistant.ts';
 import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
-import { checkTopic, gateMaxUsd } from '../lib/gate.ts';
+import { eventStream } from '../lib/chat-stream.ts';
+import { checkTopic, gateMaxUsd, type GateResult } from '../lib/gate.ts';
 import { declinedReply, fixedReply } from '../lib/routing.ts';
 import type { Content } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
+import { stepPhrase } from '../lib/wait.ts';
 
 export type ChatKind = 'answer' | 'off_topic' | 'paused' | 'error';
 
@@ -33,16 +36,19 @@ export interface ChatDeps {
   /** Null without an Anthropic key: the chat then answers with an error and spends nothing. */
   claude: MessagesClient | null;
   /** Local only (`npm run preview:subscription`): answers come from here instead of Claude on the API. */
-  answer?: (question: string, history: ChatMessage[]) => Promise<AnswerResult>;
+  answer?: (question: string, history: ChatMessage[], onTool?: OnTool) => Promise<AnswerResult>;
   fetch: typeof fetch;
   now: Date;
   /** One line per question: what happened and what it cost, never what was asked. */
   log?: (entry: Record<string, unknown>) => void;
+  /** Keeps the Worker running until the answer is settled and logged, even if the visitor leaves first. */
+  waitUntil?: (work: Promise<unknown>) => void;
 }
 
 // `answer` is plain text, for the history the page sends back. `cited`, on an answer, is what the page shows.
-const reply = (kind: ChatKind, answer: string, status = 200, cited?: CitedAnswer) =>
-  Response.json({ answer, kind, ...(cited ? { cited } : {}) }, { status, headers: { 'cache-control': 'no-store' } });
+const replyBody = (kind: ChatKind, answer: string, cited?: CitedAnswer) => ({ answer, kind, ...(cited ? { cited } : {}) });
+const reply = (kind: ChatKind, answer: string, status = 200) =>
+  Response.json(replyBody(kind, answer), { status, headers: { 'cache-control': 'no-store' } });
 
 export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps): Promise<Response> {
   const enabled = env.CHAT_ENABLED === 'true';
@@ -96,30 +102,53 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     return reply('paused', PAUSED_REPLY);
   }
 
-  let spentUsd = maxUsd; // until the calls report their cost, assume the most
+  // If this fails, the reservation expires and counts as spent in full.
+  const settle = (usd: number) => deps.ledger.settle(id, usd).catch(() => {});
+  const failed = (e: unknown) => log('error', { reason: e instanceof Error ? e.name : 'unexpected', maxUsd });
+  let gate: GateResult;
   try {
-    const gate = await checkTopic(question, earlier, env.TYPESAFE_API_KEY, deps.fetch);
-    const gateLog = { gate: gate.verdict, scores: gate.scores, gateError: gate.error };
-    const fixed = fixedReply(gate.verdict);
-    if (fixed) {
-      spentUsd = gate.costUsd;
-      log(fixed.kind, { ...gateLog, costUsd: spentUsd, maxUsd });
-      return reply(fixed.kind, fixed.text);
-    }
-    const a = deps.answer ? await deps.answer(question, history) : await answerQuestion(deps.claude!, deps.content, question, history, deps.now);
-    spentUsd = gate.costUsd + a.costUsd;
-    const declined = a.kind === 'off_topic' ? declinedReply(gate) : undefined;
-    const kind: ChatKind = declined ? declined.kind : a.kind === 'answer' ? 'answer' : 'error';
-    log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });
-    if (a.kind === 'answer') return reply('answer', a.text, 200, a.cited);
-    if (declined) return reply(declined.kind, declined.text);
-    if (a.kind === 'incomplete') return reply('error', INCOMPLETE_REPLY);
-    return reply('error', ERROR_REPLY, 502);
+    gate = await checkTopic(question, earlier, env.TYPESAFE_API_KEY, deps.fetch);
   } catch (e) {
-    log('error', { reason: e instanceof Error ? e.name : 'unexpected', maxUsd });
+    failed(e);
+    await settle(maxUsd);
     return reply('error', ERROR_REPLY, 500);
-  } finally {
-    // If this fails, the reservation expires and counts as spent in full.
-    await deps.ledger.settle(id, spentUsd).catch(() => {});
   }
+  const gateLog = { gate: gate.verdict, scores: gate.scores, gateError: gate.error };
+  const fixed = fixedReply(gate.verdict);
+  if (fixed) {
+    log(fixed.kind, { ...gateLog, costUsd: gate.costUsd, maxUsd });
+    await settle(gate.costUsd);
+    return reply(fixed.kind, fixed.text);
+  }
+
+  // Claude takes seconds, so its reply streams: each lookup's phrase as it's made (wait.ts), then the answer. The
+  // status is sent first, so from here an error is told in the answer.
+  const stream = eventStream();
+  const onTool: OnTool = (name, input) => {
+    const step = stepPhrase(deps.content, name, input);
+    if (step) void stream.send({ step });
+  };
+  const answered = (async () => {
+    let spentUsd = maxUsd; // until the calls report their cost, assume the most
+    let final = replyBody('error', ERROR_REPLY);
+    try {
+      const a = deps.answer
+        ? await deps.answer(question, history, onTool)
+        : await answerQuestion(deps.claude!, deps.content, question, history, deps.now, onTool);
+      spentUsd = gate.costUsd + a.costUsd;
+      const declined = a.kind === 'off_topic' ? declinedReply(gate) : undefined;
+      const kind: ChatKind = declined ? declined.kind : a.kind === 'answer' ? 'answer' : 'error';
+      log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });
+      if (a.kind === 'answer') final = replyBody('answer', a.text, a.cited);
+      else if (declined) final = replyBody(declined.kind, declined.text);
+      else if (a.kind === 'incomplete') final = replyBody('error', INCOMPLETE_REPLY);
+    } catch (e) {
+      failed(e);
+    }
+    await settle(spentUsd);
+    await stream.send(final);
+    await stream.close();
+  })();
+  deps.waitUntil?.(answered);
+  return stream.response;
 }

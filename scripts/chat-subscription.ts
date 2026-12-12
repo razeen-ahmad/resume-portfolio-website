@@ -2,11 +2,13 @@
 // each question is answered on the Claude subscription instead of the API (evals/as-chat.ts: Claude Code with the
 // chat's instructions, format, model, effort and output cap, then the chat's own checks). Turnstile, the budget,
 // Jev's topic check (with a key in .dev.vars) and the page run as on the site. Stops before the subscription would
-// bill extra usage. Like the chat, it never logs a question's text.
+// bill extra usage. Like the chat, it never logs a question's text. It sends the Worker each lookup as Claude Code
+// makes it, then the result (src/lib/chat-stream.ts), so the page's wait shows them as on the site.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { ANSWER } from '../src/lib/chat-config.ts';
 import type { AnswerResult } from '../src/lib/assistant.ts';
+import { eventBytes, STREAM_TYPE } from '../src/lib/chat-stream.ts';
 import { content } from '../src/lib/content.ts';
 import { asChatResult, askAsChat } from '../evals/as-chat.ts';
 import { UsageLimitError } from '../evals/claude-code.ts';
@@ -21,18 +23,20 @@ const server = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   const started = Date.now();
+  res.writeHead(200, { 'content-type': STREAM_TYPE });
   let result: AnswerResult;
   try {
     const { question, history } = JSON.parse(body);
     const o = { model: ANSWER.model, effort: ANSWER.effort, mcpUrl: MCP_URL, maxTokens: ANSWER.maxTokens, timeoutMs: 180_000 };
-    const { answer, finished } = await askAsChat(content, question, history, o);
+    const onTool = (name: string, input: unknown) => res.write(eventBytes({ tool: { name, input } }));
+    const { answer, finished } = await askAsChat(content, question, history, o, new Date(), onTool);
     result = asChatResult(answer, finished);
   } catch (e) {
     const error = e instanceof UsageLimitError ? 'subscription usage limit' : e instanceof Error ? e.message.slice(0, 80) : 'unexpected';
     result = { kind: 'error', text: '', costUsd: 0, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 }, calls: 0, tools: [], error };
   }
   console.log(JSON.stringify({ subscription: { kind: result.kind, ms: Date.now() - started, calls: result.calls, tools: result.tools, tokens: result.tokens, error: result.error } }));
-  res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
+  res.end(eventBytes({ result }));
 });
 
 server.listen(PORT, HOST, () => {

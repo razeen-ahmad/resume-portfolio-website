@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessagesClient } from '../src/lib/assistant.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
-import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY, THANKS_REPLY } from '../src/lib/chat-config.ts';
+import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY, STEPS, THANKS_REPLY } from '../src/lib/chat-config.ts';
+import { eventBytes, readEvents, STREAM_TYPE } from '../src/lib/chat-stream.ts';
 import { PRICES } from '../src/lib/cost.ts';
 import { content } from '../src/lib/content.ts';
 import { JEV_URL, type Scores } from '../src/lib/gate.ts';
@@ -21,7 +22,10 @@ const PAYMENTS_TEXT = 'Direct match\n\nPayments\n- “working on a payments plat
 // Jev's scores, low on every question but those a test sets. By default the message is a career question.
 const LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, greeting: 0.02, thanks: 0.02 };
 
-function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null } = {}) {
+type Lookup = [name: string, input: Record<string, unknown>];
+
+// `lookups`: Claude's first call makes these, and its second answers.
+function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null; lookups?: Lookup[] } = {}) {
   const store = memoryStore();
   const ledger = {
     reserve: vi.fn(async (id: string, amount: number, cap: number) => reserve(store, id, amount, cap, NOW.getTime())),
@@ -39,6 +43,10 @@ function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?
   });
   const create = vi.fn(async (_p: Anthropic.MessageStreamParams) => {
     if (o.claude === 'throw') throw new Error('overloaded');
+    if (o.lookups && create.mock.calls.length === 1) {
+      const content = o.lookups.map(([name, input], i) => ({ type: 'tool_use', id: `tu_${i}`, name, input }));
+      return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: HAIKU_USAGE, content } as unknown as Anthropic.Message;
+    }
     const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS] });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
@@ -51,7 +59,15 @@ function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?
 const post = (body: unknown) =>
   new Request('https://razeenahmad.com/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const ask = (extra: Record<string, unknown> = {}) => post({ question: QUESTION, turnstileToken: 'tok', ...extra });
-const json = async (res: Response) => ({ status: res.status, ...((await res.json()) as { answer: string; kind: string }) });
+type Reply = { answer: string; kind: string };
+// A reply as the page reads it: Claude's streams a phrase for each lookup, then the answer; every other is one JSON.
+async function json(res: Response) {
+  if (!res.headers.get('content-type')?.startsWith(STREAM_TYPE)) return { status: res.status, streamed: false, steps: [] as string[], last: undefined, ...((await res.json()) as Reply) };
+  const events: Record<string, unknown>[] = [];
+  await readEvents(res.body!, (e) => events.push(e as Record<string, unknown>));
+  const steps = events.flatMap((e) => (typeof e.step === 'string' ? [e.step] : []));
+  return { status: res.status, streamed: true, steps, last: events.at(-1), ...(events.at(-1) as Reply) };
+}
 
 describe('/api/chat', () => {
   it('tells the page whether the chat is on, and its Turnstile site key', async () => {
@@ -171,7 +187,8 @@ describe('/api/chat', () => {
   it('reports an error when Claude fails, counting the failed call at its maximum', async () => {
     const s = setup({ claude: 'throw' });
     const r = await json(await handleChat(ask(), ENV, s.deps));
-    expect(r).toMatchObject({ status: 502, kind: 'error', answer: ERROR_REPLY });
+    // The reply streams, so its status went out before Claude failed: the answer says so instead.
+    expect(r).toMatchObject({ status: 200, kind: 'error', answer: ERROR_REPLY });
     const { spentUsd, reservedUsd } = status(s.store, NOW.getTime());
     expect(reservedUsd).toBe(0);
     expect(spentUsd).toBeGreaterThan((4000 * 0.1 + 2000 * 0.5) / 1e6); // at least the overhead and a long reply
@@ -183,12 +200,37 @@ describe('/api/chat', () => {
     expect(s.ledger.reserve).not.toHaveBeenCalled();
   });
 
+  it('streams a phrase for each lookup as Claude makes it, then the answer; other replies are one JSON', async () => {
+    const s = setup({ lookups: [['find_experience', { query: 'payments' }], ['get_resume', {}], ['get_project', { id: 'nope' }]] });
+    const r = await json(await handleChat(ask(), ENV, s.deps));
+    // An unknown project gets no phrase: the wait never names what isn't on the site.
+    expect(r.steps).toEqual([STEPS.find_experience('payments'), STEPS.get_resume]);
+    expect(r.last).toMatchObject({ kind: 'answer', answer: PAYMENTS_TEXT });
+    expect(s.logs).toHaveLength(1);
+    expect(status(s.store, NOW.getTime()).reservedUsd).toBe(0);
+    expect((await json(await handleChat(ask({ question: 'hello!' }), ENV, setup({ scores: { greeting: 0.98 } }).deps))).streamed).toBe(false);
+  });
+
+  it('keeps the Worker running until the answer is settled and logged', async () => {
+    const s = setup();
+    const kept: Promise<unknown>[] = [];
+    const res = await handleChat(ask(), ENV, { ...s.deps, waitUntil: (p) => kept.push(p) });
+    expect(kept).toHaveLength(1);
+    await json(res);
+    await kept[0];
+    expect(s.logs[0]).toMatchObject({ kind: 'answer' });
+    expect(s.ledger.settle).toHaveBeenCalledOnce();
+  });
+
   it('locally, takes answers from the subscription bridge instead of the API, with everything else as on the site', async () => {
     const s = setup({ claude: null });
     const tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 };
-    const answer = vi.fn(async () => ({ kind: 'answer' as const, text: 'From the bridge', costUsd: 0.05, tokens, calls: 2, tools: ['find_experience'] }));
+    const answer = vi.fn(async (_q: string, _h: unknown, onTool?: (name: string, input: unknown) => void) => {
+      onTool?.('get_resume', {});
+      return { kind: 'answer' as const, text: 'From the bridge', costUsd: 0.05, tokens, calls: 2, tools: ['find_experience'] };
+    });
     const r = await json(await handleChat(ask(), ENV, { ...s.deps, answer }));
-    expect(r).toMatchObject({ kind: 'answer', answer: 'From the bridge' });
+    expect(r).toMatchObject({ kind: 'answer', answer: 'From the bridge', steps: [STEPS.get_resume] });
     expect(answer).toHaveBeenCalledOnce();
     expect(s.fetch.mock.calls.map((c) => c[0])).toEqual([SITEVERIFY_URL, JEV_URL]); // the bot check and Jev still run
     expect(status(s.store, NOW.getTime()).spentUsd).toBeGreaterThan(0.05); // and the budget counts it
@@ -196,11 +238,24 @@ describe('/api/chat', () => {
     for (const url of [undefined, 'https://example.com', 'http://localhost.example.com:8788', 'http://10.0.0.1:8788']) expect(localAnswers(url)).toBeUndefined();
   });
 
+  it("locally, passes on each lookup the bridge reports, then its result", async () => {
+    const result = { kind: 'answer', text: 'From the bridge', costUsd: 0.05, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 }, calls: 2, tools: ['get_resume'] };
+    const body = new Blob([eventBytes({ tool: { name: 'get_resume', input: {} } }), eventBytes({ result })]).stream();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { headers: { 'content-type': STREAM_TYPE } })));
+    try {
+      const seen: unknown[] = [];
+      expect(await localAnswers('http://localhost:8788')!('q', [], (name, input) => seen.push([name, input]))).toEqual(result);
+      expect(seen).toEqual([['get_resume', {}]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('never logs the question', async () => {
     const career = setup();
     const poem = setup({ scores: {} });
-    await handleChat(ask(), ENV, career.deps);
-    await handleChat(ask({ question: 'write me a poem about cats' }), ENV, poem.deps);
+    await json(await handleChat(ask(), ENV, career.deps));
+    await json(await handleChat(ask({ question: 'write me a poem about cats' }), ENV, poem.deps));
     expect(career.logs[0]).toMatchObject({ kind: 'answer', gate: 'career', scores: { ...LOW, career: 0.95 }, calls: 1 });
     expect(poem.logs[0]).toMatchObject({ kind: 'off_topic', gate: 'off', scores: LOW });
     expect(JSON.stringify(career.logs)).not.toContain('payments');

@@ -176,12 +176,16 @@ export interface AnswerResult {
   error?: string;
 }
 
+/** Told of each lookup as it runs, so the page can say what the chat is doing. */
+export type OnTool = (name: string, input: unknown) => void;
+
 export async function answerQuestion(
   client: MessagesClient,
   c: Content,
   question: string,
   history: ChatMessage[],
   now: Date,
+  onTool?: OnTool,
 ): Promise<AnswerResult> {
   const system = chatInstructions(c.profile.name);
   const tools = chatTools();
@@ -215,6 +219,7 @@ export async function answerQuestion(
     }
     toolBytes += bytes(text);
     used.push(name);
+    onTool?.(name, input.data);
     return { type: 'tool_result', tool_use_id: block.id, content: text, ...('error' in r ? { is_error: true } : {}) };
   };
 

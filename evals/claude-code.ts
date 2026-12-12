@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { ASSISTANT_SYSTEM_PROMPT, type Answer, type AskOptions, type ToolCall } from './answer.ts';
 import { JUDGE_INSTRUCTIONS, JudgeOutput, judgePrompt, matchVerdicts, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
+import type { OnTool } from '../src/lib/assistant.ts';
 import type { Usage } from '../src/lib/cost.ts';
 
 const SERVER = 'razeenahmad';
@@ -31,17 +32,50 @@ const emptyFolder = () => (folder ??= mkdtempSync(join(tmpdir(), 'razeen-eval-')
 export const cleanEnv = () =>
   Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$|ANTHROPIC_API_KEY$)/.test(k)));
 
-function runClaude(args: string[], stdin: string, timeoutMs: number, env: Record<string, string> = {}): Promise<CliEvent[]> {
+/** The tool calls in one event, each with the name the site's MCP gives it. */
+export const toolUses = (e: CliEvent): { id: string; name: string; input: unknown }[] =>
+  e.type !== 'assistant' || !Array.isArray(e.message?.content)
+    ? []
+    : e.message.content.filter((b: any) => b.type === 'tool_use').map((b: any) => ({ id: b.id, name: String(b.name).replace(`mcp__${SERVER}__`, ''), input: b.input }));
+
+/** Tells `onTool` of each lookup in one event: the site's tools only, not the answer itself. */
+export const reportLookups = (e: CliEvent, onTool: OnTool) => {
+  for (const t of toolUses(e)) if (t.name !== ANSWER_TOOL) onTool(t.name, t.input);
+};
+
+// `onEvent` sees each event as Claude Code prints it, for what has to be shown before the session ends.
+function runClaude(
+  args: string[],
+  stdin: string,
+  timeoutMs: number,
+  env: Record<string, string> = {},
+  onEvent?: (e: CliEvent) => void,
+): Promise<CliEvent[]> {
   const base = ['-p', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '', '--output-format', 'stream-json', '--verbose'];
   return new Promise((resolve, reject) => {
     const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: { ...cleanEnv(), ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
+    let unread = '';
     let err = '';
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error(`claude -p took longer than ${timeoutMs / 1000}s`));
     }, timeoutMs);
-    child.stdout.on('data', (d) => (out += d));
+    child.stdout.on('data', (d) => {
+      out += d;
+      if (!onEvent) return;
+      const lines = (unread + d).split('\n');
+      unread = lines.pop()!;
+      for (const line of lines) {
+        let e: CliEvent;
+        try {
+          e = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        onEvent(e);
+      }
+    });
     child.stderr.on('data', (d) => (err += d));
     child.on('error', (e) => {
       clearTimeout(timer);
@@ -95,7 +129,6 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
   if (status !== 'connected') throw new Error(`MCP server ${SERVER} was ${status ?? 'missing'}`);
   const blocks = (role: string) => events.filter((e) => e.type === role).flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : []));
   const failed = new Map<string, boolean>(blocks('user').filter((b) => b.type === 'tool_result').map((b) => [b.tool_use_id, Boolean(b.is_error)]));
-  const prefix = `mcp__${SERVER}__`;
   // Claude Code sends each block of a model turn as its own event, all carrying the turn's message id: a round is one turn.
   const turns: unknown[] = [];
   const toolCalls: ToolCall[] = events
@@ -103,10 +136,7 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
     .flatMap((e, i) => {
       const turn = e.message?.id ?? `event ${i}`;
       if (!turns.includes(turn)) turns.push(turn);
-      const content: any[] = Array.isArray(e.message?.content) ? e.message.content : [];
-      return content
-        .filter((b) => b.type === 'tool_use')
-        .map((b) => ({ name: String(b.name).replace(prefix, ''), input: b.input, isError: failed.get(b.id) ?? null, round: turns.indexOf(turn) }));
+      return toolUses(e).map((t) => ({ name: t.name, input: t.input, isError: failed.get(t.id) ?? null, round: turns.indexOf(turn) }));
     });
   const r = result(events);
   return {
@@ -127,7 +157,11 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
  * its cap on what one call writes, thinking included. The tools still come over MCP, so they are the same tools
  * with the same descriptions and output.
  */
-export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { system: string; schema: object; maxTokens: number }): Promise<Answer> {
+export async function askWithClaudeCode(
+  prompt: string,
+  o: AskOptions,
+  chat?: { system: string; schema: object; maxTokens: number; onTool?: OnTool },
+): Promise<Answer> {
   const mcp = JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: o.mcpUrl } } });
   const events = await runClaude(
     [
@@ -138,6 +172,7 @@ export async function askWithClaudeCode(prompt: string, o: AskOptions, chat?: { 
     prompt,
     o.timeoutMs,
     chat ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(chat.maxTokens) } : {},
+    chat?.onTool ? (e) => reportLookups(e, chat.onTool!) : undefined,
   );
   return answerFromEvents(events, o.model);
 }

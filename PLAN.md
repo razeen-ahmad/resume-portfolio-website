@@ -150,7 +150,21 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         Razeen?", "What's the biggest system he's worked on?", "Paste a job posting to see how he fits." (opens the
         box for a paste). After an answer, the model writes up to three follow-ups, each shown under the item it
         relates to: click sends it, "+" puts it in the box to edit. Each must pass Jev's topic check and the lead's check
-        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown.
+        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. On an
+        item shown as a short line, its follow-up appears once "Show more" opens it (Razeen, 2026-12-12). When
+        nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12).
+      - Live steps (Razeen, 2026-12-11): while Claude works, the Worker streams a phrase for each lookup, written by
+        code from the tool and what it was given, in the present tense (`STEPS` in chat-config.ts), then the answer.
+        Each is at most 8 words, and a project goes by its id as words, so none needs a name written (2026-12-12).
+        The page's wait shows them in its rotation: lookups first, oldest first, each once; the fixed phrases loop; the
+        slow ones take over as before. Fixed replies stay one JSON. Razeen wrote `nextPhrase` (wait.ts).
+      - The chat's look (Razeen, 2026-12-12, picked from a demo): terminal style, read like a text conversation. It
+        starts centered with the starters; the first question drops the box to the bottom and the conversation fills
+        the window. The question is boxed on the right, the answer on the left, each under a small label. Each phrase
+        types in after a block cursor; the bar is 10 blocks, the leading one filled in eighths so a slow answer's crawl
+        still shows (his idea), on the same pacing. Under it, the faint lines are rows of the bar's light shade with a
+        darker band stepping across. Animations jump in a few steps, 8-bit style; reduced motion turns
+        them off. Enter sends; Shift+Enter is a new line.
       - Reusing answers to cut cost (Razeen, 2026-12-10; next iteration): preset answers for the starters, written once,
         checked by the same code and reviewed by him, with some variety so they aren't static. Saved answers for repeated
         typed questions are the eventual goal; they mean storing something derived from each question, so they wait for

@@ -3,7 +3,7 @@
 // and layout. What only the chat's own code on the API has: its lookup limits (5 rounds of 5, which the eval's report
 // counts instead), its cap on tool output, and prompt caching. Used by the eval (--chat) and by
 // `npm run preview:subscription`.
-import { answerFormat, chatInstructions, type AnswerResult } from '../src/lib/assistant.ts';
+import { answerFormat, chatInstructions, type AnswerResult, type OnTool } from '../src/lib/assistant.ts';
 import { ANSWER } from '../src/lib/chat-config.ts';
 import type { ChatMessage } from '../src/lib/chat-request.ts';
 import { finishAnswer, type ModelAnswer } from '../src/lib/cited-answer.ts';
@@ -18,11 +18,12 @@ export function chatPrompt(question: string, history: ChatMessage[]): string {
   return `Earlier in this conversation:\n\n${turns}\n\nThe visitor now asks:\n\n${question}`;
 }
 
-export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: AskOptions, now = new Date()) {
+export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: AskOptions, now = new Date(), onTool?: OnTool) {
   const answer = await askWithClaudeCode(chatPrompt(question, history), o, {
     system: chatInstructions(c.profile.name),
     schema: answerFormat(c, now).schema,
     maxTokens: ANSWER.maxTokens,
+    onTool,
   });
   if (answer.structured === undefined) throw new Error('no structured answer');
   const given = answer.structured as ModelAnswer;
