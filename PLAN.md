@@ -155,6 +155,10 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12). Jev
         checks them before the answer is sent, so each pops in with its match (Razeen, 2026-12-12); it waits at most
         1 s, and a follow-up Jev couldn't check doesn't show. The eval runs the same check and lists them in review.md.
+        No check that the site answers a pill's own question (Razeen, 2026-12-12): one that leads to "not on the site"
+        gets the same honest reply a typed question would. The keyword search can't tell (it partly matched a made-up
+        "Which load-testing tool did he use?"), and asking each pill first would triple an answer's cost. Revisit if
+        pills often dead-end, with search by meaning.
       - Live steps (Razeen, 2026-12-11): while Claude works, the Worker streams a phrase for each lookup, written by
         code from the tool and what it was given, in the present tense (`STEPS` in chat-config.ts), then the answer.
         Each is at most 8 words, and a project goes by its id as words, so none needs a name written (2026-12-12).
