@@ -1,6 +1,6 @@
 // What the chat page says while an answer is written (Razeen's rules, 2026-12-11; test/wait.test.ts checks them):
 // a phrase for each lookup the chat makes, as it makes it, and which phrase shows next.
-import { STEP_MAX_WORDS, STEPS } from './chat-config.ts';
+import { STEP_MAX_CHARS, STEP_MAX_WORDS, STEPS } from './chat-config.ts';
 import { findProject } from './lookups.ts';
 import type { Content } from './schema.ts';
 
@@ -37,12 +37,26 @@ export function nextPhrase(wait: Wait, lists: Phrases, random: number): string {
 }
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+const chars = (text: string) => [...text]; // by code point, so a cut never splits one
 
-/** The template filled with as many of `text`'s words as keep the phrase within STEP_MAX_WORDS, marking a cut. */
+/**
+ * The template filled with as much of `text` as keeps the phrase within STEP_MAX_WORDS and STEP_MAX_CHARS, marking a
+ * cut. Too many characters (a long word, or a language written without spaces) cuts at the last whole word that fits,
+ * or mid-word if there is none.
+ */
 function fill(template: (text: string) => string, text: string): string {
-  const room = STEP_MAX_WORDS - (words(template('x')).length - 1);
   const given = words(text);
-  return template(given.length > room ? `${given.slice(0, room).join(' ')}…` : given.join(' '));
+  const room = STEP_MAX_WORDS - (words(template('x')).length - 1);
+  let kept = given.slice(0, room).join(' ');
+  let cut = given.length > room;
+  const phrase = () => template(cut ? `${kept}…` : kept);
+  if (chars(phrase()).length > STEP_MAX_CHARS) {
+    cut = true;
+    kept = chars(kept).slice(0, STEP_MAX_CHARS - chars(template('')).length - 1).join('');
+    const space = kept.lastIndexOf(' ');
+    if (space > 0) kept = kept.slice(0, space);
+  }
+  return phrase();
 }
 
 /** The phrase for one lookup, from the tool's name and what it was given; none for one it can't name. */

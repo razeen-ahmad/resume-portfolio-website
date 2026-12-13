@@ -32,6 +32,7 @@ import { runChecks, layoutCheck } from './checks.ts';
 import { askAsChat } from './as-chat.ts';
 import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
 import { costUsd } from '../src/lib/cost.ts';
+import { checkFollowUps, followUpContext } from '../src/lib/follow-ups.ts';
 import { checkTopic } from '../src/lib/gate.ts';
 import { declinedReply, fixedReply } from '../src/lib/routing.ts';
 import { judge, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
@@ -161,8 +162,14 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   const { answer: a, given, finished: f } = await askAsChat(parsedContent, asked, [], o, now);
   const lead = f.leadDropped ? 'dropped' : f.kind === 'answer' && f.cited.lead ? 'shown' : 'none';
   const text = f.kind === 'incomplete' ? INCOMPLETE_REPLY : f.kind === 'off_topic' ? declinedReply(gate).text : f.text;
-  return { ...a, text, latencyMs: a.latencyMs + gateMs, ...(a.costUsd === undefined ? {} : { costUsd: a.costUsd + gate.costUsd }),
-    chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, gate: kind, ...(cut ? { cut } : {}) } };
+  // Jev's check on the follow-ups, as the Worker runs it before sending: its time counts in the answer's, as there.
+  const followStarted = Date.now();
+  const follow = f.kind === 'answer' ? await checkFollowUps(f.cited, followUpContext([], asked), process.env.TYPESAFE_API_KEY) : undefined;
+  const followMs = Date.now() - followStarted;
+  const followUps = { written: given.follow_ups?.length ?? 0, shown: (follow?.cited.followUps ?? []).map((x) => x.question), ...(follow?.error ? { error: follow.error } : {}) };
+  const extraUsd = gate.costUsd + (follow?.costUsd ?? 0);
+  return { ...a, text, latencyMs: a.latencyMs + gateMs + followMs, ...(a.costUsd === undefined ? {} : { costUsd: a.costUsd + extraUsd }),
+    chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, gate: kind, followUps, ...(cut ? { cut } : {}) } };
 }
 
 async function runOne(c: EvalCase, rep: number) {

@@ -2,7 +2,7 @@
 // oldest first, ahead of the fixed phrases; the fixed phrases loop in random order, never the same twice in a row; past
 // the slow point, the slow phrases take over, starting with the one that says this one is slow.
 import { describe, it, expect } from 'vitest';
-import { STEP_MAX_WORDS } from '../src/lib/chat-config.ts';
+import { STEP_MAX_CHARS, STEP_MAX_WORDS } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 import { allProjects } from '../src/lib/lookups.ts';
 import { nextPhrase, stepPhrase } from '../src/lib/wait.ts';
@@ -102,6 +102,21 @@ describe("a lookup's phrase", () => {
       ...['get_resume', 'get_profile', 'get_contact'].map((name) => step(name)),
     ];
     for (const p of phrases) expect(p!.split(/\s+/).length, p).toBeLessThanOrEqual(STEP_MAX_WORDS);
+    for (const p of phrases) expect([...p!].length, p).toBeLessThanOrEqual(STEP_MAX_CHARS);
+  });
+
+  it('is at most 70 characters, so one long word or a language without spaces is cut too (review, 2026-12-12)', () => {
+    const japanese = '分散システム大規模トラフィック処理とレイテンシ最適化の経験について詳しく教えてください'.repeat(3);
+    const url = `https://example.com/${'a'.repeat(150)}`;
+    const words = 'internationalization observability instrumentation reliability';
+    for (const query of [japanese, url, words]) {
+      const p = step('find_experience', { query })!;
+      expect([...p].length, p).toBeLessThanOrEqual(STEP_MAX_CHARS);
+      expect(p.startsWith('Searching his experience for “'), p).toBe(true);
+      expect(p.endsWith('…”…'), p).toBe(true);
+    }
+    expect(step('find_experience', { query: words })).toBe('Searching his experience for “internationalization observability…”…');
+    expect(step('find_experience', { query: '🙂'.repeat(60) })).toMatch(/^Searching his experience for “(🙂)+…”…$/u); // never half an emoji
   });
 
   it("gives no phrase for a lookup it can't name: an unknown project or tool, or missing search words", () => {

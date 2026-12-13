@@ -24,15 +24,18 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const started = Date.now();
   res.writeHead(200, { 'content-type': STREAM_TYPE });
+  // The Worker closes this request when the visitor leaves: Claude Code is stopped then, as the chat stops Claude.
+  const left = new AbortController();
+  res.on('close', () => left.abort());
   let result: AnswerResult;
   try {
     const { question, history } = JSON.parse(body);
     const o = { model: ANSWER.model, effort: ANSWER.effort, mcpUrl: MCP_URL, maxTokens: ANSWER.maxTokens, timeoutMs: 180_000 };
     const onTool = (name: string, input: unknown) => res.write(eventBytes({ tool: { name, input } }));
-    const { answer, finished } = await askAsChat(content, question, history, o, new Date(), onTool);
+    const { answer, finished } = await askAsChat(content, question, history, o, new Date(), onTool, left.signal);
     result = asChatResult(answer, finished);
   } catch (e) {
-    const error = e instanceof UsageLimitError ? 'subscription usage limit' : e instanceof Error ? e.message.slice(0, 80) : 'unexpected';
+    const error = left.signal.aborted ? 'stopped: the visitor left' : e instanceof UsageLimitError ? 'subscription usage limit' : e instanceof Error ? e.message.slice(0, 80) : 'unexpected';
     result = { kind: 'error', text: '', costUsd: 0, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 }, calls: 0, tools: [], error };
   }
   console.log(JSON.stringify({ subscription: { kind: result.kind, ms: Date.now() - started, calls: result.calls, tools: result.tools, tokens: result.tokens, error: result.error } }));

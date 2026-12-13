@@ -5,7 +5,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { citable } from './blocks.ts';
-import { ANSWER, OFF_TOPIC_REPLY } from './chat-config.ts';
+import { ANSWER, FOLLOW_UPS, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
 import { answerSchema, finishAnswer, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
 import { callCostUsd, type Usage } from './cost.ts';
@@ -92,6 +92,14 @@ export const chatInstructions = (name: string) =>
     `Give at most ${MAX_QUOTES} quotes per item, the strongest first. A quote that isn't word for word is dropped. ` +
       'Write nothing else: no summary, no rating of his fit, and no role he would suit better (the role labels for a ' +
       'question about his best work are the one exception).',
+    // Follow-ups (Razeen, 2026-12-10 and 12-12): code checks them as it checks the lead, then Jev (follow-ups.ts).
+    `Then, in follow_ups, suggest up to ${FOLLOW_UPS.max} questions the visitor might ask next, ones the site answers in ` +
+      'more detail than this answer gives: about the work your quotes show, such as how it was built, what he led or ' +
+      `what came of it. Write each as the visitor would ask it, in at most ${FOLLOW_UPS.maxWords} words, calling him ` +
+      '"he" or by name. In item, give the ask of the item it follows from, word for word, or leave it empty when it ' +
+      'follows from the whole answer. A follow-up keeps the lead\'s rules: no rating, and no number, company or ' +
+      'technology that is in neither your quotes nor the question. Never suggest what the answer already says, or ' +
+      'what the site doesn\'t cover. When on_topic is false, give none.',
     // The MCP's instructions speak to an AI assistant with tools; a visitor sees only the lead and the notes.
     "Visitors can't see your tools: never name a tool or describe how you looked something up in a lead or a note.",
   ].join('\n');
@@ -108,7 +116,9 @@ export function chatTools(): Anthropic.Tool[] {
  * wait for a reply to start, not its writing, so an answer within the output cap isn't cut off for taking long.
  */
 export interface MessagesClient {
-  messages: { stream(params: Anthropic.MessageStreamParams): { finalMessage(): PromiseLike<Anthropic.Message> } };
+  messages: {
+    stream(params: Anthropic.MessageStreamParams, options?: { signal?: AbortSignal }): { finalMessage(): PromiseLike<Anthropic.Message> };
+  };
 }
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
@@ -179,6 +189,10 @@ export interface AnswerResult {
 /** Told of each lookup as it runs, so the page can say what the chat is doing. */
 export type OnTool = (name: string, input: unknown) => void;
 
+/**
+ * `signal` stops the answer, such as when the visitor leaves: no further call starts, and the call being written is
+ * cut off and counted at its maximum, since it may have been billed.
+ */
 export async function answerQuestion(
   client: MessagesClient,
   c: Content,
@@ -186,6 +200,7 @@ export async function answerQuestion(
   history: ChatMessage[],
   now: Date,
   onTool?: OnTool,
+  signal?: AbortSignal,
 ): Promise<AnswerResult> {
   const system = chatInstructions(c.profile.name);
   const tools = chatTools();
@@ -224,6 +239,7 @@ export async function answerQuestion(
   };
 
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) {
+    if (signal?.aborted) return done('error', '', call, 'stopped');
     let res: Anthropic.Message;
     try {
       res = await client.messages.stream({
@@ -238,7 +254,7 @@ export async function answerQuestion(
         output_config: { effort: ANSWER.effort, format },
         // The last call may only answer, with what was found.
         ...(call === ANSWER.maxToolRounds ? { tool_choice: { type: 'none' as const } } : {}),
-      }).finalMessage();
+      }, { signal }).finalMessage();
     } catch (e) {
       costUsd += callMaxUsd(call, prompt);
       return done('error', '', call + 1, errorName(e));

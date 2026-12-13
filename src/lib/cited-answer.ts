@@ -4,7 +4,7 @@
 // about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
 // sentence that code checks too (Razeen, 2026-12-08: option C).
 import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
-import { askAbout, GROUP_NAMES, inWords, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
+import { askAbout, FOLLOW_UPS, GROUP_NAMES, inWords, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
 import { ungroundedFigures } from './numbers.ts';
@@ -28,6 +28,8 @@ export interface ModelAnswer {
   /** A question about his best work, whose answer depends on the role. */
   depends_on_role?: boolean;
   items: { ask: string; match: (typeof MATCHES)[number]; note: string; evidence: { id: string; quote: string }[] }[];
+  /** Questions the visitor might ask next. `item`: the ask of the item it follows from, or empty for the whole answer. */
+  follow_ups?: { question: string; item: string }[];
 }
 
 /** The JSON schema the model's answer must follow. Ids are an enum, so it can't cite one that doesn't exist. */
@@ -51,6 +53,14 @@ export function answerSchema(ids: string[]) {
         },
       }),
     },
+    follow_ups: {
+      type: 'array',
+      description: `Up to ${FOLLOW_UPS.max} questions the visitor might ask next, which the site can answer in more detail. Empty when off topic.`,
+      items: obj({
+        question: { type: 'string', description: `As the visitor would ask it, in at most ${FOLLOW_UPS.maxWords} words.` },
+        item: { type: 'string', description: 'The ask of the item it follows from, word for word, or empty when it follows from the whole answer.' },
+      }),
+    },
   });
 }
 
@@ -68,6 +78,11 @@ export interface CitedItem {
   note?: string;
   quotes: Quote[];
 }
+/** A question shown for the visitor to ask next. `item`: the ask of the match it's shown under; none, at the end. */
+export interface FollowUp {
+  question: string;
+  item?: string;
+}
 export interface CitedAnswer {
   layout: Layout;
   /** The model's one sentence on an "answer" layout, if it passed the checks; otherwise empty. */
@@ -79,6 +94,8 @@ export interface CitedAnswer {
   askRole?: boolean;
   /** The chat's limits ended its lookups early, so what it found nothing for is shown as not checked, not as missing. */
   cutShort?: boolean;
+  /** Questions to ask next that passed the checks here; the Worker then keeps those Jev sorts as career (follow-ups.ts). */
+  followUps?: FollowUp[];
 }
 
 /** A quote from his own words must be this long, so a fragment can't pass as evidence. */
@@ -229,7 +246,35 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
   const sources = [...shown.map((q) => q.text), ...about, question];
   out.lead = checkLead(lead, sources, words(c.profile.name));
   if (layout === 'answer' && found && a.depends_on_role === true) out.askRole = true;
+  const followUps = pickFollowUps(a.follow_ups ?? [], out, sources, question, words(c.profile.name));
+  if (followUps.length) out.followUps = followUps;
   return { cited: out, dropped, quoted, leadDropped: lead !== '' && out.lead === '' };
+}
+
+/**
+ * The follow-ups that pass, the first FOLLOW_UPS.max of them. Each is held to the lead's rules, since it reads as the
+ * site's words: no rating, and no number or name the answer's quotes or the question don't hold. One tied to a match
+ * goes under it, so that match must have quotes: one tied to something the site doesn't cover would only lead to
+ * "not on the site" again. A follow-up tied to nothing goes at the end, even when nothing was found (Razeen,
+ * 2026-12-12). One too long for a button, the visitor's own question again, or a repeat is dropped.
+ */
+function pickFollowUps(given: { question: string; item: string }[], a: CitedAnswer, sources: string[], question: string, allowed: string[]): FollowUp[] {
+  const key = (s: string) => words(s).join(' ');
+  const matches = new Map([...a.direct, ...a.closest].map((i) => [key(i.ask), i.ask]));
+  const seen = new Set([key(question)]);
+  const kept: FollowUp[] = [];
+  for (const f of given) {
+    const text = plainText(f.question ?? '');
+    const tied = key(plainText(f.item ?? ''));
+    const item = tied ? matches.get(tied) : undefined;
+    if (tied && !item) continue;
+    if (words(text).length > FOLLOW_UPS.maxWords || text.length > FOLLOW_UPS.maxChars || seen.has(key(text))) continue;
+    if (!checkLead(text, sources, allowed)) continue;
+    seen.add(key(text));
+    kept.push({ question: text, ...(item ? { item } : {}) });
+    if (kept.length === FOLLOW_UPS.max) break;
+  }
+  return kept;
 }
 
 /**
@@ -263,20 +308,23 @@ export interface Ask {
 
 /**
  * One part of an answer as shown, in order. The page draws these; answerText writes them as plain text. `asks` are
- * buttons the page draws after a text, or in place of a list's bullets; plain text leaves them out.
+ * buttons the page draws after a text, or in place of a list's bullets; plain text leaves them out, and the
+ * follow-ups too.
  */
 export type Part =
   | { kind: 'text'; role: 'lead' | 'group-name' | 'ask-him' | 'ask-role'; text: string; asks?: Ask[] }
   | { kind: 'item'; label?: string; note?: string; quotes: Quote[] }
   | { kind: 'short'; items: { label: string; note?: string; quotes: Quote[] }[] }
   | { kind: 'list'; heading: string; items: string[]; asks?: Ask[] }
+  | { kind: 'follow-ups'; questions: string[] }
   | { kind: 'more' };
 
 /**
  * An answer's parts with the first `detailed` matches in full. "fit": the three groups. "answer": the lead, his
  * lines with no heading over the direct matches (nor a label, when one thing was asked and found), closest matches
  * under their heading, and what the site doesn't cover in one line that points to his email (with no lead, when
- * that is all there is). An answer about his best work ends by asking what role they hire for.
+ * that is all there is). An answer about his best work ends by asking what role they hire for. A match's follow-ups
+ * come right after it once it shows in full (Razeen, 2026-12-12); those tied to no match, last.
  */
 export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
   const full = inDetail(a, detailed);
@@ -289,9 +337,16 @@ export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
     const short = items.filter((i) => !full.has(i));
     return [
       ...(heading ? [{ kind: 'text', role: 'group-name', text: heading } as const] : []),
-      ...long.map((i) => ({ kind: 'item', ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes }) as const),
+      ...long.flatMap((i): Part[] => [
+        { kind: 'item', ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes },
+        ...followUps(i.ask),
+      ]),
       ...(short.length ? [{ kind: 'short', items: short.map((i) => ({ label: i.ask, ...(i.note ? { note: i.note } : {}), quotes: i.quotes })) } as const] : []),
     ];
+  };
+  const followUps = (item?: string): Part[] => {
+    const questions = (a.followUps ?? []).filter((f) => f.item === item).map((f) => f.question);
+    return questions.length ? [{ kind: 'follow-ups', questions }] : [];
   };
   // What the limits cut off can still be asked about: one button for each (Razeen, 2026-12-10).
   const asks = a.cutShort ? { asks: a.notMentioned.map((x) => ({ label: x, question: askAbout(x) })) } : {};
@@ -307,6 +362,7 @@ export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
     ...missing,
     ...(a.askRole ? [{ kind: 'text', role: 'ask-role', text: ROLE_QUESTION } as const] : []),
     ...(hasMore(a, detailed) ? [{ kind: 'more' } as const] : []),
+    ...followUps(undefined),
   ];
 }
 
@@ -331,7 +387,9 @@ export function answerText(a: CitedAnswer, detailed = Infinity): string {
         return [p.heading, ...p.items.map((x) => `- ${x}`)].join('\n');
       case 'more':
         return MORE_OFFER;
+      case 'follow-ups':
+        return '';
     }
   };
-  return parts(a, detailed).map(text).join('\n\n');
+  return parts(a, detailed).filter((p) => p.kind !== 'follow-ups').map(text).join('\n\n');
 }

@@ -43,20 +43,26 @@ export const reportLookups = (e: CliEvent, onTool: OnTool) => {
   for (const t of toolUses(e)) if (t.name !== ANSWER_TOOL) onTool(t.name, t.input);
 };
 
-// `onEvent` sees each event as Claude Code prints it, for what has to be shown before the session ends.
+// `onEvent` sees each event as Claude Code prints it, for what has to be shown before the session ends. `signal` ends
+// the session early: Claude Code is stopped and the promise rejects.
 function runClaude(
   args: string[],
   stdin: string,
   timeoutMs: number,
   env: Record<string, string> = {},
   onEvent?: (e: CliEvent) => void,
+  signal?: AbortSignal,
 ): Promise<CliEvent[]> {
   const base = ['-p', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '', '--output-format', 'stream-json', '--verbose'];
   return new Promise((resolve, reject) => {
-    const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: { ...cleanEnv(), ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn('claude', [...base, ...args], { cwd: emptyFolder(), env: { ...cleanEnv(), ...env }, stdio: ['pipe', 'pipe', 'pipe'], signal });
     let out = '';
     let unread = '';
     let err = '';
+    // As text, decoded across chunks: a character whose bytes arrive in two chunks would otherwise become two
+    // replacement characters, and a quote holding it (an accent, a dash, curly quotes) would fail the word-for-word check.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error(`claude -p took longer than ${timeoutMs / 1000}s`));
@@ -160,7 +166,7 @@ export function answerFromEvents(events: CliEvent[], model: string): Answer {
 export async function askWithClaudeCode(
   prompt: string,
   o: AskOptions,
-  chat?: { system: string; schema: object; maxTokens: number; onTool?: OnTool },
+  chat?: { system: string; schema: object; maxTokens: number; onTool?: OnTool; signal?: AbortSignal },
 ): Promise<Answer> {
   const mcp = JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url: o.mcpUrl } } });
   const events = await runClaude(
@@ -173,6 +179,7 @@ export async function askWithClaudeCode(
     o.timeoutMs,
     chat ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(chat.maxTokens) } : {},
     chat?.onTool ? (e) => reportLookups(e, chat.onTool!) : undefined,
+    chat?.signal,
   );
   return answerFromEvents(events, o.model);
 }

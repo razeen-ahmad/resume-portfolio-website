@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { MessagesClient } from '../src/lib/assistant.ts';
+import type { CitedAnswer } from '../src/lib/cited-answer.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
 import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY, STEPS, THANKS_REPLY } from '../src/lib/chat-config.ts';
 import { eventBytes, readEvents, STREAM_TYPE } from '../src/lib/chat-stream.ts';
@@ -25,17 +26,20 @@ const LOW: Scores = { career: 0.02, posting: 0.02, site: 0.02, request: 0.02, gr
 type Lookup = [name: string, input: Record<string, unknown>];
 
 // `lookups`: Claude's first call makes these, and its second answers.
-function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null; lookups?: Lookup[] } = {}) {
+// `followUps`: the answer's, with Jev's scores for any one that isn't a career question in `scoresFor`.
+function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?: 'answer' | 'off_topic' | 'throw' | null; lookups?: Lookup[]; followUps?: { question: string; item: string }[]; scoresFor?: Record<string, Partial<Scores>> } = {}) {
   const store = memoryStore();
   const ledger = {
     reserve: vi.fn(async (id: string, amount: number, cap: number) => reserve(store, id, amount, cap, NOW.getTime())),
     settle: vi.fn(async (id: string, actual: number) => settle(store, id, actual)),
   };
-  const fetch = vi.fn(async (url: string | URL | Request) => {
+  const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     if (url === SITEVERIFY_URL) return Response.json({ success: o.human ?? true });
     if (url === JEV_URL) {
       if (o.scores === 'error') return new Response('down', { status: 503 });
-      const ps = { ...LOW, ...(o.scores ?? { career: 0.95 }) };
+      const { state } = JSON.parse(String(init?.body));
+      const message = typeof state === 'string' ? state : state.message;
+      const ps = { ...LOW, ...(o.scoresFor?.[message] ?? o.scores ?? { career: 0.95 }) };
       const answers = Object.fromEntries(Object.entries(ps).map(([k, noul]) => [k, { type: 'noul', noul }]));
       return Response.json({ answers, usage: { input_tokens: 500, output_tokens: 2 } });
     }
@@ -47,7 +51,7 @@ function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?
       const content = o.lookups.map(([name, input], i) => ({ type: 'tool_use', id: `tu_${i}`, name, input }));
       return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: HAIKU_USAGE, content } as unknown as Anthropic.Message;
     }
-    const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS] });
+    const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS], ...(o.followUps ? { follow_ups: o.followUps } : {}) });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
   const claude: MessagesClient | null = o.claude === null ? null : { messages: { stream: (p) => ({ finalMessage: () => create(p) }) } };
@@ -211,7 +215,7 @@ describe('/api/chat', () => {
     expect((await json(await handleChat(ask({ question: 'hello!' }), ENV, setup({ scores: { greeting: 0.98 } }).deps))).streamed).toBe(false);
   });
 
-  it('keeps the Worker running until the answer is settled and logged', async () => {
+  it('asks the Worker to keep running until the answer is settled and logged', async () => {
     const s = setup();
     const kept: Promise<unknown>[] = [];
     const res = await handleChat(ask(), ENV, { ...s.deps, waitUntil: (p) => kept.push(p) });
@@ -220,6 +224,48 @@ describe('/api/chat', () => {
     await kept[0];
     expect(s.logs[0]).toMatchObject({ kind: 'answer' });
     expect(s.ledger.settle).toHaveBeenCalledOnce();
+  });
+
+  it('has Jev check the follow-ups before the answer goes, keeping career questions, and counts and logs it', async () => {
+    const followUps = [{ question: 'What did he build for payments?', item: 'Payments' }, { question: 'Will he review my startup idea?', item: '' }];
+    const s = setup({ followUps, scoresFor: { 'Will he review my startup idea?': { request: 0.9 } } });
+    const r = await json(await handleChat(ask({ history: [{ role: 'user', content: 'Where does he work?' }, { role: 'assistant', content: 'Amazon.' }] }), ENV, s.deps));
+    expect((r.last as { cited: CitedAnswer }).cited.followUps).toEqual([{ question: 'What did he build for payments?', item: 'Payments' }]);
+    // Each read with the visitor's latest two questions, as Jev will read it once asked.
+    const states = s.fetch.mock.calls.filter((c) => c[0] === JEV_URL).map((c) => JSON.parse(String(c[1]!.body)).state);
+    expect(states.slice(1)).toEqual(followUps.map((f) => ({ message: f.question, earlier_questions_in_this_chat: ['Where does he work?', QUESTION] })));
+    expect(s.logs[0]).toMatchObject({ kind: 'answer', followUps: { given: 2, shown: 1 } });
+    const jevUsd = (3 * 500 * 0.042) / 1e6;
+    const claude = (4000 * PRICES[ANSWER.model].input + 300 * PRICES[ANSWER.model].output) / 1e6;
+    expect(status(s.store, NOW.getTime())).toEqual({ spentUsd: expect.closeTo(claude + jevUsd, 12), reservedUsd: 0 });
+  });
+
+  it('stops the answer when the visitor leaves, settling what it cost and logging it as left', async () => {
+    const s = setup({ lookups: [['get_resume', {}]] });
+    let calls = 0;
+    // The first call looks something up; the second, the answer, is still being written when the visitor leaves.
+    const claude: MessagesClient = {
+      messages: {
+        stream: (p, o) => ({
+          finalMessage: () => (++calls === 1 ? s.create(p) : new Promise((_, reject) => o?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))),
+        }),
+      },
+    };
+    const kept: Promise<unknown>[] = [];
+    const visit = new AbortController(); // Cloudflare aborts the request's signal when the visitor disconnects
+    const request = new Request(ask(), { signal: visit.signal });
+    const res = await handleChat(request, ENV, { ...s.deps, claude, waitUntil: (p) => kept.push(p) });
+    const reader = res.body!.getReader();
+    await reader.read(); // the lookup's phrase
+    visit.abort(); // the page closes
+    await kept[0];
+    expect(calls).toBe(2); // no call after the visitor left
+    expect(s.logs).toEqual([expect.objectContaining({ kind: 'left', gate: 'career', calls: 2 })]);
+    const { spentUsd, reservedUsd } = status(s.store, NOW.getTime());
+    expect(reservedUsd).toBe(0);
+    // Jev, the first call and the cut-off one at its maximum: less than the five rounds reserved.
+    expect(spentUsd).toBeGreaterThan(0);
+    expect(spentUsd).toBeLessThan(s.ledger.reserve.mock.calls[0][1] / 2);
   });
 
   it('locally, takes answers from the subscription bridge instead of the API, with everything else as on the site', async () => {

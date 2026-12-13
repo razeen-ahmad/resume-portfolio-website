@@ -18,12 +18,14 @@ export function chatPrompt(question: string, history: ChatMessage[]): string {
   return `Earlier in this conversation:\n\n${turns}\n\nThe visitor now asks:\n\n${question}`;
 }
 
-export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: AskOptions, now = new Date(), onTool?: OnTool) {
+/** `signal` stops Claude Code, as a visitor leaving stops the chat's answer. */
+export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: AskOptions, now = new Date(), onTool?: OnTool, signal?: AbortSignal) {
   const answer = await askWithClaudeCode(chatPrompt(question, history), o, {
     system: chatInstructions(c.profile.name),
     schema: answerFormat(c, now).schema,
     maxTokens: ANSWER.maxTokens,
     onTool,
+    signal,
   });
   if (answer.structured === undefined) throw new Error('no structured answer');
   const given = answer.structured as ModelAnswer;

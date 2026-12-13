@@ -7,6 +7,7 @@ import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
 import { eventStream } from '../lib/chat-stream.ts';
+import { checkFollowUps, followUpContext, followUpsMaxUsd } from '../lib/follow-ups.ts';
 import { checkTopic, gateMaxUsd, type GateResult } from '../lib/gate.ts';
 import { declinedReply, fixedReply } from '../lib/routing.ts';
 import type { Content } from '../lib/schema.ts';
@@ -36,12 +37,16 @@ export interface ChatDeps {
   /** Null without an Anthropic key: the chat then answers with an error and spends nothing. */
   claude: MessagesClient | null;
   /** Local only (`npm run preview:subscription`): answers come from here instead of Claude on the API. */
-  answer?: (question: string, history: ChatMessage[], onTool?: OnTool) => Promise<AnswerResult>;
+  answer?: (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal) => Promise<AnswerResult>;
   fetch: typeof fetch;
   now: Date;
   /** One line per question: what happened and what it cost, never what was asked. */
   log?: (entry: Record<string, unknown>) => void;
-  /** Keeps the Worker running until the answer is settled and logged, even if the visitor leaves first. */
+  /**
+   * Keeps the Worker running after the visitor leaves, for about 30 s (Cloudflare's limit): long enough to stop the
+   * answer, settle what it cost and log it. If that ever took longer, the line would be lost and the reservation would
+   * count in full once it expires (RESERVATION_TTL_MS).
+   */
   waitUntil?: (work: Promise<unknown>) => void;
 }
 
@@ -58,7 +63,9 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });
 
   const started = Date.now();
-  const log = (kind: ChatKind, extra: Record<string, unknown> = {}) => deps.log?.({ kind, ms: Date.now() - started, ...extra });
+  // "left": the visitor left before the answer came, so it was stopped (Razeen, 2026-12-12). The line still counts the
+  // question and what it cost.
+  const log = (kind: ChatKind | 'left', extra: Record<string, unknown> = {}) => deps.log?.({ kind, ms: Date.now() - started, ...extra });
   if (!enabled) {
     log('paused', { reason: 'switched off' });
     return reply('paused', PAUSED_REPLY);
@@ -88,7 +95,8 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   // Reserve the most this question could cost before spending anything.
   const cap = Number(env.CHAT_BUDGET_USD);
   const earlier = history.filter((m) => m.role === 'user').map((m) => m.content);
-  const maxUsd = gateMaxUsd(question, earlier) + answerMaxUsd(deps.content.profile.name, question, history);
+  const context = followUpContext(earlier, question);
+  const maxUsd = gateMaxUsd(question, earlier) + answerMaxUsd(deps.content.profile.name, question, history) + followUpsMaxUsd(context);
   const id = crypto.randomUUID();
   let reserved: boolean;
   try {
@@ -122,7 +130,9 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   }
 
   // Claude takes seconds, so its reply streams: each lookup's phrase as it's made (wait.ts), then the answer. The
-  // status is sent first, so from here an error is told in the answer.
+  // status is sent first, so from here an error is told in the answer. A visitor who leaves stops the answer: Cloudflare
+  // aborts request.signal when they disconnect (by default from compatibility date 2026-11-17; see wrangler.jsonc).
+  const left = request.signal;
   const stream = eventStream();
   const onTool: OnTool = (name, input) => {
     const step = stepPhrase(deps.content, name, input);
@@ -133,19 +143,25 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     let final = replyBody('error', ERROR_REPLY);
     try {
       const a = deps.answer
-        ? await deps.answer(question, history, onTool)
-        : await answerQuestion(deps.claude!, deps.content, question, history, deps.now, onTool);
-      spentUsd = gate.costUsd + a.costUsd;
+        ? await deps.answer(question, history, onTool, left)
+        : await answerQuestion(deps.claude!, deps.content, question, history, deps.now, onTool, left);
+      // Jev checks the follow-ups before the answer goes, so each shows with its match (Razeen, 2026-12-12).
+      const follow = a.cited && !left.aborted ? await checkFollowUps(a.cited, context, env.TYPESAFE_API_KEY, deps.fetch) : undefined;
+      const cited = follow?.cited ?? a.cited;
+      spentUsd = gate.costUsd + a.costUsd + (follow?.costUsd ?? 0);
       const declined = a.kind === 'off_topic' ? declinedReply(gate) : undefined;
       const kind: ChatKind = declined ? declined.kind : a.kind === 'answer' ? 'answer' : 'error';
-      log(kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens });
-      if (a.kind === 'answer') final = replyBody('answer', a.text, a.cited);
+      const followUps = follow?.given ? { given: follow.given, shown: cited?.followUps?.length ?? 0, ...(follow.error ? { error: follow.error } : {}) } : undefined;
+      log(left.aborted ? 'left' : kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens, ...(followUps ? { followUps } : {}) });
+      if (a.kind === 'answer') final = replyBody('answer', a.text, cited);
       else if (declined) final = replyBody(declined.kind, declined.text);
       else if (a.kind === 'incomplete') final = replyBody('error', INCOMPLETE_REPLY);
     } catch (e) {
-      failed(e);
+      if (left.aborted) log('left', { ...gateLog, maxUsd });
+      else failed(e);
     }
     await settle(spentUsd);
+    if (left.aborted) return; // no one to send it to: a write would wait for a reader forever
     await stream.send(final);
     await stream.close();
   })();

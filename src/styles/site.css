@@ -3,15 +3,15 @@
 :root {
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --l-text: #111111; --l-muted: #666666; --l-line: #d4d4d4; --l-accent: #0b7a4b; --l-bg: #ffffff; --l-soft: #f6f6f6;
-  --d-text: #ededed; --d-muted: #9a9a9a; --d-line: #333333; --d-accent: #4ade80; --d-bg: #0a0a0a; --d-soft: #141414;
-  --text: var(--l-text); --muted: var(--l-muted); --line: var(--l-line); --accent: var(--l-accent); --bg: var(--l-bg); --soft: var(--l-soft);
+  --l-text: #111111; --l-muted: #666666; --l-line: #d4d4d4; --l-accent: #0b7a4b; --l-bg: #ffffff; --l-soft: #f6f6f6; --l-warn: #b42318;
+  --d-text: #ededed; --d-muted: #9a9a9a; --d-line: #333333; --d-accent: #4ade80; --d-bg: #0a0a0a; --d-soft: #141414; --d-warn: #f87171;
+  --text: var(--l-text); --muted: var(--l-muted); --line: var(--l-line); --accent: var(--l-accent); --bg: var(--l-bg); --soft: var(--l-soft); --warn: var(--l-warn);
   font-family: var(--sans); line-height: 1.6; color: var(--text);
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); }
+  :root:not([data-mode="light"]) { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); --warn: var(--d-warn); }
 }
-:root[data-mode="dark"] { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); }
+:root[data-mode="dark"] { --text: var(--d-text); --muted: var(--d-muted); --line: var(--d-line); --accent: var(--d-accent); --bg: var(--d-bg); --soft: var(--d-soft); --warn: var(--d-warn); }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
@@ -29,12 +29,29 @@ h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
 
 .site-header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center;
   max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem; border-bottom: 1px dashed var(--line); font-size: .9rem; }
-.site-header nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+.site-header nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;
+  /* The nav is a popover, for the menu below; everywhere else it's a plain row, so the browser's popover look is undone. */
+  position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none; }
 .site-header a { text-decoration: none; color: var(--text); }
 .site-header nav a[aria-current] { color: var(--accent); }
 .site-header nav a[aria-current]::before { content: "> "; content: "> " / ""; }
 .brand { font-weight: 700; }
 .mode-toggle { background: none; border: 1px solid var(--line); color: var(--muted); padding: .1rem .5rem; font-size: .8rem; cursor: pointer; }
+.menu-button { display: none; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 1rem; line-height: 1; padding: .3rem .5rem; cursor: pointer; }
+/* A screen too narrow for the header on one line, which takes about 29rem (Razeen, 2026-12-12): the name and a menu
+   button instead. The button opens the links and the color mode under the header, popping in like the chat's answers;
+   Escape, a tap outside or the button closes them. A browser without popovers keeps the links in the header, wrapping. */
+@media (max-width: 29.99rem) {
+  @supports selector(:popover-open) {
+    .site-header { height: 3.5rem; padding-block: 0; flex-wrap: nowrap; }
+    .menu-button { display: block; }
+    .site-header nav:not(:popover-open) { display: none; }
+    .site-header nav:popover-open { position: absolute; inset: 3.5rem 1.25rem auto auto; flex-direction: column; align-items: flex-start;
+      gap: .75rem; min-width: 11rem; padding: .9rem 1.1rem; border: 1px solid var(--line); background: var(--bg); animation: pop .27s steps(3); }
+    .site-header:has(nav:popover-open) .menu-button { color: var(--accent); border-color: var(--accent); }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .site-header nav { animation: none !important; } }
 .site-footer { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem; border-top: 1px dashed var(--line);
   display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; color: var(--muted); font-size: .85rem; }
 
@@ -72,8 +89,10 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The page fills the window, footer included (Razeen, 2026-12-12). Before the first question, its heading, box and
    starters sit in the middle; after it, the conversation fills the space and the box drops to the bottom, in steps,
-   like an 8-bit game. */
-body:has(.chat) { display: flex; flex-direction: column; height: 100dvh; }
+   like an 8-bit game. A window too short for that scrolls instead (below). */
+body:has(.chat) { display: flex; flex-direction: column; min-height: 100dvh; }
+/* The header and footer keep the site's width here: a column would otherwise shrink them to their content. */
+body:has(.chat) > .site-header, body:has(.chat) > .site-footer { width: 100%; }
 main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem; display: flex; flex-direction: column; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat::before, .chat::after { content: ""; flex: 1 1 0; transition: flex-grow .56s steps(7); }
@@ -88,6 +107,10 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 /* The box: a prompt, the question (growing as it's typed or pasted) and the button, in one frame. */
 .ask-box { display: flex; align-items: flex-end; gap: .6rem; margin-top: .75rem; padding: .3rem .3rem .3rem .75rem; border: 1px solid var(--line); }
 .ask-box:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* A paste longer than the box holds: the box and the warning under it turn red (Razeen, 2026-12-12). */
+.ask-box.over { border-color: var(--warn); }
+.ask-box.over:focus-within { outline-color: var(--warn); }
+.ask .paste-note { color: var(--warn); }
 .ask-box .prompt { font-family: var(--mono); color: var(--accent); padding-bottom: .45rem; }
 .ask textarea { flex: 1; min-width: 0; max-height: 10rem; font: inherit; padding: .4rem 0; color: var(--text); background: none; border: 0; outline: none; resize: none; caret-color: var(--accent); }
 .ask .status:empty { display: none; }
@@ -95,10 +118,18 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 .ask-note { font-size: .8rem; text-align: center; margin: .6rem 0 0; }
 .button:disabled, .button:disabled:hover { opacity: .5; cursor: default; background: var(--text); border-color: var(--text); color: var(--bg); }
 .turns { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 .25rem; }
+/* Once chatting, a window tall enough holds the whole page: the conversation scrolls inside it, above the box. */
+@media (min-height: 36rem) { body:has(.chat.chatting) { height: 100dvh; } }
+/* A shorter one, such as a phone held sideways, scrolls the whole page instead, and the box sticks to the bottom. */
+@media (max-height: 35.99rem) {
+  .chat.chatting .turns { flex-basis: auto; overflow: visible; }
+  .chat.chatting .ask { position: sticky; bottom: 0; background: var(--bg); padding-bottom: .4rem; }
+  .chat.chatting .turn { scroll-margin-bottom: 7rem; }
+}
 .turns:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* A turn reads like a text conversation (Razeen, 2026-12-12): the question boxed on the right, the answer boxed on the
    left, each under a small label; each pops in, in a few frames. */
-.turn { margin: 1rem 0; display: flex; flex-direction: column; }
+.turn { margin: 1rem 0; display: flex; flex-direction: column; scroll-margin-top: .75rem; }
 .turn .msg { display: flex; flex-direction: column; animation: pop .27s steps(3) both; }
 .turn .mine { align-self: flex-end; align-items: flex-end; max-width: 85%; }
 .turn .theirs { align-self: flex-start; max-width: 94%; margin-top: .6rem; }
@@ -155,3 +186,8 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 /* Buttons that ask about what the chat didn't get to (Razeen, 2026-12-10). */
 .turn .a .asks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 .5rem; }
 .turn .a .ask-pill { padding: .15rem .65rem; border-radius: 999px; font-size: .85rem; }
+/* Questions to ask next (Razeen, 2026-12-12): each a pill that asks it, joined to a "+" that puts it in the box. */
+.turn .a .follow-ups { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .25rem; }
+.turn .a .follow-up { display: inline-flex; max-width: 100%; }
+.turn .a .follow-up .ask-pill { border-radius: 999px 0 0 999px; text-align: left; }
+.turn .a .follow-up .edit { border-radius: 0 999px 999px 0; border-left-width: 0; padding: .15rem .6rem .15rem .45rem; font-size: .85rem; }

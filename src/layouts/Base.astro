@@ -30,7 +30,8 @@ const nav = [
   <body>
     <header class="site-header">
       <a class="brand" href="/">{name}</a>
-      <nav>
+      <button class="menu-button" id="menu-button" type="button" popovertarget="site-nav" aria-label="Menu">☰</button>
+      <nav id="site-nav" popover>
         {nav.map(([href, label]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>)}
         <button class="mode-toggle" id="mode-toggle" type="button" aria-label="Color mode: Auto">Auto</button>
       </nav>
@@ -53,6 +54,12 @@ const nav = [
           if (next === 'auto') { delete d.dataset.mode; localStorage.removeItem('mode'); }
           else { d.dataset.mode = next; localStorage.setItem('mode', next); }
           show();
+        });
+        // The menu shows only on narrow screens (site.css). If the window grows wide while it's open, as when a phone
+        // turns sideways, it closes, since the links are back in the header.
+        const menu = document.getElementById('site-nav'), button = document.getElementById('menu-button');
+        addEventListener('resize', () => {
+          if (menu.hidePopover && getComputedStyle(button).display === 'none' && menu.matches(':popover-open')) menu.hidePopover();
         });
       })();
     </script>

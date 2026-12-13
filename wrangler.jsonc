@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "razeenahmad-site",
   "main": "src/worker/index.ts",
+  // On or after 2026-11-17, request.signal aborts when a visitor disconnects, which stops the chat's answer.
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/mcp", "/mcp/", "/api/*"], "not_found_handling": "404-page" },

@@ -27,8 +27,9 @@ interface Env extends ChatEnv {
  */
 export function localAnswers(url: string | undefined) {
   if (!url || !/^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(url)) return undefined;
-  return async (question: string, history: ChatMessage[], onTool?: OnTool): Promise<AnswerResult> => {
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }) });
+  return async (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal): Promise<AnswerResult> => {
+    // A visitor who leaves closes this request too, and the bridge then stops Claude Code.
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }), signal });
     // Each lookup as Claude Code makes it, then the result (scripts/chat-subscription.ts).
     let result: AnswerResult | undefined;
     await readEvents(res.body!, (data) => {

@@ -28,6 +28,8 @@ export interface ChatDetails {
   /** Characters past the chat's limit, cut as the page cuts a paste. */
   cut?: number;
   gate: { kind: GateResult['verdict']; scores?: Scores; error?: string };
+  /** The follow-ups: how many the model wrote, and those shown after code's checks and Jev's, as on the site. */
+  followUps?: { written: number; shown: string[]; error?: string };
 }
 
 export interface Answer {

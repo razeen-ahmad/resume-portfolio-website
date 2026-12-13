@@ -59,23 +59,35 @@ const firstName = content.profile.name.split(' ')[0];
   const send = document.getElementById('send') as HTMLButtonElement;
   const status = document.getElementById('status')!;
   const pasteNote = document.getElementById('paste-note')!;
-  // The box holds LIMITS.questionChars and cuts a longer paste, so the page says so rather than cutting it silently.
+  // The box holds LIMITS.questionChars and cuts a longer paste, so the page says so rather than cutting it silently:
+  // the box turns red, with a warning under it (Razeen, 2026-12-12). `cut`: how many characters didn't fit; 0 clears it.
+  const askBox = box.closest<HTMLElement>('.ask-box')!;
   let pasteWasCut = false;
-  box.addEventListener('paste', (e) => {
-    const pasted = (e.clipboardData?.getData('text') ?? '').replace(/\r\n?/g, '\n'); // as the box will hold it
-    const cut = box.value.length - (box.selectionEnd - box.selectionStart) + pasted.length - LIMITS.questionChars;
+  function markCut(cut: number) {
     pasteWasCut = cut > 0;
+    askBox.classList.toggle('over', pasteWasCut);
     pasteNote.hidden = !pasteWasCut;
     pasteNote.textContent = pasteWasCut ? pasteCut(cut) : '';
+  }
+  box.addEventListener('paste', (e) => {
+    const pasted = (e.clipboardData?.getData('text') ?? '').replace(/\r\n?/g, '\n'); // as the box will hold it
+    markCut(box.value.length - (box.selectionEnd - box.selectionStart) + pasted.length - LIMITS.questionChars);
   });
   box.addEventListener('input', () => {
-    if (box.value.length < LIMITS.questionChars) [pasteWasCut, pasteNote.hidden] = [false, true]; // trimmed to fit
+    if (box.value.length < LIMITS.questionChars) markCut(0); // trimmed to fit
     fit();
   });
   // The box grows with what's typed or pasted, up to its CSS max-height, then scrolls.
   function fit() {
     box.style.height = 'auto';
     box.style.height = `${box.scrollHeight}px`;
+  }
+  // When code fills or clears the box (a starter, an ask button, a sent answer): it sizes the box as typing would, and
+  // the new text replaces whatever was pasted, so any paste warning goes.
+  function setQuestion(text: string) {
+    box.value = text;
+    markCut(0);
+    fit();
   }
   const chat = document.getElementById('chat')!;
   const turns = document.getElementById('turns')!;
@@ -87,7 +99,7 @@ const firstName = content.profile.name.split(' ')[0];
         box.placeholder = PASTE_PLACEHOLDER;
         return box.focus();
       }
-      box.value = b.dataset.question;
+      setQuestion(b.dataset.question);
       ask();
     });
   }
@@ -188,7 +200,7 @@ const firstName = content.profile.name.split(' ')[0];
     turn.appendChild(theirs);
     turns.appendChild(turn);
     clamp(q);
-    turns.scrollTop = turns.scrollHeight; // show the new question at the bottom
+    turn.scrollIntoView({ block: 'end' }); // the new question at the bottom: of the conversation, or of a short page
     return a;
   }
 
@@ -269,11 +281,38 @@ const firstName = content.profile.name.split(' ')[0];
       b.setAttribute('aria-label', `Ask: ${a.question}`);
       b.addEventListener('click', () => {
         if (busy || send.disabled) return;
-        box.value = a.question;
-        [pasteWasCut, pasteNote.hidden] = [false, true];
+        setQuestion(a.question);
         ask();
       });
       row.appendChild(b);
+    }
+    return row;
+  }
+
+  // Questions to ask next, under the match they follow from (Razeen, 2026-12-12). The pill asks its question as if
+  // typed; the "+" joined to it puts the question in the box to change first.
+  function followUpButtons(questions: string[]) {
+    const row = el('div', 'follow-ups');
+    for (const q of questions) {
+      const asks = el('button', 'button secondary ask-pill', q);
+      asks.type = 'button';
+      asks.addEventListener('click', () => {
+        if (busy || send.disabled) return;
+        setQuestion(q);
+        ask();
+      });
+      const edit = el('button', 'button secondary edit', '+');
+      edit.type = 'button';
+      edit.title = 'Edit before asking';
+      edit.setAttribute('aria-label', `Edit before asking: ${q}`);
+      edit.addEventListener('click', () => {
+        setQuestion(q);
+        box.focus();
+      });
+      const pill = el('span', 'follow-up');
+      pill.appendChild(asks);
+      pill.appendChild(edit);
+      row.appendChild(pill);
     }
     return row;
   }
@@ -306,6 +345,8 @@ const firstName = content.profile.name.split(' ')[0];
           for (const x of p.items) ul.appendChild(bullet(x, [], refs));
           return [el('p', 'group-name', p.heading), ul];
         }
+        case 'follow-ups':
+          return [followUpButtons(p.questions)];
         case 'more': {
           const more = el('button', 'button secondary more', SHOW_MORE);
           more.type = 'button';
@@ -349,7 +390,7 @@ const firstName = content.profile.name.split(' ')[0];
 
   // Each new phrase types in, a letter at a time, after a blinking block cursor (Razeen, 2026-12-12). With reduced
   // motion, it just changes.
-  const TYPE_MS = 28; // per letter: the longest phrase is typed in about 1.5 s of its 4
+  const TYPE_MS = 28; // per letter: the longest fixed phrase types in about 1.5 s of its 4; a lookup's 8 words can take longer
   let typing: ReturnType<typeof setInterval> | undefined;
   function say(line: HTMLElement, text: string) {
     const phrase = line.querySelector('.phrase')!;
@@ -369,8 +410,8 @@ const firstName = content.profile.name.split(' ')[0];
   // The full bar's check, with nothing to read (the answer itself is announced).
   const checkMark = () => el('span', 'check', ' ✓');
 
-  // The answer's parts appear one after another, 100 ms apart, each fading in over .45 s (Razeen, 2026-12-10). Only
-  // when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
+  // The answer's parts appear one after another, 100 ms apart (Razeen, 2026-12-10), each popping in over .27 s in three
+  // steps (2026-12-12). Only when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
   function reveal(target: HTMLElement) {
     [...target.children].forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(Math.min(i, MOST_STEPS))));
     target.classList.add('reveal');
@@ -385,7 +426,7 @@ const firstName = content.profile.name.split(' ')[0];
 
   async function ask() {
     const question = box.value.trim();
-    if (!question || busy) return;
+    if (!question || busy || send.disabled) return; // send is off while the chat loads, is paused, or answers
     busy = true;
     send.disabled = true;
     chat.classList.add('chatting'); // the first question drops the box to the bottom
@@ -486,12 +527,10 @@ const firstName = content.profile.name.split(' ')[0];
     reveal(body);
     if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
     answerEl.dataset.kind = kind;
-    turns.scrollTop = answerEl.closest<HTMLElement>('.turn')!.offsetTop - 12; // start reading from the question, not the answer's end
+    answerEl.closest<HTMLElement>('.turn')!.scrollIntoView({ block: 'start' }); // read from the question, not the answer's end
     if (kind === 'answer' || kind === 'off_topic') {
       remember(question, answer);
-      box.value = '';
-      fit();
-      [pasteWasCut, pasteNote.hidden] = [false, true];
+      setQuestion('');
     }
     busy = false;
     send.disabled = kind === 'paused';
@@ -502,9 +541,11 @@ const firstName = content.profile.name.split(' ')[0];
     e.preventDefault();
     ask();
   });
-  // Enter sends, as in a text conversation; Shift+Enter starts a new line (2026-12-12).
+  // Enter sends, as in a text conversation; Shift+Enter starts a new line (2026-12-12). An Enter that confirms a
+  // word being composed (Japanese, Chinese or Korean input) doesn't send: Safari has already
+  // ended the composition when that Enter arrives, so isComposing is false there and only keyCode 229 shows it.
   box.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       ask();
     }

@@ -272,12 +272,82 @@ describe('a straight answer (the answer layout)', () => {
   });
 });
 
+describe('follow-ups', () => {
+  const java = item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]);
+  const load = item('Load testing', 'direct', [['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform']]);
+  const oncall = item('On-call', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]);
+  const ecs = item('ECS', 'direct', [['stress-testing-cascade', 'failed health checks caused ECS to replace the task']]);
+  const withFollowUps = (follow_ups: ModelAnswer['follow_ups'], question: string, ...items: Item[]) =>
+    citeAnswer(content, { on_topic: true, layout: 'fit', lead: '', items, follow_ups }, NOW, question).cited;
+
+  it('keeps the first three that pass, each tied to a match that has quotes, or to the whole answer', () => {
+    const cited = withFollowUps(
+      [
+        { question: 'How did he keep the migration zero-downtime?', item: 'Java' },
+        { question: 'What has he built with it?', item: 'Kafka' }, // the site doesn't cover it
+        { question: 'What else has he run on-call?', item: 'on-call' }, // any capitalization
+        { question: 'What did he lead?', item: 'Leadership' }, // nothing asked by that name
+        { question: 'What is he working on now?', item: '' },
+        { question: 'What did he learn from it?', item: '' }, // past the first three
+      ],
+      'Has he done migrations?',
+      java, oncall, item('Kafka', 'none'),
+    );
+    expect(cited.followUps).toEqual([
+      { question: 'How did he keep the migration zero-downtime?', item: 'Java' },
+      { question: 'What else has he run on-call?', item: 'On-call' },
+      { question: 'What is he working on now?' },
+    ]);
+  });
+
+  it("holds each to the lead's rules, and drops one too long for a button, the visitor's own question or a repeat", () => {
+    const cited = withFollowUps(
+      [
+        { question: 'Is he a strong engineer?', item: '' }, // rates him
+        { question: 'Did the migration use Kubernetes?', item: 'Java' }, // a technology the quotes don't name
+        { question: 'How did he plan and test and roll out and monitor the whole JDK migration?', item: '' }, // 15 words
+        { question: 'Has he done migrations?', item: '' },
+        { question: 'How long did the **migration** take?', item: '' },
+        { question: 'How long did the migration take', item: '' },
+      ],
+      'Has he done migrations?',
+      java,
+    );
+    expect(cited.followUps).toEqual([{ question: 'How long did the migration take?' }]);
+  });
+
+  it("shows a match's follow-ups right after it once it's in full, and the rest last; plain text leaves them out", () => {
+    const cited = withFollowUps(
+      [
+        { question: 'How did he test the migration?', item: 'Java' },
+        { question: 'What did ECS replace?', item: 'ECS' },
+        { question: 'What does he want to work on next?', item: '' },
+      ],
+      'Show me his backend work',
+      java, load, oncall, ecs,
+    );
+    const shown = (detailed: number) => parts(cited, detailed).map((p) => (p.kind === 'follow-ups' ? p.questions : p.kind));
+    // The fourth match is a short line at first, so its follow-up waits for "Show more".
+    expect(shown(FIRST_DETAIL)).toEqual(['text', 'item', ['How did he test the migration?'], 'item', 'item', 'short', 'more', ['What does he want to work on next?']]);
+    expect(shown(FIRST_DETAIL + 1)).toEqual(['text', 'item', ['How did he test the migration?'], 'item', 'item', 'item', ['What did ECS replace?'], ['What does he want to work on next?']]);
+    expect(answerText(cited)).not.toMatch(/test the migration|ECS replace|work on next/);
+  });
+
+  it('still shows one tied to the whole answer when nothing asked was found, holding it to the question alone', () => {
+    const cited = citeAnswer(content, {
+      on_topic: true, layout: 'answer', lead: '', items: [item('Kafka', 'none')],
+      follow_ups: [{ question: 'What has he built with Java?', item: '' }, { question: 'What does he work on day to day?', item: '' }],
+    }, NOW, 'Has he used Kafka?').cited;
+    expect(parts(cited).map((p) => (p.kind === 'follow-ups' ? p.questions : p.kind))).toEqual(['text', ['What does he work on day to day?']]);
+  });
+});
+
 describe('the format the API enforces', () => {
   it('lets the model cite only ids that exist', () => {
     const ids = citable(content, NOW).map((b) => b.id);
     const schema = answerSchema(ids) as any;
     expect(schema.properties.items.items.properties.evidence.items.properties.id.enum).toEqual(ids);
-    expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'items']);
+    expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'items', 'follow_ups']);
     expect(JSON.stringify(schema)).not.toMatch(/minLength|maxLength|minimum|oneOf/); // unsupported by structured outputs
   });
 });

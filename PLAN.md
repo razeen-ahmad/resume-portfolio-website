@@ -152,7 +152,9 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         relates to: click sends it, "+" puts it in the box to edit. Each must pass Jev's topic check and the lead's check
         (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. On an
         item shown as a short line, its follow-up appears once "Show more" opens it (Razeen, 2026-12-12). When
-        nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12).
+        nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12). Jev
+        checks them before the answer is sent, so each pops in with its match (Razeen, 2026-12-12); it waits at most
+        1 s, and a follow-up Jev couldn't check doesn't show. The eval runs the same check and lists them in review.md.
       - Live steps (Razeen, 2026-12-11): while Claude works, the Worker streams a phrase for each lookup, written by
         code from the tool and what it was given, in the present tense (`STEPS` in chat-config.ts), then the answer.
         Each is at most 8 words, and a project goes by its id as words, so none needs a name written (2026-12-12).
@@ -164,7 +166,14 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         types in after a block cursor; the bar is 10 blocks, the leading one filled in eighths so a slow answer's crawl
         still shows (his idea), on the same pacing. Under it, the faint lines are rows of the bar's light shade with a
         darker band stepping across. Animations jump in a few steps, 8-bit style; reduced motion turns
-        them off. Enter sends; Shift+Enter is a new line.
+        them off. Enter sends; Shift+Enter is a new line. A paste longer than the box holds turns the box red, with the
+        warning under it in red. A window too short for the conversation (a phone held sideways) scrolls the whole
+        page instead, with the box stuck to the bottom.
+      - Narrow screens (Razeen, 2026-12-12): below 30rem, where the header no longer fits on one line, the links and
+        the color mode move into a ☰ menu under the header (the browser's popover: Escape and a tap outside close it).
+      - A visitor who leaves mid-answer (Razeen, 2026-12-12): the answer stops, what it spent is settled, and the log
+        line says "left", so the question still counts. Cloudflare's request.signal tells the Worker; local dev never
+        fires it, so check it once on the live site.
       - Reusing answers to cut cost (Razeen, 2026-12-10; next iteration): preset answers for the starters, written once,
         checked by the same code and reviewed by him, with some variety so they aren't static. Saved answers for repeated
         typed questions are the eventual goal; they mean storing something derived from each question, so they wait for

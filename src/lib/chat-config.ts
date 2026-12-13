@@ -60,8 +60,12 @@ export const STEPS = {
   get_profile: 'Checking his profile…',
   get_contact: 'Looking up how to reach him…',
 } as const;
-/** A lookup's phrase is at most this many words: longer search words or project ids are cut (Razeen, 2026-12-12). */
+/**
+ * A lookup's phrase is at most this many words, and this many characters, so it types in within about 2 s and takes
+ * at most two lines: longer search words or project ids are cut (Razeen, 2026-12-12).
+ */
 export const STEP_MAX_WORDS = 8;
+export const STEP_MAX_CHARS = 70;
 export const LOAD_FAILED_REPLY = `The chat couldn't load. Reload the page, or email me at ${EMAIL}.`;
 /**
  * Before the first question, pills that ask for the visitor (Razeen, 2026-12-10): `question` is sent as if typed;
@@ -111,6 +115,13 @@ export const notChecked = (things: string[]) =>
 export const askAbout = (thing: string) => `What does his résumé show about ${thing}?`;
 
 export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars: 20_000 };
+
+/**
+ * Questions shown under an answer for the visitor to ask next (Razeen, 2026-12-10 and 12-12): at most `max`, each at
+ * most `maxWords` words, so it fits a button. `maxChars` only bounds what checking them can cost, set aside before
+ * they're written (follow-ups.ts); a question within the word cap is far shorter.
+ */
+export const FOLLOW_UPS = { max: 3, maxWords: 12, maxChars: 120 } as const;
 
 // A paste longer than the box holds: the page says so at once, and again above the answer (Razeen approved both,
 // 2026-12-10; the limit stays at 12,000 for now).

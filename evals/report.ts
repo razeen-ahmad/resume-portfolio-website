@@ -131,7 +131,7 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
     '',
     `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
     ...(meta.target === 'chat'
-      ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}.`,
+      ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}. Follow-ups: ${sum(rows.map((r) => r.chat?.followUps?.written ?? 0))} written, ${sum(rows.map((r) => r.chat?.followUps?.shown.length ?? 0))} shown after code's and Jev's checks.`,
         `Kinds of message from Jev's check ("fixed" layouts got the site's fixed reply): ${tally(rows.map((r) => r.chat?.gate.kind))}.${rows.some((r) => r.chat?.gate.error === 'no TypeSafe key') ? ' No TypeSafe key in .env, so the check didn\'t run and every question went to Claude, as on the site when Jev fails.' : ''}`,
         `Questions cut at the chat's ${LIMITS.questionChars.toLocaleString('en-US')}-character limit, as the page cuts a paste (graded against the whole posting): ${rows.filter((r) => r.chat?.cut).length} answers.`,
         `Over the live chat's limits (${ANSWER.maxToolRounds} tool rounds, ${ANSWER.maxToolsPerRound} tools a round), which this run doesn't apply: ${rows.filter((r) => overChatLimits(r.toolCalls)).length} answers. Latency p50 by layout: ${[...new Set(rows.map((r) => r.chat?.layout ?? 'none'))].map((l) => `${l} ${(percentile(rows.filter((r) => (r.chat?.layout ?? 'none') === l).map((r) => r.latencyMs), 0.5) / 1000).toFixed(1)}s`).join(', ')}.`]
@@ -186,6 +186,7 @@ export function reviewSheet(rows: Row[]): string {
       '',
       `Tools: ${r.toolCalls.map((t) => t.name).join(', ') || 'none'}`,
       ...(r.chat ? ['', `Layout: ${r.chat.layout}, lead ${r.chat.lead}, kind ${r.chat.gate.kind}`] : []),
+      ...(r.chat?.followUps ? ['', `Follow-ups shown: ${r.chat.followUps.shown.map((q) => `"${q}"`).join(' / ') || 'none'} (${r.chat.followUps.written} written${r.chat.followUps.error ? `; Jev: ${r.chat.followUps.error}` : ''})`] : []),
       '',
       fence(r.answer || '(empty)'),
       '',
