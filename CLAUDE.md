@@ -9,6 +9,9 @@ See PLAN.md for the thesis, phases and open items.
 - No Amazon-internal names, IDs or incident data, and no phone or pay. Location: only "Based in Austin, TX"
   (approved 2026-12-05), never a street or zip code. `npm run content`
   enforces this, using the uncommitted `.private-terms` list.
+- The press-release rule (Razeen, 2026-12-17): a claim says only what the company would say in a press release, in
+  generic terms, and only as specific as needed to show his impact. Project entries go through the `project-entry`
+  skill (`.claude/skills/project-entry/`), which holds the writing rules.
 - Résumé PDFs and LinkedIn exports stay out of git.
 
 ## Code structure
@@ -47,5 +50,6 @@ See PLAN.md for the thesis, phases and open items.
   Code and stops before it would bill extra usage; `--backend api` bills the API instead. `--only`, `--reps`, `--model`, `--mcp-url http://localhost:8787/mcp` (your local content via `npm run preview`,
   before deploying). Cases' `chatbot_only` rules wait for the v2 chatbot; only `judge` rules grade the MCP
 - `npx astro check`: types
+- `npm run check-drafts`: checks the project drafts in `.private/drafts/` with the content checks, without touching `content/`
 - `npm run resume`: website PDF → `public/resume.pdf` (needs `brew install tectonic`); `npm run resume:private`:
   your own copy with phone, in `resume/`. `npm run build` includes the website PDF, and fails if a block's link has no anchor on its page.

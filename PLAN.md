@@ -93,7 +93,10 @@ the design of question-to-approved-answer matching (what to precompute, model, c
          `.private/evals/cases.yaml` say which), and the fact struck from `pending-facts.md`.
       4. Measure before deploying: `npm run preview`, then `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`,
          compared with the baseline run.
-      By-hand piece for this step: Razeen writes one entry himself end to end (the meta-agent is the natural one)
+      Since 2026-12-17 this process is the `project-entry` skill (`.claude/skills/project-entry/`), so any new work
+      project can go through it: documents or his write-up in, drafts in `.private/drafts/`, an interview, an independent
+      review, his approval line by line, then publish and the eval. First batch: 9 Amazon entries drafted, not yet published.
+      By-hand piece for this step: skipped (Razeen, 2026-12-14). He chose to automate entry drafting as a skill instead
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
