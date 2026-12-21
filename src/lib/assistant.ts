@@ -134,10 +134,11 @@ export const answerFormat = (c: Content, now: Date) =>
   ({ type: 'json_schema', schema: answerSchema(citable(c, now).map((b) => b.id)) }) as const;
 
 // The prompt's own size, in bytes: the instructions, the tool definitions, the answer format, the history and
-// the question. The format's ids barely change between questions, so a fixed allowance covers them.
-export const FORMAT_BYTES = 4000;
-const promptBytes = (name: string, question: string, history: ChatMessage[]) =>
-  bytes(chatInstructions(name)) + bytes(JSON.stringify(chatTools())) + FORMAT_BYTES + bytes(question) + history.reduce((n, m) => n + bytes(m.content), 0);
+// the question. The format lists every citable id, so it is measured rather than allowed for: it grows with each
+// project entry (2026-12-21: 44 ids became 144, past the 4,000 bytes once allowed).
+const promptBytes = (c: Content, question: string, history: ChatMessage[], now: Date) =>
+  bytes(chatInstructions(c.profile.name)) + bytes(JSON.stringify(chatTools())) + bytes(JSON.stringify(answerFormat(c, now))) +
+  bytes(question) + history.reduce((n, m) => n + bytes(m.content), 0);
 
 /**
  * Most the `call`th Claude call (from 0) can cost. A token is at least one byte of UTF-8, so bytes bound
@@ -151,8 +152,8 @@ export function callMaxUsd(call: number, prompt: number): number {
 }
 
 /** Most answering a question can cost, from the caps: one call per tool round plus the final answer. */
-export function answerMaxUsd(name: string, question: string, history: ChatMessage[]): number {
-  const prompt = promptBytes(name, question, history);
+export function answerMaxUsd(c: Content, question: string, history: ChatMessage[], now: Date): number {
+  const prompt = promptBytes(c, question, history, now);
   let usd = 0;
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) usd += callMaxUsd(call, prompt);
   return usd;
@@ -204,7 +205,7 @@ export async function answerQuestion(
 ): Promise<AnswerResult> {
   const system = chatInstructions(c.profile.name);
   const tools = chatTools();
-  const prompt = promptBytes(c.profile.name, question, history);
+  const prompt = promptBytes(c, question, history, now);
   const messages: Anthropic.MessageParam[] = [...history.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: question }];
   let costUsd = 0;
   const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 };

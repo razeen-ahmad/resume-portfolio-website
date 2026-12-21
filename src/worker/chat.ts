@@ -96,7 +96,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   const cap = Number(env.CHAT_BUDGET_USD);
   const earlier = history.filter((m) => m.role === 'user').map((m) => m.content);
   const context = followUpContext(earlier, question);
-  const maxUsd = gateMaxUsd(question, earlier) + answerMaxUsd(deps.content.profile.name, question, history) + followUpsMaxUsd(context);
+  const maxUsd = gateMaxUsd(question, earlier) + answerMaxUsd(deps.content, question, history, deps.now) + followUpsMaxUsd(context);
   const id = crypto.randomUUID();
   let reserved: boolean;
   try {

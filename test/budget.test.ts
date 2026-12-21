@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { answerMaxUsd, callMaxUsd, OVERHEAD_TOKENS, TOOL_OUTPUT_MAX_BYTES } from '../src/lib/assistant.ts';
+import { content } from '../src/lib/content.ts';
 import { memoryStore, reserve, RESERVATION_TTL_MS, settle, status } from '../src/lib/budget.ts';
 import { ANSWER, LIMITS } from '../src/lib/chat-config.ts';
 import { callCostUsd, costUsd } from '../src/lib/cost.ts';
@@ -35,8 +36,8 @@ describe('worst case per question', () => {
   // refuse the biggest ones as "paused" even with nothing spent.
   const CAP_USD = Number(readFileSync('wrangler.jsonc', 'utf8').match(/"CHAT_BUDGET_USD":\s*"([\d.]+)"/)?.[1]);
   it('fits under the total cap, even for the largest question allowed', () => {
-    const short = answerMaxUsd('Razeen Ahmad', 'Has Razeen used Python?', []);
-    const largest = answerMaxUsd('Razeen Ahmad', '漢'.repeat(LIMITS.questionChars), []);
+    const short = answerMaxUsd(content, 'Has Razeen used Python?', [], new Date(T0));
+    const largest = answerMaxUsd(content, '漢'.repeat(LIMITS.questionChars), [], new Date(T0));
     expect(short).toBeGreaterThan(0.02);
     expect(largest).toBeGreaterThan(short);
     expect(largest).toBeLessThan(CAP_USD);
