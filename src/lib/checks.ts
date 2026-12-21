@@ -26,9 +26,14 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
   }
 
   // A project's résumé line must be one of its own role's bullets, or its points would link somewhere else.
+  // Its context and points carry its id as a prefix (Razeen, 2026-12-21), so each is unique by construction and
+  // reads as its project's in an anchor.
   for (const { role, project } of allProjects(content)) {
     if (project.resume_line && !role.highlights.some((h) => h.id === project.resume_line)) {
       errors.push(`resume_line of ${project.id} is not a bullet of ${role.id}: ${project.resume_line}`);
+    }
+    for (const x of [project.context, ...project.sections.flatMap((s) => s.points)]) {
+      if (!x.id.startsWith(`${project.id}-`)) errors.push(`id of a point in ${project.id} doesn't start with "${project.id}-": ${x.id}`);
     }
   }
 

@@ -77,7 +77,7 @@ describe('MCP server', () => {
       const { skills } = (await call(tool)).data;
       expect(skills.note).toMatch(/not that he hasn't used it/);
       const langs = Object.fromEntries(skills.groups.Languages.map((s: any) => [s.skill, s.used_in.length]));
-      expect(langs).toEqual({ Java: 1, Python: 2, TypeScript: 0 });
+      expect(langs).toEqual({ Java: 3, Python: 2, TypeScript: 1 });
     }
     const { data } = await call('find_experience', { query: 'Python' });
     expect(data.skills[0]).toMatchObject({ skill: 'Python', source: 'resume' });
@@ -106,7 +106,7 @@ describe('MCP server', () => {
     expect(h).toMatchObject({ role_id: 'carlson-funds', dates: undatedNote('Early experience', '2020 – 2022') });
   });
   it('find_experience says to read the résumé when no line uses the words, since it may say them differently', async () => {
-    const { data } = await call('find_experience', { query: 'cost tradeoff' });
+    const { data } = await call('find_experience', { query: 'Kafka streams' });
     expect([data.highlights, data.projects, data.skills]).toEqual([[], [], []]);
     expect(data.next).toBe(NO_MATCH_NOTE);
     expect(TOOLS.find_experience.forAgents).toMatch(/matches words, not meaning/);

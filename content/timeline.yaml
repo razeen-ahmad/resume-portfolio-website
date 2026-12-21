@@ -29,15 +29,283 @@ chapters:
             text: Built automated stress testing for a business-critical payments platform, diagnosed a cascading overload failure and shipped load shedding and health-check isolation with daily regression detection
             source: razeen
         projects:
+          - id: meta-agent
+            title: An agent that builds agents
+            system: team-agents
+            resume_line: sde2-meta-agent
+            context:
+              id: meta-agent-context
+              text: As my team started building AI agents, each one began from scratch, with only a little boilerplate for the agent framework's schema. Every engineer had to work out which features it supported and how to configure them, as new ones kept coming out. I consolidated the company's AI-agent best practices into a single builder, an agent that builds agents, so every new agent starts from the same base, with safe access by default.
+              source: razeen
+            sections:
+              - heading: How it builds agents
+                points:
+                  - id: meta-agent-interview
+                    text: You describe the agent you want and what it should accomplish. The builder then interviews you about your use cases before it builds the agent.
+                    source: razeen
+                  - id: meta-agent-framework
+                    text: It is built on Amazon's internal framework for AI agents.
+                    source: razeen
+                  - id: meta-agent-defaults
+                    text: Each agent gets least-privilege access, only what its job needs. That is enforced twice, in code review and by an adversarial-review skill the builder runs.
+                    source: razeen
+                  - id: meta-agent-testing
+                    text: Every change to an agent goes through code review with proof. The engineer shows specific use cases, with before-and-after screenshots, that the agent behaves as intended.
+                    source: razeen
+              - heading: The trade-off
+                points:
+                  - id: meta-agent-trade-off
+                    text: To keep pace with the agent framework as new features shipped, we kept the builder's guidance light rather than strict from the start. That meant less control and standardization over what each of the team's agents does, but it let us adopt new AI capabilities as they arrived.
+                    source: razeen
+                  - id: meta-agent-trade-off-cost
+                    text: The downside came later. As our usage patterns, and how they fit the framework's features, became clear, we had to build specific workflows and skills for specific use cases.
+                    source: razeen
+              - heading: What teams built with it
+                points:
+                  - id: meta-agent-base
+                    text: It is the base for four or more of the team's agents, among them the on-call investigator and an AI program-management assistant.
+                    source: razeen
+                  - id: meta-agent-pm-assistant
+                    text: I co-built the program-management assistant on it and took it to production. It plans, breaks down tasks, and writes status and sprint reports inside the tools teams already use, with built-in quality checks, and it shares a component with our coding agent.
+                    source: razeen
+                  - id: meta-agent-hours-saved
+                    text: In about its first 26 days, the assistant saved about 59 engineer-hours across 4 payments teams.
+                    source: razeen
+                  - id: meta-agent-team-metrics
+                    text: Over 8 weeks, the assistant gave the teams more detailed visibility into their projects without slowing them down. The share of tasks with an effort estimate rose from 49% to 81%.
+                    source: razeen
+                  - id: meta-agent-team-delivery
+                    text: Teams met their plans more often, and in many cases faster, which built confidence in them. The share of planned tasks finished each sprint rose from 72% to 86%, the share of committed work delivered from 64% to 91%, and work carried over to the next sprint fell 67%.
+                    source: razeen
+                  - id: meta-agent-showcase
+                    text: The assistant was chosen for a center-stage talk at the global Amazon Payments showcase.
+                    source: razeen
+              - heading: Setting the standard
+                points:
+                  - id: meta-agent-team-standard
+                    text: Set the team's standard for building AI agents. Every new agent starts from the builder, with the same structure and least-privilege access, while what it does is left open to its team. Demoed the builder to the team.
+                    source: razeen
+            skills: [multi-agent orchestration, LLM APIs, AI agents, least-privilege access]
+          - id: investigation-agent
+            title: An autonomous AI investigator for on-call
+            system: team-agents
+            resume_line: sde2-investigation-agent
+            context:
+              id: investigation-agent-context
+              text: On call, investigating an issue meant checking logs, metrics and monitors by hand, then the runbooks. Where no runbook existed, it meant reading past tickets to see how earlier engineers had diagnosed similar issues, checking other teams' ticket queues for an ongoing issue that could explain it, and learning parts of the codebase you hadn't worked on. I built an autonomous investigator agent that codifies those steps, and took it to production along with its security and access model.
+              source: razeen
+            sections:
+              - heading: How it works
+                points:
+                  - id: investigation-agent-builder
+                    text: I built it with my agent builder, the agent that builds agents.
+                    source: razeen
+                  - id: investigation-agent-runtime
+                    text: It runs on Claude in Kiro CLI, AWS's agentic command-line tool. It calls tools through MCP, the standard protocol for giving AI agents tools, for example to query the service's logs.
+                    source: razeen
+                  - id: investigation-agent-looks-only
+                    text: It only looks. It reads logs, metrics and any data available to it, but can't act on anyone's behalf. When an action is needed, it recommends the command, and the on-call engineer checks its findings before acting on them.
+                    source: razeen
+              - heading: What it changed for on-call
+                points:
+                  - id: investigation-agent-impact
+                    text: It sped up investigations considerably. Instead of working out where and when to look, the on-call engineer leads from an operational view, deciding what the business needs and weighing the options against how time-sensitive the problem is.
+                    source: razeen
+              - heading: Access and security
+                points:
+                  - id: investigation-agent-interim-role
+                    text: When the security team raised concerns about the approvals its access required, I moved it to a view-only role in the meantime, one that can look at data but never change it. That made it safer, not weaker. Some read-only permissions can change data as a side effect, which we learned only later; view-only can only look. On-call engineers kept the access they needed without waiting on approvals.
+                    source: razeen
+                  - id: investigation-agent-access-role
+                    text: I drove its security and access model. It now runs on a permanent role that no longer needs a special approval each time it is used, so the whole team can use the agent on call.
+                    source: razeen
+              - heading: In a high-severity incident
+                points:
+                  - id: investigation-agent-incident
+                    text: In a high-severity incident with about $100M in payments under triage, the team had to find every affected transaction. Teammates used the agent extensively to query the data.
+                    source: razeen
+                  - id: investigation-agent-finding
+                    text: It surfaced a configuration setting that wasn't obvious in manual triage, which made exact reconciliation of every affected transaction possible.
+                    source: razeen
+            skills: [AI agents, LLM APIs, MCP, IAM, incident response]
+          - id: rules-engine
+            title: A configurable rules engine for payout validation
+            system: payout-rules-engine
+            resume_line: sde2-rules-engine
+            context:
+              id: rules-engine-context
+              text: Payouts sometimes carry bad data that a bank or regulator will flag. The payouts service's validation rules were written in code, so every change meant a code change and a deployment, about 12 hours end to end. The team needed rules it could change in minutes, and the power to stop a bad payout rather than only warn about it, so it could respond to a compliance issue the same day.
+              source: razeen
+            sections:
+              - heading: Design
+                points:
+                  - id: rules-engine-design
+                    text: Rules live in the company's managed rules platform. The service evaluates them on every payout, and each rule returns an action, such as warn or block, so the business logic sits in configuration rather than code.
+                    source: razeen
+                  - id: rules-engine-hot-updates
+                    text: A rule change takes effect within 5 minutes, with no code change or deployment.
+                    source: razeen
+                  - id: rules-engine-incremental
+                    text: Delivered in steps. Configurable validations came first; rule-driven blocking came after.
+                    source: razeen
+              - heading: Building it
+                points:
+                  - id: rules-engine-translation-layer
+                    text: Built a translation layer between the rules platform and the company's data-validation service, with its own rule model and interfaces, using orchestrator and factory patterns. Any part of the framework, whether the rules, the platform or the validations, can change without forcing a change in the others.
+                    source: razeen
+                  - id: rules-engine-batching
+                    text: Batched each payout's validations into a single chained request. It cut network calls, load on the validation service and latency, so the engine scales better.
+                    source: razeen
+                  - id: rules-engine-observability
+                    text: The trade-off was observability. A single combined response no longer showed which validation had failed. I added extensible response parsing and per-validation metrics, so when a validation fails, the service acts on that specific validation.
+                    source: razeen
+                  - id: rules-engine-field-paths
+                    text: Wrote a type-safe resolver, built on Amazon Ion, so a rule can check any field of a payout, including encrypted ones.
+                    source: razeen
+                  - id: rules-engine-migration
+                    text: Moved every existing validation rule onto the platform and retired the hard-coded ones.
+                    source: razeen
+              - heading: Rolling it out without disruption
+                points:
+                  - id: rules-engine-no-regression
+                    text: At about $800B a year in payouts, the switch could not disrupt existing traffic or validations. The old and new paths share the same code for building requests and handling results, so both behave the same.
+                    source: razeen
+                  - id: rules-engine-rollout
+                    text: Rolled it out in stages behind internal feature flags, watching metrics and letting each stage bake, and tested the failure paths by hand, so any issue surfaced while only a small share of traffic was exposed.
+                    source: razeen
+                  - id: rules-engine-remediation
+                    text: Had a remediation plan, reviewed in advance, for each failure, so any customer impact could be mitigated quickly and correctly.
+                    source: razeen
+              - heading: Blocking
+                points:
+                  - id: rules-engine-blocking
+                    text: Added the ability to block payouts that fail critical checks, not only flag them, and validated it in a test stage.
+                    source: razeen
+              - heading: In use
+                points:
+                  - id: rules-engine-escalation
+                    text: When a partner bank flagged payouts with an invalid beneficiary name, I added a pattern-matching rule type and a rule scoped so legitimate names still pass. The rules identified the affected sellers so they could correct their information in Amazon's systems, and they gave the team the ability to enforce the data-quality checks that partner banks required, by blocking a payout from further processing.
+                    source: razeen
+              - heading: Built to extend
+                points:
+                  - id: rules-engine-extensible
+                    text: The interfaces let the team add new kinds of validation, on any field of a payout, without changing the core architecture. I wrote the blocking design and the team's guide to validation rules, so others can build on it.
+                    source: razeen
+            skills: [Java, system design, rules engines, Amazon Ion]
+          - id: rules-platform-decision
+            # On the résumé, "stress-test data" means testing each platform on the hardest rule, not load testing.
+            title: Choosing a rules platform when senior engineers disagreed
+            system: payout-rules-engine
+            resume_line: sde2-architecture-decision
+            context:
+              id: rules-platform-decision-context
+              text: Choosing a platform for the rules engine was a cross-functional decision, among engineers from my team and the managed rules platform's team and our product manager, and senior engineers disagreed. Some doubted the company's managed rules platform would be as reliable as the configuration system the service already used, which had run for 3 years without problems. A wider tech strategy also hinted the organization might converge on another platform later. Detailed design couldn't start until the team chose.
+              source: razeen
+            sections:
+              - heading: The options
+                points:
+                  - id: rules-platform-decision-options
+                    text: "Compared three options: the company's managed rules platform, an internal decision-tree service, and Ruler, AWS's open-source rules library, paired with AWS AppConfig, the configuration system the service already used."
+                    source: razeen
+              - heading: How I scored them
+                points:
+                  - id: rules-platform-decision-criteria
+                    text: "Scored all three on eight weighted criteria tied to the project's needs: hot updates, meaning rule changes live in minutes without a deployment (25%); development effort, migration flexibility and complex-rule handling (15% each); rule testing and operational complexity (10% each); rule legibility and performance (5% each)."
+                    source: razeen
+                  - id: rules-platform-decision-hardest-rule
+                    text: Stress-tested each platform with the most complex rule expected in production, nested AND/OR conditions across several payout fields, to confirm each could express it without workarounds and to see how rules would be written and maintained.
+                    source: razeen
+                  - id: rules-platform-decision-scores
+                    text: The managed platform scored 4.2 out of 5 and the other two 3.95 each. It came with a no-code editor, Python rules, caching, hot updates, a testing framework and approval workflows; the library would have needed 5 to 6 sprints of custom work to the platform's 4.
+                    source: razeen
+                  - id: rules-platform-decision-caveats
+                    text: My evaluation write-up said plainly that different priorities, such as weighting operational complexity or migration flexibility higher, could reasonably change the answer, and named the open-source library as the fallback.
+                    source: razeen
+              - heading: Outcome
+                points:
+                  - id: rules-platform-decision-outcome
+                    text: The scoring settled the disagreement. The team chose the managed platform and moved on to detailed design, which I led.
+                    source: razeen
+              - heading: Designing it AI-first
+                points:
+                  - id: rules-platform-decision-ai-first
+                    text: I ran the requirements and design phases AI-first, as part of an organization-wide experiment, using an internal AI design-document tool, Kiro and Amazon Q CLI.
+                    source: razeen
+                  - id: rules-platform-decision-ai-requirements
+                    text: "Requirements: we gave the design tool a knowledge base of the user stories, why the team needed the change and the current architecture, and asked it to map technical requirements to the stories. It mixed them up, for example confusing changing a rule's values with auditing what was paid out. The mapping worked only after we trimmed its context by hand and reviewed every mapping ourselves."
+                    source: razeen
+                  - id: rules-platform-decision-ai-design
+                    text: "High-level design: the tool said no internal service could meet our needs, which we knew was wrong. We split the problem into three decisions, where rules run, where they're stored, and who can change them and how changes are approved, each in its own focused session. There it evaluated well the options we gave it, though it couldn't find them itself. Together the three sessions produced a 30-page document, too long to review, which we split by hand into two documents short enough for one meeting each."
+                    source: razeen
+                  - id: rules-platform-decision-ai-strengths
+                    text: "Low-level design gained the most. Amazon Q CLI turned written flows into diagrams and refined them over a few rounds: seven diagrams grew from one base diagram, 3 to 4 prompts each. Kiro broke the analysis into small tasks, each narrow enough to review properly."
+                    source: razeen
+                  - id: rules-platform-decision-ai-performance
+                    text: Throughout, the tools kept focusing on latency even after we told them performance wasn't a major concern, and the design tool added false performance figures to the documents.
+                    source: razeen
+                  - id: rules-platform-decision-timeline
+                    text: "The project stayed on its 7-week delivery timeline. I wrote up the lessons and presented them in a demo so other teams could reuse the approach: give AI specific options to evaluate rather than asking it to discover them, and check that it has understood the business requirements as a design evolves."
+                    source: razeen
+            skills: [system design, rules engines, AI-assisted development]
+          - id: resilience-audit
+            # Not on the résumé, so it has no resume_line.
+            title: A resilience audit of a business-critical payments service
+            system: payments-platform
+            context:
+              id: resilience-audit-context
+              text: Amazon evaluates its critical, high-traffic services against an internal risk assessment. The payments service's answers were out of date, and the questions had changed since they were written. I re-audited every question against the current code, configuration and metrics, with a senior engineer reviewing each week, and turned the findings into a prioritized plan.
+              source: razeen
+            sections:
+              - heading: Evidence for every answer
+                points:
+                  - id: resilience-audit-practices
+                    text: "Checked the service against the practices that keep a critical service up: preventing retry storms against its dependencies, rate-limiting each client, failing fast when a dependency is slow, load-balancer and connection limits under overload, rolling out one region at a time, regular data-recovery tests, and reviewing the alarms and metrics for the service and each of its dependencies."
+                    source: razeen
+                  - id: resilience-audit-evidence
+                    text: For each question I checked the code, infrastructure and configuration, metrics, alarms, runbooks, pipelines and change records. Where a value had never been measured, I removed it rather than keep a placeholder.
+                    source: razeen
+                  - id: resilience-audit-dependencies
+                    text: Investigated each of the service's dependencies one by one, and decided how each requirement applies to its synchronous APIs versus its asynchronous workflows and queues.
+                    source: razeen
+              - heading: An AI-powered workflow, with every change approved by me
+                points:
+                  - id: resilience-audit-agents
+                    text: Ran the first pass with an AI-powered multi-agent workflow. Agents researched the questions in parallel, and checker agents reviewed their work over several correction passes. That let me finish the audit while also designing the stress tests and covering an on-call week.
+                    source: razeen
+                  - id: resilience-audit-devils-advocate
+                    text: A devil's-advocate agent rejected most of the other agents' dependency ratings, and no fix went in without my approval. In one case an agent rated a dependency low-impact; my own check of a sample of calls showed most of them relied on it, so the rating became severe.
+                    source: razeen
+              - heading: Turning it into a plan
+                points:
+                  - id: resilience-audit-findings
+                    text: Corrected the answers to match the evidence, so the team planned from an accurate picture.
+                    source: razeen
+                  - id: resilience-audit-score-model
+                    text: Rebuilt the assessment's scoring model and confirmed it reproduced the live score, so the team could see what each fix is worth.
+                    source: razeen
+                  - id: resilience-audit-priorities
+                    text: Ordered the work by impact, then moved up the risks that matter most for a service that holds payment data and depends on many others.
+                    source: razeen
+                  - id: resilience-audit-backlog
+                    text: Turned the findings into a prioritized backlog, each task with a "done when" line quoting the standard it must meet, and cleared out stale tasks from the old backlog. Presented the findings and plan to the team.
+                    source: razeen
+              - heading: Result
+                points:
+                  - id: resilience-audit-runbook-check
+                    text: Added a code-review check so every new alarm ships with a runbook, the step-by-step guide on-call follows when it fires. The audit made stress testing the service a top priority, and new clients coming on board made it urgent, so it became its own project.
+                    source: razeen
+                  - id: resilience-audit-ranking
+                    text: The stress tests and the audit's smaller fixes moved the service from the 50th to the 90th percentile on an internal resilience ranking of the company's services.
+                    source: razeen
+            skills: [resilience, reliability engineering, risk assessment, multi-agent orchestration, observability, AWS]
           - id: stress-testing
             title: Automated stress testing for a business-critical payments platform
-            period: { start: "2026", end: "2026-12" }
             system: payments-platform
             # Its line on the résumé: the project's points link there until a write-up exists.
             resume_line: sde2-stress-testing
             context:
               id: stress-testing-context
-              text: New client use cases and onboarding meant the service would face larger traffic peaks, but it had never been stress tested. How it failed under overload, and whether it could recover, were unknown. To protect success rates as volume grew, we took on automated stress testing, and I led it end to end.
+              text: "My resilience audit of the service made stress testing a top priority: the service had never been stress tested, and new client use cases and onboarding meant it would face larger traffic peaks. How it failed under overload, and whether it could recover, were unknown. To protect success rates as volume grew, we took on automated stress testing, and I led it end to end."
               source: razeen
             sections:
               - heading: Platform choice
@@ -84,7 +352,7 @@ chapters:
               - heading: Result
                 points:
                   - id: stress-testing-result
-                    text: After nine further runs, the service passed all four test phases, and the team had its first measured capacity limits.
+                    text: After nine further runs, the service passed all three test phases, and the team had its first measured capacity limits.
                     source: razeen
               - heading: Running it daily
                 points:
@@ -117,7 +385,171 @@ chapters:
           - id: sde1-runbooks
             text: Cut oncall incident response time 50% and shift handovers 30 min by authoring 15+ runbooks and automations
             source: resume
-        # Projects and case studies (Razeen's posts) get added here later; a project links its post via `case_study`.
+        projects:
+          - id: jdk17-migration
+            title: Zero-downtime Java 17 migration for a payments platform
+            system: payments-platform
+            resume_line: sde1-jdk17-migration
+            context:
+              id: jdk17-migration-context
+              text: The payments platform still ran on Java 8, missing years of performance and security improvements that would never be backported. Moving to Java 17, the company's recommended long-term-support version, was a company-wide compliance goal, and I led the migration. For a platform that moves about $800B a year, it had to happen with no downtime.
+              source: razeen
+            sections:
+              - heading: Scope
+                points:
+                  - id: jdk17-migration-scope
+                    text: Migrated 20 packages. An automated migration tool handled the routine changes; I fixed the 21 issues it couldn't by hand and documented each one so other teams could reuse the fixes.
+                    source: razeen
+              - heading: Planning for risk
+                points:
+                  - id: jdk17-migration-postmortems
+                    text: Studied the postmortems of earlier Java 17 migrations at the company and planned around each way they had failed.
+                    source: razeen
+                  - id: jdk17-migration-test-audit
+                    text: Audited the integration tests line by line against coverage reports from two regions, to check that no major flow went untested.
+                    source: razeen
+              - heading: One deployment, no downtime
+                points:
+                  - id: jdk17-migration-single-deployment
+                    text: The plan was several staged deployments. The team chose a single deployment for every package instead, to avoid blocking the pipeline again and again ahead of peak-season deployment restrictions. That raised the bar for testing, so I proposed a deployment strategy to the team, reviewing the order of deployments across the pipeline and trading speed against blast radius.
+                    source: razeen
+                  - id: jdk17-migration-consumer-compat
+                    text: Built shared client libraries with Java 17 while still producing Java 8 artifacts, so services that hadn't migrated were unaffected.
+                    source: razeen
+                  - id: jdk17-migration-rollback
+                    text: If the deployment had gone wrong, the plan was to roll back through the deployment pipeline, then track down every payout in flight and restart it quickly, so customers saw no effect on their cash flow or on how they receive payouts.
+                    source: razeen
+                  - id: jdk17-migration-war-room
+                    text: Led a war room for the rollout. The team watched dashboards, ticket queues and key metrics, and checked logs across every package in real time, because silent runtime errors had caused problems in other teams' migrations.
+                    source: razeen
+              - heading: Results
+                points:
+                  - id: jdk17-migration-schedule
+                    text: Finished 10 days ahead of schedule, with no incidents.
+                    source: razeen
+                  - id: jdk17-migration-performance
+                    text: Memory use fell 30%, garbage-collection time 60% and garbage-collection events 64%, and latency of the main payout-creation API improved 16%.
+                    source: razeen
+                  - id: jdk17-migration-memory-leak
+                    text: After launch, profiling found a memory leak in existing code, and the team fixed it.
+                    source: razeen
+              - heading: Beyond the service
+                points:
+                  - id: jdk17-migration-unblocked-team
+                    text: Found a fix that let another team onboarding to the service use Java 17 without the service first migrating its infrastructure code, unblocking their compliance goal.
+                    source: razeen
+            skills: [Java, JVM performance, release safety, AWS]
+          - id: duplicate-payment-fix
+            title: Stopping a $2M duplicate payment
+            system: payments-platform
+            resume_line: sde1-duplicate-payment
+            context:
+              id: duplicate-payment-fix-context
+              text: During an on-call shift, an alarm showed that a client's payouts were at risk of being paid twice, about $2M.
+              source: razeen
+            sections:
+              - heading: What I did
+                points:
+                  - id: duplicate-payment-fix-root-cause
+                    text: Traced it to a client team's faulty change, deployed through two pipelines, that left the allow lists in our service and the upstream payments platform out of step.
+                    source: razeen
+                  - id: duplicate-payment-fix-coordination
+                    text: Coordinated our team's leadership and the client's team on a fix, working off-hours, and prepared a patch deployment of our own in case they couldn't respond in time.
+                    source: razeen
+                  - id: duplicate-payment-fix-config-fix
+                    text: Aligned the configuration across both services and verified it.
+                    source: razeen
+              - heading: Result
+                points:
+                  - id: duplicate-payment-fix-result
+                    text: The duplicate payment never went out, and the client's payouts went through normally again.
+                    source: razeen
+                  - id: duplicate-payment-fix-prevention
+                    text: Afterward, I added a check so a change that leaves the allow lists out of step can't go through without explicit acknowledgment, and the team documented the issue so future client teams won't run into it.
+                    source: razeen
+            skills: [incident response, payments]
+          - id: manual-change-monitoring
+            title: Event-driven monitoring for manual changes in AWS accounts
+            resume_line: sde1-cloudtrail-monitoring
+            context:
+              id: manual-change-monitoring-context
+              text: The payments team manages its AWS accounts through infrastructure as code, so every change goes through review. A change made by hand in the AWS console skips that, and the team committed to detecting them. I designed the monitoring.
+              source: razeen
+            sections:
+              - heading: How it works
+                points:
+                  - id: manual-change-monitoring-pipeline
+                    text: A change made by hand through the console with the admin role alerts on-call within minutes, unless it's an expected action. It is a reusable CDK construct, an infrastructure component a team adds to its account.
+                    source: razeen
+                  - id: manual-change-monitoring-services
+                    text: A rule reads the account's activity log, picks out changes made through the console with the admin role and puts them on a queue, and an alarm on the queue alerts on-call. In AWS terms, CloudTrail keeps the activity log, EventBridge runs the rule, SQS holds the queue and CloudWatch raises the alarm.
+                    source: razeen
+                  - id: manual-change-monitoring-filtering
+                    text: It filters out expected actions, such as log queries and infrastructure diffs, so alerts stay high-signal.
+                    source: razeen
+                  - id: manual-change-monitoring-audit-trail
+                    text: It keeps a 14-day audit trail of manual actions, encrypted with KMS, and runs on least-privilege IAM roles.
+                    source: razeen
+                  - id: manual-change-monitoring-alarm-period
+                    text: I chose a 5-minute alarm over a 1-minute one. Alerting 4 minutes sooner wasn't worth the extra cost.
+                    source: razeen
+                  - id: manual-change-monitoring-cost
+                    text: It costs about $0.10 per AWS account per month.
+                    source: razeen
+                  - id: manual-change-monitoring-limit
+                    text: It detects manual changes but doesn't block them; enforcement would need a separate tool with deeper permissions.
+                    source: razeen
+              - heading: Making it reusable
+                points:
+                  - id: manual-change-monitoring-hardcoded
+                    text: The first version had our service's filters hard-coded, so other teams couldn't adopt it. Without a shared tool, each team would build its own monitoring or none, and security practice would differ from team to team. I proposed three ways to make filtering customizable and took them to a design review with senior engineers across the payout teams.
+                    source: razeen
+                  - id: manual-change-monitoring-hybrid
+                    text: Fully open filters would let a team remove the very checks that matter. The review settled on a hybrid, and I built it. Teams can add to or override a minimal base rule, with guardrails so the core admin-role detection can't be turned off. I also documented how teams keep alert volume low, such as giving routine manual tasks their own IAM role.
+                    source: razeen
+                  - id: manual-change-monitoring-package
+                    text: Moved the construct into its own package so teams outside ours could use it, and wrote an on-call runbook for its alerts.
+                    source: razeen
+              - heading: Result
+                points:
+                  - id: manual-change-monitoring-adoption
+                    text: It rolled out to the payout teams first, then across the organization. About 50 AWS accounts, across different services and regions, now use it. It earned me an "Invent and Simplify" award.
+                    source: razeen
+            skills: [AWS, CloudTrail, EventBridge, SQS, CloudWatch, CDK, TypeScript, security monitoring]
+          - id: oncall-runbooks
+            title: Runbooks and automations for on-call
+            system: payments-platform
+            resume_line: sde1-runbooks
+            context:
+              id: oncall-runbooks-context
+              text: On-call for the payouts service had gaps. Some alarms had no runbook, the step-by-step guide on-call follows when an alarm fires. Logs in an older system were hard to find and read. And at the end of each shift, the engineer built the handover page by hand. I wrote or updated more than 15 runbooks and built automations to close those gaps.
+              source: razeen
+            sections:
+              - heading: Runbooks where there were none
+                points:
+                  - id: oncall-runbooks-written
+                    text: Wrote runbooks for alarms that had none, checking the steps with a teammate before publishing, and improved the alarms themselves along the way. Later added an emergency rollback runbook and one for the service's frontend API alarms.
+                    source: razeen
+                  - id: oncall-runbooks-updated
+                    text: Updated runbooks whenever on-call exposed a gap, including transaction signing, payout reversals and log access for an older system, so the next engineer wouldn't hit the same problem.
+                    source: razeen
+                  - id: oncall-runbooks-worst-case
+                    text: Wrote worst-case recovery runbooks, and for peak days, checked the highest-risk paths and wrote their fallback runbooks.
+                    source: razeen
+              - heading: Automations
+                points:
+                  - id: oncall-runbooks-handover-script
+                    text: Wrote a browser script and a document template that build the on-call handover page, cutting about 30 minutes from each handover. Teammates use it too.
+                    source: razeen
+                  - id: oncall-runbooks-release-template
+                    text: Wrote a reviewed release-plan template for feature rollouts, covering how to watch the effect on other services. The team used it for later releases, including the payout-validation checks that warned about bad data and the rules engine that followed.
+                    source: razeen
+              - heading: Result
+                points:
+                  - id: oncall-runbooks-result
+                    text: Together, the runbooks and automations cut on-call incident response time by 50%.
+                    source: razeen
+            skills: [operations, incident response, automation]
   - id: att
     title: AT&T
     roles:

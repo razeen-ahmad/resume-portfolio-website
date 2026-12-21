@@ -9,9 +9,10 @@ describe('blocks', () => {
   const all = blocks(content);
   const byId = blockIndex(content, NOW);
 
-  it('covers the 44 ids Razeen approved, each once, each with text', () => {
-    expect(all).toHaveLength(44);
-    expect(new Set(all.map((b) => b.id)).size).toBe(44);
+  // 44 ids approved 2026-12-07, and 100 more with the project entries he approved on 2026-12-21.
+  it('covers the 144 ids Razeen approved, each once, each with text', () => {
+    expect(all).toHaveLength(144);
+    expect(new Set(all.map((b) => b.id)).size).toBe(144);
     for (const b of all) expect(b.text.length).toBeGreaterThan(0);
   });
 
