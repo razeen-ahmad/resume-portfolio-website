@@ -95,7 +95,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
          compared with the baseline run.
       Since 2026-12-17 this process is the `project-entry` skill (`.claude/skills/project-entry/`), so any new work
       project can go through it: documents or his write-up in, drafts in `.private/drafts/`, an interview, an independent
-      review, his approval line by line, then publish and the eval. First batch: 9 Amazon entries drafted, not yet published.
+      review, his approval line by line, then publish and the eval. First batch: 9 Amazon entries, live
+      since 2026-12-24 with the new search (match_requirements).
       By-hand piece for this step: skipped (Razeen, 2026-12-14). He chose to automate entry drafting as a skill instead
 - [ ] v2 step 1b: project pages (Razeen, 2026-12-21, after a mockup in `.private/mockups/project-pages.html`; this reverses
       "no project pages yet" of 2026-12-07). A `/projects` index and one page per project at `/projects/<id>`, so projects
