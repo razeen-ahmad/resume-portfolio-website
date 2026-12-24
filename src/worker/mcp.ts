@@ -29,6 +29,9 @@ export function buildServer(c: Content, now: Date): McpServer {
   server.registerTool('find_experience', { ...meta('find_experience'), inputSchema: TOOL_INPUTS.find_experience }, async (input) =>
     reply('find_experience', input),
   );
+  server.registerTool('match_requirements', { ...meta('match_requirements'), inputSchema: TOOL_INPUTS.match_requirements }, async (input) =>
+    reply('match_requirements', input),
+  );
   server.registerTool('get_resume', meta('get_resume'), async () => reply('get_resume'));
   server.registerTool('get_contact', meta('get_contact'), async () => reply('get_contact'));
 

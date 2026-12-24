@@ -18,6 +18,9 @@ export const MATCHES = ['direct', 'closest', 'none'] as const;
  * groups. "answer": everything else, straight: a lead sentence, then his lines, each linked.
  */
 export const LAYOUTS = ['fit', 'answer'] as const;
+// How much a posting weighs an item. In the fit layout code puts required items first, in the model's order within
+// each: told to order them, answers still led with preferred AI items (eval, 2026-12-22: one posting, 10 of 12).
+export const PRIORITIES = ['required', 'preferred'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 /** What the model returns; the API holds it to answerSchema. */
@@ -27,7 +30,7 @@ export interface ModelAnswer {
   lead: string;
   /** A question about his best work, whose answer depends on the role. */
   depends_on_role?: boolean;
-  items: { ask: string; match: (typeof MATCHES)[number]; note: string; evidence: { id: string; quote: string }[] }[];
+  items: { ask: string; match: (typeof MATCHES)[number]; priority?: (typeof PRIORITIES)[number]; note: string; evidence: { id: string; quote: string }[] }[];
   /** Questions the visitor might ask next. `item`: the ask of the item it follows from, or empty for the whole answer. */
   follow_ups?: { question: string; item: string }[];
 }
@@ -45,12 +48,20 @@ export function answerSchema(ids: string[]) {
       description: 'One per thing the question asks about, the most important first.',
       items: obj({
         ask: { type: 'string', description: 'A few words naming it, such as "Java" or "on-call experience".' },
-        match: { type: 'string', enum: [...MATCHES] },
-        note: { type: 'string', description: 'For closest only: how the evidence relates, and what it does not say. Empty otherwise.' },
+        priority: {
+          type: 'string',
+          enum: [...PRIORITIES],
+          description: "For a posting: required for its responsibilities and the qualifications it requires (basic, must-have), preferred for preferred, nice-to-have or bonus ones. Required for anything else.",
+        },
+        // Evidence comes before match: the model writes the fields in this order, so it judges the quotes it has chosen.
+        // With match first, 5 of 6 answers to one posting overstated a direct match; with this order, 1 of 12 (2026-12-23).
+        // A rule saying so in the instructions as well made 11 of 12 leave a requirement off the search, so there is none.
         evidence: {
           type: 'array',
           items: obj({ id: { type: 'string', enum: ids }, quote: { type: 'string', description: 'Copied word for word from that fact.' } }),
         },
+        match: { type: 'string', enum: [...MATCHES], description: 'What the quotes above show about the ask: the thing itself (direct), related work (closest) or nothing (none).' },
+        note: { type: 'string', description: 'For closest only: how the evidence relates, and what it does not say. Empty otherwise.' },
       }),
     },
     follow_ups: {
@@ -208,7 +219,8 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
   const out: CitedAnswer = { layout, lead: '', direct: [], closest: [], notMentioned: [] };
   let dropped = 0;
   let quoted = 0;
-  for (const item of a.items) {
+  const items = layout === 'fit' ? [...a.items].sort((x, y) => Number(x.priority === 'preferred') - Number(y.priority === 'preferred')) : a.items;
+  for (const item of items) {
     const ask = plainText(item.ask);
     if (!ask) continue;
     const quotes: Quote[] = [];

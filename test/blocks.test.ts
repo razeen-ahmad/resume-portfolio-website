@@ -32,7 +32,7 @@ describe('blocks', () => {
   it('gives each line the heading it sits under, so an internship bullet says it is early experience', () => {
     expect(byId.get('intern-aggregation-tool')?.section).toBe('SDE Intern, Amazon, Early experience (2020 – 2022)');
     expect(byId.get('sde2-meta-agent')?.section).toBe('Software Development Engineer II, Amazon');
-    expect(byId.get('stress-testing-cascade')?.section).toBe('Software Development Engineer II, Amazon');
+    expect(byId.get('stress-testing-cascade')?.section).toBe('Automated stress testing for a business-critical payments platform; Software Development Engineer II, Amazon');
     expect(byId.get('skills-cloud-devops')?.section).toBe('Skills');
     expect(byId.get('education-cs')?.section).toBe('Education');
     expect(byId.get('headline')?.section).toBeUndefined();

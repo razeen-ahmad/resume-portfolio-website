@@ -43,7 +43,7 @@ describe('answer step', () => {
     const { client, sent } = fake(answer());
     await answerQuestion(client, content, 'Has Razeen used Python?', [], NOW);
     const p = sent[0];
-    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'medium', format: answerFormat(content, NOW) } });
+    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'high', format: answerFormat(content, NOW) } });
     expect(p.system).toBe(chatInstructions(content.profile.name));
     expect(p.system as string).toContain(serverInstructions(content.profile.name));
     expect(p.system as string).toContain('no rating of his fit');

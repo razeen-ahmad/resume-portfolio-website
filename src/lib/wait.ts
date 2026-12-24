@@ -69,6 +69,7 @@ export function stepPhrase(c: Content, name: string, input: unknown): string | u
       const found = typeof given.id === 'string' ? findProject(c, given.id) : undefined;
       return found ? fill(STEPS.get_project, found.project.id.replaceAll('-', ' ')) : undefined;
     }
+    case 'match_requirements':
     case 'get_resume':
     case 'get_profile':
     case 'get_contact':

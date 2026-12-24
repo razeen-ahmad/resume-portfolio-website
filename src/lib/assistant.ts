@@ -1,4 +1,4 @@
-// The chat's answer step: Claude (the model in chat-config.ts) with the MCP's five tools, run in-process. It sees the same tool
+// The chat's answer step: Claude (the model in chat-config.ts) with the MCP's tools, run in-process. It sees the same tool
 // descriptions (tools.ts), the same instructions and the same tool output (tool-results.ts) as an AI
 // assistant connected to /mcp, so the chat is a proxy for the MCP. It answers in JSON the API holds to a
 // schema, and code checks every quote before a visitor sees it (cited-answer.ts).
@@ -13,8 +13,12 @@ import type { Content } from './schema.ts';
 import { toolInputSchema, toolResult, toolText } from './tool-results.ts';
 import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
 
-/** Tool output one question may pull in, in bytes. Every tool once plus five searches is about 40,000. */
-export const TOOL_OUTPUT_MAX_BYTES = 50_000;
+/**
+ * Tool output one question may pull in, in bytes. 100,000 since 2026-12-21 (Razeen): with the project entries, the
+ * résumé and profile alone are about 35,000, and every job posting's answer hit the old 50,000; uncapped, they read
+ * 52,000 to 93,000.
+ */
+export const TOOL_OUTPUT_MAX_BYTES = 100_000;
 
 /** What the model is told when a limit ends its lookups (Razeen, 2026-12-10: answer with what was found). */
 const LAST_LOOKUP = 'Answer now with what you found, and give anything you didn\'t get to check as "none".';
@@ -40,12 +44,24 @@ export const chatInstructions = (name: string) =>
       'him. For anything else, set on_topic to false and give no items.',
     '',
     'Pick a layout:',
+    // Razeen, 2026-12-21: with the project entries the record backs many smaller asks, and posting answers merged a
+    // line's several asks into one and said the site didn't show what an unopened write-up did. So: split, search
+    // every requirement in one call (match_requirements), and check before saying it isn't there. The level item:
+    // answers to a Staff posting never set it against his title and years (eval, 3 of 3 runs).
     '- "fit": a pasted job posting, or a question about his fit for a role that names what the role needs. Each ' +
       'requirement is an item (and the location, if the posting names one; if it doesn\'t, give no location item). ' +
       'Go through the posting line by line: every requirement, technical or not (such as handling ambiguity), and ' +
-      'every technology it names is an item. Leave lead empty.',
-    '- "answer": everything else, such as whether he has done something, a project, what he is looking for, or how ' +
-      'to reach him. Items are the things the question asks about, or for an open question the parts of the answer. ' +
+      'every technology it names is an item, preferred and nice-to-have ones too, and so is each of its ' +
+      'responsibilities (what the role does), not only its qualifications. A line that asks for several things ' +
+      '(this, that and the other) is an item for each; one that offers choices (this, that or the other) is one item. ' +
+      'The level or years a posting asks for (such as Senior or Staff) is an item too: years his full-time ' +
+      'experience meets are direct; a level the site doesn\'t give, or years it doesn\'t reach, is closest, quoting his ' +
+      'title and his full-time experience, with a note that says what they are and leaves the comparison to the ' +
+      'reader. Read the résumé first, then call ' +
+      'match_requirements once with every item, the location and the level included, each with its phrasings in ' +
+      'also. Leave lead empty.',
+    '- "answer": everything else, such as whether he has done something, a project, his years or level alone (even ' +
+      'against a bar), what he is looking for, or how to reach him. Items are the things the question asks about, or for an open question the parts of the answer. ' +
       'In lead, write one short sentence that answers the question straight, saying only what your quotes say. Leave ' +
       'out what the site doesn\'t cover and how to reach him: code ends the answer with its own line naming what the ' +
       'site doesn\'t mention, with his email, so lead would repeat it. When nothing the question asks about is on the ' +
@@ -60,35 +76,62 @@ export const chatInstructions = (name: string) =>
     '',
     'An answer is a list of quotes from this site, and code checks each one. Order the items by how much the question ' +
       'or posting weighs them, most first, so the answer leads with his strongest matches; his title or years come ' +
-      'first only if that is what was asked first. In a posting, its required qualifications come before its preferred ones, as best you can tell. Look each one up. The résumé is a summary: what he led, and how, is ' +
+      'first only if that is what was asked first. In a posting, its responsibilities and required qualifications come ' +
+      'before its preferred or nice-to-have ones: give each item its priority, as best you can tell, and code puts ' +
+      'the required ones first. Look each one up. The résumé is a summary: what he led, and how, is ' +
       'often only in a project\'s write-up. So open the write-up (get_project) of every project that touches the ' +
-      'question, and search (find_experience) for anything the résumé doesn\'t show. Look things up at most ' +
+      'question, and search (find_experience) for anything the résumé doesn\'t show. For a posting, match_requirements ' +
+      'searches every requirement at once; judge each fact it returns, and open a write-up only when you need more than ' +
+      'its facts show. Before you make an item closest or none, or write that the site doesn\'t show something, check ' +
+      'what the matches and the résumé show for it, and search again in other words if neither touches it. Look things up at most ' +
       `${ANSWER.maxToolsPerRound} at a time, in at most ${ANSWER.maxToolRounds} rounds. Then give each item a match:`,
     `- "direct": a fact on the site says he has done it. In evidence, give the fact's id from the tool output and a ` +
       `quote copied word for word from its text, at least ${MIN_QUOTE_WORDS} words; a contact detail or degree may be ` +
       "quoted alone. For dates and durations, cite the id beside them: a role's, an employer's, or full-time-experience. " +
       'A degree is direct only when a posting asks for that degree. When it asks for a background (a field, or a kind ' +
-      'of role or work), cite each of his degrees that relates to it as closest evidence. Industry experience comes from his ' +
+      'of role or work), cite each of his degrees that relates to it as closest evidence: a background that blends ' +
+      'fields (such as technical and business) relates to a degree in each. Industry experience comes from his ' +
       'work, never from a degree. ' +
       'A requirement that offers choices (this, that or the other) is met by any one of them. Leave note empty.',
     '- "closest": nothing says it, but related work exists. Quote that work the same way, and in note say in one ' +
       "sentence what kind of work it actually is, how it relates and what it doesn't say. Related experience is closest, never direct. So is a skill that " +
       "is only on his skills list: the list shows he lists it, not that he used it. For a direct match, cite a bullet or " +
       'project that shows the skill in use (each skill\'s used_in names them). His own words about what he likes or ' +
-      'wants can answer a posting\'s behavioral asks, as what he says, never as proof of work he has done.',
-    '- "none": nothing in his work relates, even loosely, or the site doesn\'t cover it (pay, visa status, a phone ' +
-      'number). Search for it with find_experience before choosing this, and if any of his work touches it, even ' +
-      'partly (similar work, or the same practice in another setting), it is closest instead. Leave evidence empty; the answer then points ' +
+      'wants can answer a posting\'s behavioral asks, as what he says, never as proof of work he has done, and never in ' +
+      'place of work on record that relates: quote that work first.',
+    // 2026-12-22: answers made a requirement none beside related work they had found (mentoring beside training 150
+    // staff, React Native beside React and TypeScript): 9 of 42 failures. The eval's rule, Razeen's: whatever isn't on
+    // record gets the closest experience; only what the site doesn't cover gets none.
+    '- "none": only for what the site doesn\'t cover (pay, visa status, a phone number), or when nothing on his record ' +
+      'comes near it. Search for it before choosing this (a posting\'s requirements with match_requirements, anything ' +
+      'else with find_experience). If you can name a nearest fact at all (similar work, a smaller version of it, a ' +
+      'neighboring skill, or the same practice in another setting), the item is closest: quote it, and say in note what ' +
+      'it is and what it doesn\'t show. For none, leave evidence empty; the answer then points ' +
       'the visitor to his email, so add no item for his contact details unless the question asks for them. Write its ' +
       'ask in lowercase unless it starts with a name: it is shown mid-sentence, after "about", so write it to read ' +
       'naturally there, such as "his phone number" or "Kafka". ' +
       'Never guess.',
     // Not for a posting (2026-12-10): a posting lists every requirement already.
-    'In an "answer" (not a posting), when the question asks for specifics (how something was built, which tools or ' +
-      'models it used, how it was tested) and the site doesn\'t give them, add one "none" item naming them.',
+    // 2026-12-22: "agents with tool calling or strict structured outputs" filed structured outputs here, as a detail
+    // the site doesn't give, instead of giving his agents as the closest experience. 2026-12-23: it still did, in 13 of
+    // 15 answers, so this names the nearest work: the system the skill would have been used in.
+    'In an "answer" (not a posting), when the question asks for specifics of the work it shows (how it was built, ' +
+      'which tools or models it used, how it was tested) and the site doesn\'t give them, add one "none" item naming ' +
+      'them. A skill or technique the question asks about is an item of its own. When the site doesn\'t show it, the item ' +
+      'is closest: quote his nearest work, such as the system it would have been used in.',
+    // 2026-12-23: 8 of 30 answers to one posting said other teams adopted two tools when the site says so of one. A
+    // sentence against that ("must be true of each one") didn't clearly help (2 of 6 still did), so it was taken out.
     'A lead or note says only what its quotes and the site say: not where something happened (in production or in a ' +
       'test) or why, unless a quote says so, nothing about the rest of his work, such as the languages it used, and ' +
-      'never that he lacks something or has never done it: say the site doesn\'t show it.',
+      'never that he lacks something or has never done it: say the site doesn\'t show it. Keep who did it as the quote ' +
+      'says: what the team chose or did stays the team\'s, what he co-built stays co-built, and one team\'s use of his ' +
+      'work doesn\'t become other teams\'. His full-time total covers all his full-time roles together: never give it ' +
+      'as time in one role, level or field.',
+    // Razeen, 2026-12-21: the result is what shows the work mattered ($100M, $2M), and answers that read a write-up
+    // dropped it. Not a fixed first quote, which doesn't read naturally and wastes a slot on a question about how.
+    'When the question asks what he has done or achieved, include among an item\'s quotes the result the work led to (an ' +
+      'amount, a scale, time saved), from the project\'s résumé line (resume_line in its write-up) or the point in the ' +
+      'write-up that states it. A question about how something was done needs only the how.',
     `Give at most ${MAX_QUOTES} quotes per item, the strongest first. A quote that isn't word for word is dropped. ` +
       'Write nothing else: no summary, no rating of his fit, and no role he would suit better (the role labels for a ' +
       'question about his best work are the one exception).',

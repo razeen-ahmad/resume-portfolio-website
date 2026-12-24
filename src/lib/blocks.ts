@@ -14,7 +14,8 @@ export interface Block {
   url?: string;
   /**
    * The heading it sits under there, shown beside a quote of it so a line lifted out keeps that context: an
-   * internship's bullet says it is early experience (Razeen, 2026-12-10). Absent where no heading is above it.
+   * internship's bullet says it is early experience (Razeen, 2026-12-10), and a line from a project's write-up names
+   * the project, so "It calls tools through MCP" says what "it" is (Razeen, 2026-12-24). Absent where no heading is above it.
    */
   section?: string;
   /**
@@ -77,7 +78,7 @@ export function blocks(c: Content): Block[] {
   for (const { chapter, role } of allRoles(c)) {
     for (const project of role.projects) {
       const url = project.resume_line ? resume(project.resume_line) : undefined;
-      for (const x of projectPoints(project)) out.push(claim(x.id, x.text, url, roleSection(chapter, role)));
+      for (const x of projectPoints(project)) out.push(claim(x.id, x.text, url, `${project.title}; ${roleSection(chapter, role)}`));
     }
   }
   return out;

@@ -31,10 +31,10 @@ describe('MCP server', () => {
     expect(r.result.serverInfo.name).toBe('razeen-ahmad');
     expect(r.result.instructions).toMatch(/source/);
   });
-  it('lists five read-only tools', async () => {
+  it('lists six read-only tools', async () => {
     const { result } = await rpc('tools/list');
     expect(result.tools.map((t: any) => t.name).sort()).toEqual(
-      ['find_experience', 'get_contact', 'get_profile', 'get_project', 'get_resume'],
+      ['find_experience', 'get_contact', 'get_profile', 'get_project', 'get_resume', 'match_requirements'],
     );
     for (const t of result.tools) expect(t.annotations.readOnlyHint).toBe(true);
   });
@@ -90,6 +90,17 @@ describe('MCP server', () => {
     expect(bad.isError).toBe(true);
     expect(bad.content[0].text).toMatch(/Known ids: .*stress-testing/);
   });
+  it('match_requirements gives each requirement its best facts, and each fact\'s text once', async () => {
+    const { data } = await call('match_requirements', {
+      requirements: [{ ask: 'load testing', also: [] }, { ask: 'AI-assisted development', also: ['AI coding tools', 'Kiro'] }, { ask: 'Kafka streams', also: [] }],
+    });
+    expect(data.note).toMatch(/possible matches, not proof/);
+    expect(data.requirements.map((r: any) => r.ask)).toEqual(['load testing', 'AI-assisted development', 'Kafka streams']);
+    expect(data.requirements[0].facts.some((id: string) => id.startsWith('stress-testing'))).toBe(true);
+    expect(data.requirements[1].facts).toContain('rules-platform-decision-ai-first');
+    expect(data.requirements[2].facts).toEqual([]);
+    for (const r of data.requirements) for (const id of r.facts) expect(data.facts[id].text.length).toBeGreaterThan(0);
+  });
   it('find_experience returns sourced matches', async () => {
     const { data } = await call('find_experience', { query: 'agent' });
     expect(data.highlights.length).toBeGreaterThan(0);
@@ -129,6 +140,13 @@ describe('MCP server', () => {
     const project = (await call('get_project', { id: 'stress-testing' })).data;
     expect(project.context.id).toBe('stress-testing-context');
     expect(project.sections[0].points[0].id).toBe('stress-testing-platform-choice');
+    // The résumé line it expands, with its text, so the headline result travels with the write-up (Razeen, 2026-12-21).
+    const sde2 = content.timeline.chapters[0].roles[0];
+    expect((await call('get_project', { id: 'meta-agent' })).data.resume_line).toEqual({
+      id: 'sde2-meta-agent',
+      text: sde2.highlights.find((h: { id: string }) => h.id === 'sde2-meta-agent')!.text,
+    });
+    expect((await call('get_project', { id: 'resilience-audit' })).data.resume_line).toBeUndefined();
     const resume = (await call('get_resume')).data;
     expect(resume.experience[0].roles[0].highlights[0].id).toBe('sde2-meta-agent');
     expect(resume.education.map((e: { id: string }) => e.id)).toEqual(['education-cs', 'education-finance']);
