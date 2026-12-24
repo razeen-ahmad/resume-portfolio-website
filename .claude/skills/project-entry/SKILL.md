@@ -45,7 +45,8 @@ One file per entry: `.private/drafts/<project-id>.yaml`, a YAML list holding one
 ```
 
 - No `period`: a project shows its role's dates.
-- Ids: kebab-case, prefixed with the project id, unique across the site. Ids never change once public.
+- Ids: kebab-case, and every point's id starts with its project's id (`rules-engine-batching`); the content checks
+  reject any other. Ids become page anchors and never change once public, so show him the full list before publishing.
 - Every claim is `source: razeen`. Its text comes from a source document or from his words, never from inference. If a
   sentence rests on your inference, say so in a comment above it and ask him in step 4.
 - `skills`: use names from the profile's skills list where one fits.
@@ -104,7 +105,8 @@ same checks as `npm run content`, then all together). Fix every error before he 
 2. Start a fresh `general-purpose` agent (not a fork: it must not see your reasoning). Its prompt: the text of
    `reviewer.md` in this folder, followed by the paths of the drafts, the sources folder, `content/timeline.yaml`
    and `.private/pending-facts.md`.
-3. Show its findings as a numbered list. Ask him to label each `real`, `not real`, `question` or `noise`, and compare them
+3. Show its findings as a numbered list. For each: the entry, the draft's sentence in quotes, and the problem in plain
+   words, quoting the source when the finding rests on it. A finding he can't place, he can't label. Ask him to label each `real`, `not real`, `question` or `noise`, and compare them
    with his prediction. Never label them yourself. Fix the `real` ones; explain the `question` ones.
 4. Log a `prediction` line and a `labels` line in `/Users/razeenahmad/projects/ai-native/GROWTH-LOG.md`, in its format.
 
@@ -123,10 +125,17 @@ Before any npm command, ask whether another session is working in this folder.
    keep a one-line comment only where a reader of the file needs it.
 2. Strike the facts it answers from `.private/pending-facts.md`.
 3. Eval cases: for each case its header names, draft the change to the case and its "Record gap" comment in
-   `evals/cases.yaml` or `.private/evals/cases.yaml`. Show them to him; change nothing until he approves each one.
-4. Run `npm test` and `npx astro check`. Then `npm run preview` in the background and
-   `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`. Compare with the baseline run in `evals/results/`
-   (ask which run if it isn't clear) and report what changed, case by case. Stop the preview you started.
-5. When he says commit: one commit per entry (the entry, its eval cases, its struck facts).
+   `evals/cases.yaml` or `.private/evals/cases.yaml`. Then read every other case in both files against the new entries:
+   a rule that says something isn't on record, or limits what may be credited, can now fail a fair answer (2026-12-21:
+   llm-evals, rag and fit-notion, which no header named). Draft new cases for entries no case covers. Show them all to
+   him; change nothing until he approves each one.
+4. Run `npm test` and `npx astro check`. Some tests pin the content's size (the block count, skill counts) and need the
+   new numbers, but read every failure first: a budget or size test can be a real finding (2026-12-21: the chat's cost
+   estimate allowed 4 KB for an answer format that had grown to 5.8 KB). Then
+   `npm run eval -- --chat --reps 3` (it runs this checkout's tools, so no preview is needed), with `--only <cases>` for one or two entries and
+   the full suite for a batch, since new content changes every answer. Compare with the baseline run in `evals/results/`
+   (ask which run if it isn't clear) and report what changed, case by case.
+5. When he says commit: one commit per entry (the entry, its eval cases, its struck facts). When entries share eval cases
+   or pinned tests, one commit for the batch, and a separate one for any code fix the tests turned up.
 6. Move the draft to `.private/drafts/published/`.
 7. Stop. Deploying (`npm run deploy`) is his call.

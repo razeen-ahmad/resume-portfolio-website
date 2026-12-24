@@ -20,7 +20,7 @@ See PLAN.md for the thesis, phases and open items.
   or text between consumers: if a second place needs it, extract it into a module first.
 - Today: `config.ts` (the site's URL and its code's, on GitHub), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
   built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
-  and where it's used), `search.ts`, `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
+  and where it's used), `search.ts` (find_experience), `evidence.ts` (match_requirements: every citable fact by its words and tags, BM25-ranked, each requirement searched in its parts and the assistant's rewordings, the rankings fused; built to scale, see its header), `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
   page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
   and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat), `blocks.ts` (every
   citable block: its id, text and link; ids are written in the content files and never change once public).
@@ -33,8 +33,8 @@ See PLAN.md for the thesis, phases and open items.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
-  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `as-chat` (asks as the site's chat on the subscription, for `--chat` and the local preview), `judge`,
-  `report`, run by `run.ts` (prices in `src/lib/cost.ts`). Results stay local in `evals/results/`.
+  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `as-chat` (asks as the site's chat on the subscription, for `--chat` and the local preview), `local-mcp` (serves it this checkout's tools: `--chat` needs no preview running), `judge`,
+  `report`, run by `run.ts` (prices in `src/lib/cost.ts`), and `compare` (which of two runs' answers is better), run by `run-compare.ts`. Results stay local in `evals/results/`.
 
 ## Commands (Node 22: `nvm use`)
 - `npm run dev`: site at localhost:4321 (no /mcp)
@@ -49,6 +49,8 @@ See PLAN.md for the thesis, phases and open items.
   `evals/results/<run>/report.md` and `review.md`. Runs on Razeen's Claude subscription through headless Claude
   Code and stops before it would bill extra usage; `--backend api` bills the API instead. `--only`, `--reps`, `--model`, `--mcp-url http://localhost:8787/mcp` (your local content via `npm run preview`,
   before deploying). Cases' `chatbot_only` rules wait for the v2 chatbot; only `judge` rules grade the MCP
+- `npm run eval:compare -- <earlier run> <later run>`: judges two runs' saved job-posting answers side by side, blind and in both
+  orders, on the subscription. The pass rate counts mistakes; this says which answer is better. Read both
 - `npx astro check`: types
 - `npm run check-drafts`: checks the project drafts in `.private/drafts/` with the content checks, without touching `content/`
 - `npm run resume`: website PDF → `public/resume.pdf` (needs `brew install tectonic`); `npm run resume:private`:
