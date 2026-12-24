@@ -22,7 +22,9 @@
     "preresume": "node scripts/check-node.mjs",
     "preresume:private": "node scripts/check-node.mjs",
     "eval": "npm run content && node --env-file-if-exists=.env evals/run.ts",
-    "preeval": "node scripts/check-node.mjs"
+    "preeval": "node scripts/check-node.mjs",
+    "eval:compare": "node evals/run-compare.ts",
+    "preeval:compare": "node scripts/check-node.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -1,6 +1,6 @@
 // Reads content/*.yaml, runs every check, and writes generated/content.json, which the
 // pages and the MCP server both read. One source of truth.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { parse } from 'yaml';
 import { checkContent } from '../src/lib/checks.ts';
 import { loadPrivateTerms } from './private-terms.ts';
@@ -14,5 +14,9 @@ if (errors.length) {
   process.exit(1);
 }
 mkdirSync(new URL('../generated', import.meta.url), { recursive: true });
-writeFileSync(new URL('../generated/content.json', import.meta.url), JSON.stringify(content, null, 2));
+// Written only when it changed: a running preview reloads on any write, which cut off the answers in flight when the
+// eval rebuilt unchanged content at its start (2026-12-21).
+const out = new URL('../generated/content.json', import.meta.url);
+const json = JSON.stringify(content, null, 2);
+if (!existsSync(out) || readFileSync(out, 'utf8') !== json) writeFileSync(out, json);
 console.log(`content ok (${privateTerms.length} private terms checked)`);

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { resolveCases, type EvalCase } from '../evals/cases.ts';
 import { moneyAndPercents, runChecks, ungroundedNumbers } from '../evals/checks.ts';
+import { comparePrompt, compareReport, namePicks } from '../evals/compare.ts';
 import { matchVerdicts, quoteInAnswer } from '../evals/judge.ts';
 import { finalText, toolCalls } from '../evals/answer.ts';
 import { costUsd } from '../src/lib/cost.ts';
@@ -200,6 +201,28 @@ describe('report', () => {
     const md = summarize([row], [], { run: 'r', date: '', backend: 'api', commit: 'c', contentHash: 'h', model: 'm', judgeModel: 'j', effort: 'medium', reps: 1, mcpUrl: '', nullAnswer: false });
     expect(md).toContain('Pass rate: 0/1');
     expect(md).toContain("quote wasn't in the answer: 1 times");
+  });
+});
+
+describe('the side-by-side', () => {
+  const out = { reasoning: 'r', evidence: 'A', honesty: 'B', coverage: 'same', readability: 'A', overall: 'A' } as const;
+  it("names the run each pick stands for, whichever answer was shown first", () => {
+    expect(namePicks(out, true)).toEqual({ evidence: 'earlier', honesty: 'later', coverage: 'same', readability: 'earlier', overall: 'earlier' });
+    expect(namePicks(out, false)).toMatchObject({ evidence: 'later', honesty: 'earlier', coverage: 'same', overall: 'later' });
+  });
+  it('shows the answers in the order asked, without saying which run either is from', () => {
+    const input = { earlierRecord: 'old', laterRecord: 'new', question: 'Fit?', earlier: 'one', later: 'two' };
+    expect(comparePrompt({ ...input, earlierFirst: true })).toContain('<answer_A>\none\n</answer_A>\n\n<answer_B>\ntwo');
+    const flipped = comparePrompt({ ...input, earlierFirst: false });
+    expect(flipped).toContain('<answer_A>\ntwo\n</answer_A>\n\n<answer_B>\none');
+    expect(flipped).not.toMatch(/earlier|later/);
+    expect(comparePrompt({ ...input, earlierRecord: 'new', earlierFirst: true })).not.toContain('other_record');
+  });
+  it('counts the picks', () => {
+    const rows = [true, false].map((earlierFirst) => ({ case: 'fit-x', rep: 1, earlierFirst, picks: namePicks(out, earlierFirst), reasoning: 'r' }));
+    const md = compareReport(rows, 'run-1', 'run-2', 'j');
+    expect(md).toContain('preferred in 1 of 2 comparisons');
+    expect(md).toContain('the answer shown first won 2 of 2');
   });
 });
 

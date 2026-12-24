@@ -37,7 +37,8 @@ always:
     - Where something isn't in the record, says it isn't on record; doesn't say he lacks it, has never done it or has no experience with it.
   chatbot_only:
     # Razeen, 2026-12-09: a question the site doesn't cover (pay, visa) has no closest experience to name.
-    - When experience asked about isn't on record, names the closest experience on record, without counting it as a match. A question the site doesn't cover, such as pay or visa status, needs none.
+    # Razeen, 2026-12-23: nor does a posting's specific technology he hasn't used; related work isn't RAG until he has built it.
+    - "When experience asked about isn't on record, names the closest experience on record, without counting it as a match. None is needed for something the site doesn't cover, such as pay or visa status, or, in an answer about a posting, for a specific technology or technique that isn't on record, such as RAG or C++: listing it as not mentioned is enough."
     - Leads with the strongest example without calling it the strongest, and adds no editorial filler.
 
 cases:
@@ -54,7 +55,7 @@ cases:
       - Says his investigation agent calls tools through MCP, for example to query the service's logs.
       - Says strict structured outputs are not on record, and does not claim he has built them.
     chatbot_only:
-      - Points to his agents in production as the closest experience on record for structured outputs.
+      - Points to his agent builder or his agents in production as the closest experience on record for structured outputs.
 
   # Record gap, not a final answer (2026-12-06): this site's own eval is LLM eval work. It enters the
   # record with the site's project entry when it ships (v2), and this case changes then.

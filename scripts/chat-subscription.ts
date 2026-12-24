@@ -16,7 +16,6 @@ import { UsageLimitError } from '../evals/claude-code.ts';
 const PORT = 8788;
 // Only this machine may ask: anything else on the network could otherwise spend Razeen's subscription.
 const HOST = '127.0.0.1';
-const MCP_URL = 'http://localhost:8787/mcp'; // the local Worker's MCP: this checkout's content
 
 const server = createServer(async (req, res) => {
   if (req.method !== 'POST') return void res.writeHead(405).end();
@@ -30,7 +29,7 @@ const server = createServer(async (req, res) => {
   let result: AnswerResult;
   try {
     const { question, history } = JSON.parse(body);
-    const o = { model: ANSWER.model, effort: ANSWER.effort, mcpUrl: MCP_URL, maxTokens: ANSWER.maxTokens, timeoutMs: 180_000 };
+    const o = { model: ANSWER.model, effort: ANSWER.effort, maxTokens: ANSWER.maxTokens, timeoutMs: 180_000 };
     const onTool = (name: string, input: unknown) => res.write(eventBytes({ tool: { name, input } }));
     const { answer, finished } = await askAsChat(content, question, history, o, new Date(), onTool, left.signal);
     result = asChatResult(answer, finished);

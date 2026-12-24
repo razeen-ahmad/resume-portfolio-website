@@ -1,6 +1,6 @@
 // Answers as the site's chat on the Claude subscription, through headless Claude Code: the chat's instructions,
-// answer format, model, effort and cap on what one call writes, the site's tools over MCP, then the chat's own checks
-// and layout. What only the chat's own code on the API has: its lookup limits (5 rounds of 5, which the eval's report
+// answer format, model, effort and cap on what one call writes, this checkout's tools over a local MCP (local-mcp.ts), then
+// the chat's own checks and layout. What only the chat's own code on the API has: its lookup limits (5 rounds of 5, which the eval's report
 // counts instead), its cap on tool output, and prompt caching. Used by the eval (--chat) and by
 // `npm run preview:subscription`.
 import { answerFormat, chatInstructions, type AnswerResult, type OnTool } from '../src/lib/assistant.ts';
@@ -10,6 +10,7 @@ import { finishAnswer, type ModelAnswer } from '../src/lib/cited-answer.ts';
 import type { Content } from '../src/lib/schema.ts';
 import type { Answer, AskOptions } from './answer.ts';
 import { ANSWER_TOOL, askWithClaudeCode } from './claude-code.ts';
+import { serveMcp } from './local-mcp.ts';
 
 /** Claude Code takes one prompt, not a message history, so earlier turns come first as a transcript. */
 export function chatPrompt(question: string, history: ChatMessage[]): string {
@@ -19,14 +20,15 @@ export function chatPrompt(question: string, history: ChatMessage[]): string {
 }
 
 /** `signal` stops Claude Code, as a visitor leaving stops the chat's answer. */
-export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: AskOptions, now = new Date(), onTool?: OnTool, signal?: AbortSignal) {
-  const answer = await askWithClaudeCode(chatPrompt(question, history), o, {
+export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: Omit<AskOptions, 'mcpUrl'>, now = new Date(), onTool?: OnTool, signal?: AbortSignal) {
+  const mcp = await serveMcp(c, now);
+  const answer = await askWithClaudeCode(chatPrompt(question, history), { ...o, mcpUrl: mcp.url }, {
     system: chatInstructions(c.profile.name),
     schema: answerFormat(c, now).schema,
     maxTokens: ANSWER.maxTokens,
     onTool,
     signal,
-  });
+  }).finally(mcp.close);
   if (answer.structured === undefined) throw new Error('no structured answer');
   const given = answer.structured as ModelAnswer;
   return { answer, given, finished: finishAnswer(c, given, now, question) };

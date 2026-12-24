@@ -9,12 +9,14 @@
 //                                         (start it with `npm run preview`; subscription backend only)
 //   npm run eval -- --regrade 2026-12-06T21-15 --reps 1   grade an earlier run's saved answers again with the
 //                                         current cases and grader (calibration: same answers, new grader)
-//   npm run eval -- --chat --mcp-url http://localhost:8787/mcp   ask as the site's chat: Jev's check first (with
-//                                         TYPESAFE_API_KEY in .env), then its instructions, model and answer format,
-//                                         checked as the chat checks it; grades `chatbot_only` too
+//   npm run eval -- --chat                ask as the site's chat: Jev's check first (with TYPESAFE_API_KEY in .env), then
+//                                         its instructions, tools, model and answer format from this checkout, checked as
+//                                         the chat checks it; grades `chatbot_only` too. Needs no preview running
+//   npm run eval -- --chat --site http://localhost:8787   ask the site's own chat instead (its Worker, `npm run preview`):
+//                                         its code end to end, on the API with the keys in .dev.vars; bills the API
 //
 // Options: --backend, --model, --judge-model, --effort, --reps, --only, --public-only, --concurrency, --mcp-url,
-// --regrade, --chat. Graded rules are each case's `judge` rules, plus its `chatbot_only` rules with --chat.
+// --regrade, --chat, --site. Graded rules are each case's `judge` rules, plus its `chatbot_only` rules with --chat.
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +32,8 @@ import { askWithMcp, type Answer, type AskOptions, type Effort } from './answer.
 import { loadCases, type EvalCase } from './cases.ts';
 import { runChecks, layoutCheck } from './checks.ts';
 import { askAsChat } from './as-chat.ts';
-import { askWithClaudeCode, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
+import { askSite } from './as-site.ts';
+import { askWithClaudeCode, claudeCodeVersion, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
 import { costUsd } from '../src/lib/cost.ts';
 import { checkFollowUps, followUpContext } from '../src/lib/follow-ups.ts';
 import { checkTopic } from '../src/lib/gate.ts';
@@ -54,6 +57,7 @@ const { values: args } = parseArgs({
     'mcp-url': { type: 'string', default: MCP_URL },
     regrade: { type: 'string' },
     chat: { type: 'boolean', default: false },
+    site: { type: 'string' },
   },
 });
 
@@ -63,9 +67,12 @@ const model = args.model ?? (chat ? ANSWER.model : 'claude-haiku-5-5');
 const judgeModel = args['judge-model'];
 if (args.backend !== 'subscription' && args.backend !== 'api') throw new Error('--backend is subscription or api');
 const effort = (args.effort ?? (chat ? ANSWER.effort : 'medium')) as Effort;
-if (chat && args.backend === 'api') throw new Error('--chat runs on the subscription only, for now');
-const mcpUrl = args['mcp-url'];
-const local = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(mcpUrl);
+if (chat && args.backend === 'api') throw new Error('--chat runs on the subscription only, for now; --site asks the site on the API');
+// --site <url>: the answers come from that Worker's own chat (as-site.ts), on the API; the judge stays on the subscription.
+if (args.site && !chat) throw new Error('--site needs --chat');
+// As the chat, the tools run from this checkout (local-mcp.ts), so there is no MCP to name.
+const mcpUrl = chat && !args.site ? 'this checkout' : args['mcp-url'];
+const local = mcpUrl === 'this checkout' || /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(mcpUrl);
 if (local && args.backend === 'api') throw new Error("--backend api connects to the MCP from Anthropic's servers, which can't reach localhost");
 const reps = Number(args.reps);
 
@@ -104,7 +111,7 @@ const run = new Date().toISOString().slice(0, 16).replace(':', '-') + (args['nul
 const meta: RunMeta = {
   run,
   date: new Date().toISOString(),
-  backend: args.backend,
+  backend: args.site ? `the site's chat at ${args.site} (API)` : args.backend,
   commit: commit + (dirtyContent ? '+dirty-content' : ''),
   contentHash: createHash('sha256').update(contentJson).digest('hex').slice(0, 12),
   model: args['null-answer'] ? 'none (null answers)' : (savedModel ?? model),
@@ -115,9 +122,13 @@ const meta: RunMeta = {
   nullAnswer: args['null-answer'],
   ...(chat ? { target: 'chat' } : {}),
   ...(args.regrade ? { regradeOf: args.regrade } : {}),
+  ...(args.backend === 'subscription' ? { claudeCode: claudeCodeVersion() } : {}),
+  ...(args.site ? { site: args.site } : {}),
 };
 const dir = path(`evals/results/${run}`);
 mkdirSync(`${dir}/traces`, { recursive: true });
+// What this run is graded against, kept for comparing its answers later, once the content has changed (run-compare.ts).
+writeFileSync(`${dir}/record.json`, record);
 
 // The two ways to call Claude. Both return the same shapes, so everything after this is shared.
 const api = args.backend === 'api' ? new Anthropic() : undefined;
@@ -147,6 +158,11 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   // answer isn't in this text; the judge still grades against the whole posting, as a visitor may expect it covered.
   const asked = c.prompt.slice(0, LIMITS.questionChars);
   const cut = c.prompt.length - asked.length;
+  // The site's own chat runs Jev's checks itself.
+  if (args.site) {
+    const a = await askSite(args.site, asked, TIMEOUT_MS);
+    return { ...a, ...(cut && a.chat ? { chat: { ...a.chat, cut } } : {}) };
+  }
   // Jev's check first, as on the site, so a question the site would answer with a fixed reply is graded on that reply.
   // Without a TypeSafe key it doesn't run and the question goes to Claude, as on the site when Jev fails.
   const started = Date.now();
