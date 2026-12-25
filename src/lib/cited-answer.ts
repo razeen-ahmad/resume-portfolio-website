@@ -8,7 +8,9 @@ import { askAbout, FOLLOW_UPS, GROUP_NAMES, inWords, MORE_OFFER, NOT_CHECKED_HEA
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
 import { ungroundedFigures } from './numbers.ts';
+import { onRecord } from './on-record.ts';
 import { plainText } from './plain-text.ts';
+import { otherWays } from './same-terms.ts';
 import type { Content } from './schema.ts';
 
 export const MATCHES = ['direct', 'closest', 'none'] as const;
@@ -205,6 +207,55 @@ const elsewhere = (all: Block[], quote: string) => {
   return undefined;
 };
 
+// The parts of a note that say what the site doesn't show ("The site doesn't show code reviews or Kafka."), and those
+// that say a skill is only listed ("TypeScript is only on his skills list."). A quote check can't catch one that is
+// wrong, and some named work that is on record (eval, 2026-12-24), so code looks each thing up.
+const NOT_SHOWN = /^(.*\b(?:(?:doesn['’]t|don['’]t|does not|do not)\s+(?:show|mention|name|describe|include)|shows?\s+no|has\s+no|nothing\s+on)\s+)(.+?)([.;]?)$/i;
+const ONLY_LISTED = /^(.+?)(\s+(?:is|are|appears?)\s+(?:only\s+on\s+his\s+skills\s+list|on\s+his\s+skills\s+list\s+only).*)$/i;
+// Where a list of things ends and the sentence goes on: "C or C++, and his skills list names Python".
+const GOES_ON = /,?\s+(?:and|but|so|though|although|while|which|since|because)\s+(?:he|his|the|it|its|this|that|these|they)\b.*$/i;
+// Words that narrow the whole list: "him building public APIs or MCP tools", "APIs or SDKs for outside developers". The
+// site may show APIs and still not those, so a list like this stays as written.
+const NARROWED = /^(?:him|his)\s|\b(?:for|used|built|that|he|by|with|to|from|on|across|beyond|in(?!\s+use))\b/i;
+const things = (s: string) => s.split(/,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * The note without what it wrongly calls missing or only listed: each thing named is searched for (on-record.ts), and
+ * one the site shows is taken out, with the whole sentence when nothing is left of it. `gaps` keeps both kinds, for the
+ * eval's report. Done to the note rather than asked of the model: a separate field for what's missing made direct
+ * matches with weak quotes go from 2 in 42 answers to 13 (eval, 2026-12-25).
+ */
+export function checkNote(c: Content, note: string, gaps: Gaps): string {
+  const parts = note.split(/(?<=[.;])\s+/).map((part) => {
+    const absent = part.match(NOT_SHOWN);
+    const listed = absent ? null : part.match(ONLY_LISTED);
+    if (!absent && !listed) return part;
+    const rest = absent?.[2].match(GOES_ON)?.[0] ?? '';
+    const list = absent ? absent[2].slice(0, absent[2].length - rest.length) : listed![1];
+    const named = things(list);
+    if (absent && NARROWED.test(list)) {
+      gaps.absent.push(...named);
+      return part;
+    }
+    const wrong = named.filter((t) => onRecord(c, t).status === 'shown');
+    const right = named.filter((t) => !wrong.includes(t));
+    gaps.onRecord.push(...wrong);
+    gaps[absent ? 'absent' : 'listed'].push(...right);
+    if (!wrong.length) return part;
+    // Nothing left to say is missing: the sentence goes, unless it says more, which can't stand without its start.
+    if (!right.length) return rest ? part : '';
+    return absent ? `${absent[1]}${inWords(right, 'or')}${rest}${absent[3]}` : `${inWords(right, 'and')}${right.length > 1 ? listed![2] : listed![2].replace(/^\s+are\b/, ' is').replace(/^\s+appear\b/, ' appears')}`;
+  });
+  return parts.filter(Boolean).join(' ').replace(/;$/, '.');
+}
+
+/** What the model called missing, as code sorted it: not on the site, only on the skills list, or on record after all. */
+export interface Gaps {
+  absent: string[];
+  listed: string[];
+  onRecord: string[];
+}
+
 /**
  * Checks the model's answer and sorts it into the three groups. `quoted` counts the quotes given for a direct or
  * closest match, and `dropped` those that failed: on no block of the site (the cited one first), or too short to
@@ -213,10 +264,13 @@ const elsewhere = (all: Block[], quote: string) => {
  * checks only: a name or number the visitor used may be repeated.
  */
 export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '') {
+  const gaps: Gaps = { absent: [], listed: [], onRecord: [] };
   const all = citable(c, now);
   const index = new Map(all.map((b) => [b.id, b]));
   const layout: Layout = String(a.layout).toLowerCase() === 'answer' ? 'answer' : 'fit'; // enum casing may change
   const out: CitedAnswer = { layout, lead: '', direct: [], closest: [], notMentioned: [] };
+  // The skills list's note, unless a write-up's tags show the skill in use after all (TypeScript, on his AWS monitoring).
+  const onlyListed = (ask: string) => (onRecord(c, ask).status === 'shown' ? {} : { note: SKILL_ONLY_NOTE });
   let dropped = 0;
   let quoted = 0;
   const items = layout === 'fit' ? [...a.items].sort((x, y) => Number(x.priority === 'preferred') - Number(y.priority === 'preferred')) : a.items;
@@ -237,12 +291,16 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
     // The skills list shows he lists a skill, not that he used it: alone, it is a closest match at most.
     const used = quotes.filter((q) => index.get(q.id)!.kind !== 'skills');
     if (item.match === 'direct' && used.length) out.direct.push({ ask, quotes: used.slice(0, MAX_QUOTES) });
-    else if (item.match === 'direct' && quotes.length) out.closest.push({ ask, note: SKILL_ONLY_NOTE, quotes: quotes.slice(0, MAX_QUOTES) });
-    else if (item.match === 'closest' && quotes.length) out.closest.push({ ask, ...(note ? { note } : {}), quotes: quotes.slice(0, MAX_QUOTES) });
+    else if (item.match === 'direct' && quotes.length) out.closest.push({ ask, ...onlyListed(ask), quotes: quotes.slice(0, MAX_QUOTES) });
+    else if (item.match === 'closest' && quotes.length) {
+      const checked = checkNote(c, note, gaps);
+      out.closest.push({ ask, ...(checked ? { note: checked } : {}), quotes: quotes.slice(0, MAX_QUOTES) });
+    }
     else {
-      const found = search(all, ask);
+      // Its other names too (same-terms.ts): "CI/CD" is on record as a deployment pipeline.
+      const found = [ask, ...otherWays(ask)].map((w) => search(all, w)).find((x) => x.length) ?? [];
       const skillsOnly = found.length > 0 && found.every((q) => index.get(q.id)!.kind === 'skills');
-      if (found.length) out.closest.push({ ask, ...(skillsOnly ? { note: SKILL_ONLY_NOTE } : {}), quotes: found });
+      if (found.length) out.closest.push({ ask, ...(skillsOnly ? onlyListed(ask) : {}), quotes: found });
       else out.notMentioned.push(ask);
     }
   }
@@ -260,7 +318,7 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
   if (layout === 'answer' && found && a.depends_on_role === true) out.askRole = true;
   const followUps = pickFollowUps(a.follow_ups ?? [], out, sources, question, words(c.profile.name));
   if (followUps.length) out.followUps = followUps;
-  return { cited: out, dropped, quoted, leadDropped: lead !== '' && out.lead === '' };
+  return { cited: out, dropped, quoted, leadDropped: lead !== '' && out.lead === '', gaps };
 }
 
 /**
@@ -295,10 +353,10 @@ function pickFollowUps(given: { question: string; item: string }[], a: CitedAnsw
  */
 export function finishAnswer(c: Content, a: ModelAnswer, now: Date, question = '', cutShort = false) {
   if (!a.on_topic) return { kind: 'off_topic' as const, text: OFF_TOPIC_REPLY, dropped: 0, quoted: 0, leadDropped: false };
-  const { cited, dropped, quoted, leadDropped } = citeAnswer(c, a, now, question);
+  const { cited, dropped, quoted, leadDropped, gaps } = citeAnswer(c, a, now, question);
   if (cutShort) cited.cutShort = true;
   if (isEmpty(cited)) return { kind: 'incomplete' as const, text: '', dropped, quoted, leadDropped };
-  return { kind: 'answer' as const, text: answerText(cited), cited, dropped, quoted, leadDropped };
+  return { kind: 'answer' as const, text: answerText(cited), cited, dropped, quoted, leadDropped, gaps };
 }
 
 export const isEmpty = (a: CitedAnswer) => !a.direct.length && !a.closest.length && !a.notMentioned.length;

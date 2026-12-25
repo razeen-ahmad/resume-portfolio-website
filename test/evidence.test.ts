@@ -28,9 +28,13 @@ describe('evidence search', () => {
     expect(top('AI-assisted development')).toContain('rules-platform-decision-ai-first');
   });
   it('finds what one phrasing misses through another, and gives at most a few facts a requirement', () => {
-    expect(top('data platforms')).not.toContain('att-ml-pipeline');
-    expect(top('data platforms', ['Spark data pipelines', 'PySpark'])).toContain('att-ml-pipeline');
+    expect(top('big data')).not.toContain('att-ml-pipeline');
+    expect(top('big data', ['Spark data pipelines', 'PySpark'])).toContain('att-ml-pipeline');
     expect(top('agents', ['AI agents', 'LLM', 'multi-agent']).length).toBe(FACTS_PER_REQUIREMENT);
+  });
+  it('finds a term by its other names, when the record says it another way (same-terms.ts)', () => {
+    expect(top('CI/CD')).toContain('stress-testing-daily-run');
+    expect(top('Container orchestration, networking, load balancing, CI/CD')).toContain('jdk17-migration-single-deployment');
   });
   it('returns nothing for a requirement no fact or tag touches', () => {
     expect(top('Kafka streams')).toEqual([]);

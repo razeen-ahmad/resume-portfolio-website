@@ -20,7 +20,7 @@ See PLAN.md for the thesis, phases and open items.
   or text between consumers: if a second place needs it, extract it into a module first.
 - Today: `config.ts` (the site's URL and its code's, on GitHub), `content.ts` (the built content), `lookups.ts` (lookups over it; never loads the
   built file, so the content checks can use it), `dates.ts` (display and durations), `skills.ts` (each listed skill
-  and where it's used), `search.ts` (find_experience), `evidence.ts` (match_requirements: every citable fact by its words and tags, BM25-ranked, each requirement searched in its parts and the assistant's rewordings, the rankings fused; built to scale, see its header), `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
+  and where it's used), `search.ts` (find_experience), `evidence.ts` (match_requirements: every citable fact by its words and tags, BM25-ranked, each requirement searched in its parts and the assistant's rewordings, the rankings fused; built to scale, see its header), `same-terms.ts` (words a posting uses for what the site says another way, such as CI/CD for a deployment pipeline; Razeen approves each entry), `on-record.ts` (whether the site shows a term, for the notes' claims that it doesn't), `tools.ts` (MCP tool text and server instructions, for the server, the /mcp
   page and the chat), `tool-results.ts` (what each tool returns, as plain data, for the MCP and the chat), `schema.ts`
   and `checks.ts` (content rules), `cost.ts` (model prices and cost math, for the eval and the chat), `blocks.ts` (every
   citable block: its id, text and link; ids are written in the content files and never change once public).

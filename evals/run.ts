@@ -185,7 +185,7 @@ async function answerFor(c: EvalCase, rep: number): Promise<Answer> {
   const followUps = { written: given.follow_ups?.length ?? 0, shown: (follow?.cited.followUps ?? []).map((x) => x.question), ...(follow?.error ? { error: follow.error } : {}) };
   const extraUsd = gate.costUsd + (follow?.costUsd ?? 0);
   return { ...a, text, latencyMs: a.latencyMs + gateMs + followMs, ...(a.costUsd === undefined ? {} : { costUsd: a.costUsd + extraUsd }),
-    chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, gate: kind, followUps, ...(cut ? { cut } : {}) } };
+    chat: { layout: String(given.layout), quoted: f.quoted, dropped: f.dropped, lead, gate: kind, followUps, ...('gaps' in f ? { gaps: f.gaps } : {}), ...(cut ? { cut } : {}) } };
 }
 
 async function runOne(c: EvalCase, rep: number) {

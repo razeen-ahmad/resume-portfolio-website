@@ -7,12 +7,14 @@
 // - Scored with BM25: a word counts for less the more facts use it, so "Kiro" outweighs "AI".
 // - Each requirement is searched in several phrasings, its own words and other ways of saying it that the assistant
 //   gives (the meaning, where the words differ), and the rankings are fused (reciprocal rank fusion), so one phrasing
-//   that matches is enough.
+//   that matches is enough. A list of equivalent terms (same-terms.ts) adds the ones it knows, such as "deployment
+//   pipeline" for "CI/CD", whether or not the assistant thinks of them.
 // - Each requirement gets its few best facts, so the output grows with the number of requirements, not the record.
 // A vector index (embeddings) would be one more ranking to fuse in `matchRequirements`, with no change to the tool.
 import { citable } from './blocks.ts';
 import { allProjects, allRoles } from './lookups.ts';
 import type { Content } from './schema.ts';
+import { otherWaysIn } from './same-terms.ts';
 import { words } from './search.ts';
 
 /** Facts returned for each requirement, best first; one that names several things gets more, up to the most. */
@@ -41,6 +43,8 @@ interface Indexed extends Fact {
 
 export interface Index {
   facts: Indexed[];
+  /** Every fact's words and tags in order, to tell whether a phrase is on record as it is. */
+  phrases: string;
   idf: Map<string, number>;
   avgLength: number;
 }
@@ -80,7 +84,9 @@ export function buildIndex(c: Content, now: Date): Index {
   for (const f of facts) for (const w of f.tf.keys()) df.set(w, (df.get(w) ?? 0) + 1);
   const n = facts.length;
   const idf = new Map([...df].map(([w, d]) => [w, Math.log(1 + (n - d + 0.5) / (d + 0.5))]));
-  return { facts, idf, avgLength: facts.reduce((s, f) => s + f.length, 0) / n };
+  // A mark between texts, so the last word of one and the first of the next never read as a phrase.
+  const phrases = facts.flatMap((f) => [f.text, ...(at.get(f.id)?.tags ?? [])]).map((t) => ` ${words(t).join(' ')} `).join('|');
+  return { facts, phrases, idf, avgLength: facts.reduce((s, f) => s + f.length, 0) / n };
 }
 
 /** Facts matching one phrasing, best first, with their BM25 scores; none for a phrasing whose words no fact uses. */
@@ -126,7 +132,10 @@ export function partsOf(ask: string): string[] {
 export function matchRequirements(index: Index, requirements: Requirement[], perRequirement = FACTS_PER_REQUIREMENT) {
   return requirements.map(({ ask, also = [] }) => {
     const parts = partsOf(ask);
-    const phrasings = [ask, ...parts, ...also];
+    // Only for a term the record doesn't use, and only the equivalents it does: the rest would find nothing.
+    const onRecord = (name: string) => index.phrases.includes(` ${name} `);
+    const same = [...new Set([ask, ...also].flatMap((p) => otherWaysIn(p, onRecord)))].filter((w) => words(w).every((x) => index.idf.has(x)));
+    const phrasings = [ask, ...parts, ...also, ...same];
     // Room for every phrasing's best match, so a part or rewording that finds something different is never cut.
     const room = Math.min(MAX_FACTS_PER_REQUIREMENT, Math.max(perRequirement, phrasings.length));
     // Each fact's best rank under any phrasing, then its fused score: every phrasing's top match comes before any
