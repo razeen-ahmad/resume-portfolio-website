@@ -27,7 +27,8 @@ const YearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'use YYYY-MM or
 export const Project = z.object({
   id: Id,
   title: z.string(),
-  period: z.object({ start: YearMonth, end: YearMonth.optional() }),
+  // Optional, and left out of new entries: a project shows its role's dates (Razeen, 2026-12-14).
+  period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
   // Projects on the same system share a `system` id, so the timeline can show the thread.
   system: z.string().optional(),
   // The id of the résumé bullet for this project, in the same role. Its points link there until a write-up exists.

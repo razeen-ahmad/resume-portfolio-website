@@ -44,3 +44,24 @@ describe('rank (by hand)', () => {
     expect(texts('stress', ['stress testing'])).toEqual(['stress testing']);
   });
 });
+
+// Razeen, 2026-12-21: a project found by a search carries the points that matched, so one search turns up the evidence
+// itself. Posting answers opened about half the write-ups and said the site didn't show what an unopened one did
+// (the eval, 2026-12-21). Points are ranked on their own text; a project that matches only on its title has none.
+describe('searchExperience: the points that matched', () => {
+  it('gives each project it finds at most 3 of its own points, each with its id and text', () => {
+    const projects = searchExperience(content, 'design review').projects;
+    expect(projects.length).toBeGreaterThan(0);
+    for (const p of projects) {
+      expect(p.points.length).toBeLessThanOrEqual(3);
+      for (const x of p.points) {
+        expect(x.id.startsWith(`${p.id}-`)).toBe(true);
+        expect(x.text.length).toBeGreaterThan(0);
+      }
+    }
+  });
+  it('puts the best-matching point first: "AI tools" finds the AI-first design work (Kiro, Amazon Q CLI)', () => {
+    const p = searchExperience(content, 'AI tools').projects.find((x) => x.id === 'rules-platform-decision');
+    expect(p?.points[0].text).toContain('Kiro');
+  });
+});

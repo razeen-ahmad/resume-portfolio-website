@@ -7,14 +7,29 @@ import { SITE_URL } from './config.ts';
 import { monthOf, period } from './dates.ts';
 import { allProjects, chapterDates, findProject, fullTimeExperience, roleDuration, roleLabel } from './lookups.ts';
 import type { Content, Role } from './schema.ts';
+import { buildIndex, matchRequirements } from './evidence.ts';
 import { searchExperience } from './search.ts';
 import { SKILLS_NOTE, skillsView } from './skills.ts';
-import { NO_MATCH_NOTE, undatedNote, type ToolName } from './tools.ts';
+import { MATCH_NOTE, NO_MATCH_NOTE, undatedNote, type ToolName } from './tools.ts';
 
 /** Each tool's inputs, as Zod shapes (the form the MCP SDK takes). Tools not listed take none. */
 export const TOOL_INPUTS = {
   get_project: { id: z.string().describe('Project id, e.g. "stress-testing"') },
   find_experience: { query: z.string().min(2).describe('Technology, skill or kind of work') },
+  match_requirements: {
+    requirements: z
+      .array(
+        z.object({
+          ask: z.string().min(2).max(300).describe("The requirement, in the posting's words"),
+          // Required: left optional, 3 of 8 test runs skipped it for some or all items, and search then matches only
+          // the posting's own words (2026-12-22).
+          also: z.array(z.string().min(2).max(100)).max(6).describe('Other short ways his record might say it'),
+        }),
+      )
+      .min(1)
+      .max(40)
+      .describe('Every requirement, one each'),
+  },
 } satisfies Partial<Record<ToolName, z.ZodRawShape>>;
 
 /** A tool's inputs as one Zod object, for checking what an assistant sends. */
@@ -57,13 +72,24 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
       const id = String(input.id);
       const hit = findProject(c, id);
       if (!hit) return { error: `No project "${id}". Known ids: ${allProjects(c).map((x) => x.project.id).join(', ')}` };
-      return { data: { role: roleLabel(hit.role), role_id: hit.role.id, ...hit.project } };
+      // The résumé line it expands comes with it, text and all (Razeen, 2026-12-21): the line holds the headline result
+      // ($100M, $2M) and the write-up the how, and answers that read only the write-up dropped the result.
+      const { resume_line, ...project } = hit.project;
+      const line = hit.role.highlights.find((h) => h.id === resume_line);
+      return { data: { role: roleLabel(hit.role), role_id: hit.role.id, ...(line ? { resume_line: { id: line.id, text: line.text } } : {}), ...project } };
     }
     case 'find_experience': {
       const query = String(input.query);
       const found = searchExperience(c, query, now);
       const none = !found.highlights.length && !found.projects.length && !found.skills.length;
       return { data: { query, durations_as_of: monthOf(now), skills_note: SKILLS_NOTE, ...found, ...(none ? { next: NO_MATCH_NOTE } : {}) } };
+    }
+    case 'match_requirements': {
+      // Each fact's text once, however many requirements it matches; each requirement lists its facts' ids.
+      const matched = matchRequirements(buildIndex(c, now), input.requirements as { ask: string; also?: string[] }[]);
+      const facts: Record<string, { text: string; where: string }> = {};
+      for (const r of matched) for (const f of r.facts) facts[f.id] ??= { text: f.text, where: f.where };
+      return { data: { note: MATCH_NOTE, durations_as_of: monthOf(now), requirements: matched.map((r) => ({ ask: r.ask, facts: r.facts.map((f) => f.id) })), facts } };
     }
     case 'get_resume':
       return {

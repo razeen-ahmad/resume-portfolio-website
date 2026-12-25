@@ -93,14 +93,28 @@ the design of question-to-approved-answer matching (what to precompute, model, c
          `.private/evals/cases.yaml` say which), and the fact struck from `pending-facts.md`.
       4. Measure before deploying: `npm run preview`, then `npm run eval -- --mcp-url http://localhost:8787/mcp --only <cases>`,
          compared with the baseline run.
-      By-hand piece for this step: Razeen writes one entry himself end to end (the meta-agent is the natural one)
+      Since 2026-12-17 this process is the `project-entry` skill (`.claude/skills/project-entry/`), so any new work
+      project can go through it: documents or his write-up in, drafts in `.private/drafts/`, an interview, an independent
+      review, his approval line by line, then publish and the eval. First batch: 9 Amazon entries, live
+      since 2026-12-24 with the new search (match_requirements).
+      By-hand piece for this step: skipped (Razeen, 2026-12-14). He chose to automate entry drafting as a skill instead
+- [ ] v2 step 1b: project pages (Razeen, 2026-12-21, after a mockup in `.private/mockups/project-pages.html`; this reverses
+      "no project pages yet" of 2026-12-07). A `/projects` index and one page per project at `/projects/<id>`, so projects
+      not on the résumé, and later his posts, have a page to link to. Each page: impact first, as its own sentence (a new
+      `impact` claim he approves, carrying the key measured result), then why (the context), then the sections; a section
+      with more than 3 points folds to its first point (Razeen). No strip of figures: it repeated the impact line. At the
+      bottom, the other projects on the same system; a diagram only where he approves one. The index is ordered by role,
+      with a toggle on the page to group it by system. Point ids stay the anchors: a chat citation opens its section and
+      marks the point. Content he approves while it's built: each impact sentence, the
+      system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
-      Claude with the MCP's five tools, instructions and output: Sonnet 5.5 since 2026-12-07 (Razeen's call). On the same
+      Claude with the MCP's tools, instructions and output: Sonnet 5.5 since 2026-12-07 (Razeen's call). On the same
       9 eval cases Sonnet passed 23/27 against Haiku's 6/27, job postings 19/21 against 0/21, at about 15x the cost per
-      answer. The cap is $10 in total since 2026-12-10 (Razeen; it was $1.50): with 16,000 output tokens a call, a question
-      reserves $2.42 to $2.96 worst case, so about $7 is usable, roughly 85 postings with prompt caching. No question text stored. "Ask" is in the nav
+      answer. The cap is $10 in total since 2026-12-10 (Razeen; it was $1.50): with 16,000 output tokens a call and
+      100 KB of lookups a question (Razeen, 2026-12-21; it was 50 KB), a question reserves $3.16 to $4.03 worst case (pastes up to
+      25,000 characters since 2026-12-22, Razeen; it was 12,000), so about $6 is usable, roughly 40 postings at about $0.15 each (eval at API prices, 2026-12-24). No question text stored. "Ask" is in the nav
       (Razeen, 2026-12-07: linked right away). The privacy page says what goes to TypeSafe AI, Anthropic and Turnstile,
       checked line by line against the code and their terms (2026-12-07). Razeen chose to launch with Jev and disclose
       that TypeSafe's terms give no retention period. Rule: the privacy page changes before the chat sends or keeps anything new.
@@ -123,7 +137,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       - Blocks: every résumé bullet, project point, paragraph and profile entry gets a stable id written in the content
         files (an address, not meaning; Razeen approved the 44 ids, 2026-12-07). The build fails on a missing or repeated
         id. Tool output (MCP and chat) carries the ids; each id links to its place on a page. No project pages yet
-        (Razeen, 2026-12-07): a project's points link to its résumé line until his write-up exists.
+        (Razeen, 2026-12-07): a project's points link to its résumé line until his write-up exists. Reversed
+        2026-12-21: project pages (v2 step 1b), where each point gets its own anchor.
       - Answer: for each thing the question asks about (each requirement, for a posting), the model returns direct matches
         as word-for-word quotes with block ids, its own closest matches in a separate, labeled group, or nothing found.
       - Checks in code before a visitor sees it: every id exists; every quote appears in the block it cites; quotes are
@@ -189,6 +204,10 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         resource (about 5,700 tokens today) for the chat to load, still through the MCP; no switch around it, no tags.
         Next: search by meaning (RAG) behind find_experience, chosen by the eval. An embedding service would see every
         question, so the privacy page changes first. The home page's backlog says RAG is being looked into.
+      - Tried and dropped (Razeen, 2026-12-24): a check in code that sent back the lines of a posting the chat's
+        requirement list left out, before its facts. On three postings the pass rate went from 63% to 72%, but most of the gain
+        was there before the check acted, and an answer went from 36 to 50 seconds and from $0.15 to $0.21 at API prices. Bring it
+        back if the live chat skips lines: the code and numbers are in `.private/skipped-lines-check/`.
 - [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
       Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
       counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and

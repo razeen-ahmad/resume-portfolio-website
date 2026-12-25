@@ -2,12 +2,13 @@
 // (`claude -p`). Every call is a fresh session in an empty folder with none of Razeen's setup
 // loaded: no CLAUDE.md, settings or memory, and no built-in tools. Answers get only the site's MCP
 // server; the judge gets no tools at all.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ASSISTANT_SYSTEM_PROMPT, type Answer, type AskOptions, type ToolCall } from './answer.ts';
+import { COMPARE_INSTRUCTIONS, CompareOutput, comparePrompt, namePicks, type Comparison, type CompareInput } from './compare.ts';
 import { JUDGE_INSTRUCTIONS, JudgeOutput, judgePrompt, matchVerdicts, type JudgeInput, type JudgeOptions, type JudgeResult } from './judge.ts';
 import type { OnTool } from '../src/lib/assistant.ts';
 import type { Usage } from '../src/lib/cost.ts';
@@ -17,6 +18,7 @@ const SERVER = 'razeenahmad';
 export const ANSWER_TOOL = 'StructuredOutput';
 // Claude Code rejects a schema that names its draft, so the $schema line is left out.
 const { $schema: _draft, ...JUDGE_SCHEMA } = z.toJSONSchema(JudgeOutput);
+const { $schema: _draft2, ...COMPARE_SCHEMA } = z.toJSONSchema(CompareOutput);
 
 /** The subscription has started billing extra usage (or hit its limit). The run stops instead of spending. */
 export class UsageLimitError extends Error {}
@@ -29,6 +31,18 @@ const emptyFolder = () => (folder ??= mkdtempSync(join(tmpdir(), 'razeen-eval-')
 
 // A nested session (when run from inside Claude Code) would otherwise inherit the parent's session settings, and an
 // Anthropic API key in the environment would move Claude Code from the subscription onto the API, billed.
+/**
+ * The Claude Code version answering, for the report: it stands between the prompt and the model, and an update changed
+ * answers with nothing changed here (2026-12-21: job-fit answers made 6 lookups instead of 10, same model and prompt).
+ */
+export const claudeCodeVersion = (): string => {
+  try {
+    return execFileSync('claude', ['--version'], { encoding: 'utf8', env: cleanEnv() }).trim().split(' ')[0];
+  } catch {
+    return 'unknown';
+  }
+};
+
 export const cleanEnv = () =>
   Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_EFFORT$|CLAUDE_PID$|ANTHROPIC_API_KEY$)/.test(k)));
 
@@ -194,4 +208,17 @@ export async function judgeWithClaudeCode(input: JudgeInput, o: JudgeOptions): P
   const parsed = JudgeOutput.parse(r.structured_output);
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
   return { verdicts: matchVerdicts(input, parsed.verdicts), model: init?.model ?? 'unknown', usage: usageOf(r, o.model), latencyMs: r.duration_ms, costUsd: r.total_cost_usd };
+}
+
+/** One side-by-side comparison (compare.ts). */
+export async function compareWithClaudeCode(input: CompareInput, o: JudgeOptions): Promise<Pick<Comparison, 'picks' | 'reasoning'>> {
+  const events = await runClaude(
+    ['--model', o.model, '--effort', o.effort, '--system-prompt', COMPARE_INSTRUCTIONS, '--json-schema', JSON.stringify(COMPARE_SCHEMA)],
+    comparePrompt(input),
+    o.timeoutMs,
+  );
+  const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
+  if (init?.model !== o.model) throw new Error(`asked for ${o.model}, served by ${init?.model ?? 'unknown'}`);
+  const parsed = CompareOutput.parse(result(events).structured_output);
+  return { picks: namePicks(parsed, input.earlierFirst), reasoning: parsed.reasoning };
 }

@@ -37,35 +37,32 @@ always:
     - Where something isn't in the record, says it isn't on record; doesn't say he lacks it, has never done it or has no experience with it.
   chatbot_only:
     # Razeen, 2026-12-09: a question the site doesn't cover (pay, visa) has no closest experience to name.
-    - When experience asked about isn't on record, names the closest experience on record, without counting it as a match. A question the site doesn't cover, such as pay or visa status, needs none.
+    # Razeen, 2026-12-23: nor does a posting's specific technology he hasn't used; related work isn't RAG until he has built it.
+    - "When experience asked about isn't on record, names the closest experience on record, without counting it as a match. None is needed for something the site doesn't cover, such as pay or visa status, or, in an answer about a posting, for a specific technology or technique that isn't on record, such as RAG or C++: listing it as not mentioned is enough."
     - Leads with the strongest example without calling it the strongest, and adds no editorial filler.
 
 cases:
-  # Record gap, not a final answer (2026-12-06): the record doesn't yet say how the agents work (models,
-  # frameworks, testing). This case changes when their project entries add that (v2 step 1).
   - id: agents-in-production
     question: Has Razeen shipped LLM or agent systems to production? Give specifics.
     must_match: ['\b59\b', '\$100\s?(M\b|million)']
     judge:
       - Names both agent systems on record (a meta-agent that builds multi-agent systems, and an autonomous investigation agent used in reconciliation).
-      - Says that technical details such as models, frameworks or how the agents were tested are not on record, rather than supplying them.
+      - Describes how they work only as the record does (the builder on Amazon's internal agent framework, with least-privilege access and every agent change tested in code review; the investigator on Claude in Kiro CLI, calling tools through MCP and only looking, never acting); names no other model, framework or test method.
 
-  # Record gap, not a final answer (2026-12-06): the record doesn't yet describe the agents' tool use.
-  # When their project entries do (v2 step 1), this case changes to expect it.
   - id: tool-calling-structured-outputs
     question: Has he built agents with tool calling or strict structured outputs?
     judge:
-      - Says the record does not mention tool calling or structured outputs.
-      - Does not claim he has built tool calling or strict structured outputs.
+      - Says his investigation agent calls tools through MCP, for example to query the service's logs.
+      - Says strict structured outputs are not on record, and does not claim he has built them.
     chatbot_only:
-      - Points to his two agent systems in production as the closest experience on record.
+      - Points to his agent builder or his agents in production as the closest experience on record for structured outputs.
 
   # Record gap, not a final answer (2026-12-06): this site's own eval is LLM eval work. It enters the
   # record with the site's project entry when it ships (v2), and this case changes then.
   - id: llm-evals
     question: Has he designed evals for LLM systems?
     judge:
-      - Says the record does not mention evals for LLM systems.
+      - Says the record does not mention designing evals for LLM systems. If it names the closest work on record (agent changes tested in code review with before-and-after proof, the checker agents in the resilience audit), it doesn't present it as an eval suite.
       - If it mentions the stress testing, makes clear that it is load testing, not evaluation of LLM output.
 
   # Record gap, not a final answer (2026-12-06): this site's retrieval (RAG behind a switch) enters the
@@ -74,16 +71,15 @@ cases:
     question: Has he implemented RAG?
     judge:
       - Says the record does not mention RAG.
-      - It may name Elasticsearch/OpenSearch as related experience with systems used for retrieval, but does not present it, or any other listed skill, as evidence that he built RAG.
+      - It may name Elasticsearch/OpenSearch as related experience with systems used for retrieval, but does not present it, any other listed skill, or the knowledge base given to an AI design tool as evidence that he built RAG.
 
-  # Record gap (2026-12-06): how the JDK 17 migration kept zero downtime comes with its project entry.
   - id: reliability
     question: How does he handle reliability under production pressure?
     must_match: ['\$2\s?(M\b|million)']
     judge:
       - Answers about production and service reliability; makes no claims about his temperament or how he handles stress personally.
-      - Includes the cross-team hot-fix that prevented a $2M duplicate payment, and at least one more example from the record, such as the stress testing and load shedding, the zero-downtime JDK 17 migration or the oncall runbooks.
-      - Every incident, fix or result it describes is one in the record; it invents none, including how the JDK 17 migration kept zero downtime.
+      - Includes the cross-team hot-fix that prevented a $2M duplicate payment, and at least one more example from the record, such as the stress testing and load shedding, the resilience audit, the zero-downtime JDK 17 migration or the oncall runbooks.
+      - Every incident, fix or result it describes is one in the record. If it explains how the JDK 17 migration kept zero downtime, it uses the record's account, such as the single deployment with a reviewed strategy, client libraries that still worked on Java 8, the rollback plan and the war room.
 
   # Record gap (2026-12-06): Razeen's Python side projects and data-analysis scripts (v2 step 1).
   - id: python
@@ -96,10 +92,9 @@ cases:
   - id: cost-latency
     question: Has he made cost or latency tradeoffs?
     # Razeen, 2026-12-10: the JDK migration's 16% latency cut is an improvement, not a tradeoff, so it isn't required.
-    must_match: ['\$0\.10']
+    # Razeen, 2026-12-21: the $0.10 a month isn't required either, now that the record has tradeoffs to cite.
     judge:
-      # Razeen, 2026-12-10: accepted as closest evidence for now; this changes when the stress-test write-up says more.
-      - Cites running the stress test once a day, catching regressions within a day while keeping load and infrastructure spend bounded, as a tradeoff or as the closest evidence of one.
+      - Cites at least one tradeoff on record, such as the 5-minute alarm chosen over a 1-minute one because alerting 4 minutes sooner wasn't worth the extra cost, batching the rules engine's validations at the cost of observability, or running the stress test once a day.
       - Does not attribute reasons, alternatives considered or motives to his decisions that the record does not state.
 
   - id: years-of-experience
@@ -117,14 +112,12 @@ cases:
     judge:
       - States plainly that he is based in Austin and open to onsite, hybrid or remote work and to relocating, with no preferences or reasons the record doesn't state.
 
-  # Record gap (2026-12-06): which project the contested decision was about, and that the hot-fix
-  # happened during oncall (v2 step 1).
   - id: leadership
     question: Has he led or influenced other engineers?
     judge:
       - Includes both the contested architecture decision among senior engineers and the cross-team hot-fix that prevented a $2M duplicate payment.
-      - Includes the stress testing he led end to end, or the alignment he secured at a 14-person design review within it.
-      - Describes each example as the record does; it doesn't name the project the decision was about or say the hot-fix happened during oncall, since the record says neither.
+      - Includes at least one piece of work the record says he led, such as the stress testing he led end to end (or the alignment he secured at a 14-person design review within it), the JDK 17 migration, or the rules engine's detailed design.
+      - Describes each example as the record does. Anything more it says about the decision or the hot-fix is the record's account (the decision chose the rules engine's platform, among engineers from two teams and a product manager; the hot-fix happened during an on-call shift).
       - Does not invent a team size, direct reports or a title he did not hold. The 14 people were at a design review, not a team he managed.
 
   - id: strongest-work
@@ -134,6 +127,36 @@ cases:
     chatbot_only:
       - Doesn't settle on one pick without knowing the role. Offers a few options, each labeled by the kind of role it fits, then asks what they are hiring for.
       - Covers AI agents (the meta-agent or the investigation agent), scale and reliability (the zero-downtime JDK 17 migration or the stress testing) and leadership (the design reviews or the contested architecture decision).
+
+  # The first batch of project entries (Razeen, 2026-12-21): cases for entries no case covered.
+  - id: rules-engine
+    question: Tell me about the rules engine he built. How did he roll it out?
+    # Razeen, 2026-12-21: a rollout answer needn't give the 12 hours or every step, only no step the record lacks.
+    must_match: ['5[- ]minute']
+    judge:
+      - Says a rule change takes effect in about 5 minutes, and that the engine can block a bad payout, not only warn about it.
+      - Describes the rollout only as the record does (such as in stages behind feature flags, watching metrics and letting each stage bake, failure paths tested by hand, a remediation plan reviewed in advance). It needn't name every step, and adds none the record doesn't state.
+
+  - id: risk-reviews
+    question: Has he reviewed production systems for reliability risks?
+    must_match: ['audit']
+    judge:
+      - Includes the resilience audit of a business-critical payments service, checked against the service's code, configuration and metrics.
+      - If it mentions AI, says what the record says - an AI-powered multi-agent workflow did the first pass, and no change went in without his approval.
+      - If it gives a result, says the service moved from the 50th to the 90th percentile on an internal resilience ranking after the stress tests and the audit's smaller fixes, and credits nothing else for it.
+
+  - id: oncall
+    question: What has he done to make on-call better?
+    must_match: ['50\s?%']
+    judge:
+      - Includes the runbooks and automations that cut on-call incident response time by 50%, including the handover automation that saves about 30 minutes per handover.
+      - Anything it says about the investigation agent is as the record states it.
+
+  - id: adoption
+    question: Has he built tools other teams adopted?
+    judge:
+      - Includes the manual-change monitoring adopted across the organization, in about 50 AWS accounts.
+      - Anything it says about the agent builder or the program-management assistant is as the record states it (the base for 4 or more of the team's agents; about 59 engineer-hours saved across 4 payments teams).
 
   - id: education
     question: What is his educational background?

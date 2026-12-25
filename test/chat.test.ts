@@ -92,20 +92,22 @@ describe('/api/chat', () => {
     const bad = [
       'not json',
       { turnstileToken: 'tok' },
-      { question: 'x'.repeat(12_001), turnstileToken: 'tok' },
+      { question: 'x'.repeat(25_001), turnstileToken: 'tok' },
       { question: QUESTION },
       { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: 'only half a turn' }] },
       { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: { html: '<b>' } }, { role: 'assistant', content: 'x' }] },
       { question: QUESTION, turnstileToken: 'tok', history: Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x' })) },
-      { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: 'x'.repeat(20_001) }, { role: 'assistant', content: 'x' }] },
+      { question: QUESTION, turnstileToken: 'tok', history: [{ role: 'user', content: 'x'.repeat(33_001) }, { role: 'assistant', content: 'x' }] },
     ];
     for (const b of bad) expect((await json(await handleChat(post(b), ENV, s.deps))).status).toBe(400);
     expect(s.fetch).not.toHaveBeenCalled();
   });
 
-  it('accepts a 12,000-character job posting', async () => {
-    const r = await json(await handleChat(ask({ question: 'x'.repeat(12_000) }), ENV, setup().deps));
-    expect(r.kind).toBe('answer');
+  it('accepts a 25,000-character job posting, and a follow-up on it', async () => {
+    const posting = 'x'.repeat(25_000);
+    expect((await json(await handleChat(ask({ question: posting }), ENV, setup().deps))).kind).toBe('answer');
+    const history = [{ role: 'user', content: posting }, { role: 'assistant', content: 'x'.repeat(8_000) }];
+    expect((await json(await handleChat(ask({ history }), ENV, setup().deps))).kind).toBe('answer');
   });
 
   it('stops at a failed bot check, spending nothing', async () => {

@@ -176,7 +176,7 @@ describe('the first view', () => {
 
   it('writes everything in full for the history and the eval, with no offer', () => {
     const all = answerText(five);
-    expect(all).toContain('ECS\n- “failed health checks caused ECS to replace the task” (Software Development Engineer II, Amazon)');
+    expect(all).toContain('ECS\n- “failed health checks caused ECS to replace the task” (Automated stress testing for a business-critical payments platform; Software Development Engineer II, Amazon)');
     expect(all).toContain('Product teams: Engineers, not product teams.\n- “contested architecture decision among senior engineers” (Software Development Engineer II, Amazon)');
     expect(all).not.toContain(MORE_OFFER);
     expect(hasMore(five, 6)).toBe(false);
@@ -349,5 +349,29 @@ describe('the format the API enforces', () => {
     expect(schema.properties.items.items.properties.evidence.items.properties.id.enum).toEqual(ids);
     expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'items', 'follow_ups']);
     expect(JSON.stringify(schema)).not.toMatch(/minLength|maxLength|minimum|oneOf/); // unsupported by structured outputs
+  });
+});
+
+describe('a posting\'s priorities', () => {
+  it('puts required items before preferred ones in the fit layout, keeping the model\'s order within each', async () => {
+    const { finishAnswer } = await import('../src/lib/cited-answer.ts');
+    const { content } = await import('../src/lib/content.ts');
+    const now = new Date('2026-12-21T12:00:00Z');
+    const item = (ask: string, priority: 'required' | 'preferred') => ({ ask, match: 'none' as const, priority, note: '', evidence: [] });
+    const a = { on_topic: true, layout: 'fit' as const, lead: '', items: [item('LLMs', 'preferred'), item('Go', 'required'), item('RAG', 'preferred'), item('Rust', 'required')] };
+    expect(finishAnswer(content, a, now).cited?.notMentioned).toEqual(['Go', 'Rust', 'LLMs', 'RAG']);
+    expect(finishAnswer(content, { ...a, layout: 'answer' as const }, now).cited?.notMentioned).toEqual(['LLMs', 'Go', 'RAG', 'Rust']);
+  });
+});
+
+describe('a none item\'s note', () => {
+  it('is never shown: it is the model\'s reasoning about the nearest fact, not something the site says', async () => {
+    const { finishAnswer, answerText } = await import('../src/lib/cited-answer.ts');
+    const now = new Date('2026-12-21T12:00:00Z');
+    const secret = 'Nearest is the latency work, which is not the same kind of work';
+    const a = { on_topic: true, layout: 'fit' as const, lead: '', items: [{ ask: 'Kafka', match: 'none' as const, note: secret, evidence: [] }] };
+    const done = finishAnswer(content, a, now);
+    expect(JSON.stringify(done)).not.toContain(secret);
+    expect(answerText(done.cited!)).not.toContain(secret);
   });
 });

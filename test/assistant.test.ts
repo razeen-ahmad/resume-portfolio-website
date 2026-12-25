@@ -1,7 +1,7 @@
 // The answer step: Claude with the MCP's tools, run in-process, within the caps.
 import { describe, it, expect } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import { answerFormat, answerQuestion, callMaxUsd, chatInstructions, chatTools, FORMAT_BYTES, TOOL_OUTPUT_MAX_BYTES, type MessagesClient } from '../src/lib/assistant.ts';
+import { answerFormat, answerMaxUsd, answerQuestion, callMaxUsd, chatInstructions, chatTools, TOOL_OUTPUT_MAX_BYTES, type MessagesClient } from '../src/lib/assistant.ts';
 import { citable } from '../src/lib/blocks.ts';
 import { ANSWER, notChecked, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
@@ -43,7 +43,7 @@ describe('answer step', () => {
     const { client, sent } = fake(answer());
     await answerQuestion(client, content, 'Has Razeen used Python?', [], NOW);
     const p = sent[0];
-    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'medium', format: answerFormat(content, NOW) } });
+    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'high', format: answerFormat(content, NOW) } });
     expect(p.system).toBe(chatInstructions(content.profile.name));
     expect(p.system as string).toContain(serverInstructions(content.profile.name));
     expect(p.system as string).toContain('no rating of his fit');
@@ -164,8 +164,10 @@ describe('answer step', () => {
     expect((await answerQuestion(fake(answer([])).client, content, 'q', [], NOW)).kind).toBe('incomplete');
   });
 
-  it("allows enough for the format's ids in the worst-case bound", () => {
-    expect(new TextEncoder().encode(JSON.stringify(answerFormat(content, NOW))).length).toBeLessThan(FORMAT_BYTES);
+  it("counts the format's ids in the worst-case bound, so it grows with the content", () => {
+    const fewer = structuredClone(content);
+    for (const ch of fewer.timeline.chapters) for (const r of ch.roles) r.projects = [];
+    expect(answerMaxUsd(content, 'q', [], NOW)).toBeGreaterThan(answerMaxUsd(fewer, 'q', [], NOW));
     expect(answerFormat(content, NOW).schema).toMatchObject({ type: 'object' });
     expect(citable(content, NOW).length).toBeGreaterThan(44);
   });

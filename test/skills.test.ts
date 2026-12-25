@@ -33,7 +33,7 @@ describe('where each skill is used', () => {
     expect(used['DynamoDB'][0]).toMatchObject({ kind: 'project', id: 'stress-testing' });
   });
   it('leaves a skill nothing shows with an empty list', () => {
-    expect(used['TypeScript']).toEqual([]);
+    expect(used['Docker']).toEqual([]);
     expect(used['Lambda']).toEqual([]);
   });
 });

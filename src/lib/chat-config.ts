@@ -56,6 +56,7 @@ export const WAIT = {
 export const STEPS = {
   find_experience: (query: string) => `Searching his experience for “${query}”…`,
   get_project: (name: string) => `Opening the ${name} project…`,
+  match_requirements: 'Checking each requirement against his record…',
   get_resume: 'Reading his résumé…',
   get_profile: 'Checking his profile…',
   get_contact: 'Looking up how to reach him…',
@@ -114,7 +115,12 @@ export const notChecked = (things: string[]) =>
     : `I ran out of lookups before ${inWords(things, 'and')}. Ask about them next and I'll check them.`;
 export const askAbout = (thing: string) => `What does his résumé show about ${thing}?`;
 
-export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars: 20_000 };
+/**
+ * What one request may hold. 25,000 characters a question since 2026-12-22 (Razeen; it was 12,000): one of the eval's
+ * seven postings is 21,292 characters, with its tech stack past the old cut. The history holds the longest question
+ * and 8,000 characters of answer, so a follow-up on a long posting still has the posting.
+ */
+export const LIMITS = { questionChars: 25_000, historyMessages: 4, historyChars: 33_000 };
 
 /**
  * Questions shown under an answer for the visitor to ask next (Razeen, 2026-12-10 and 12-12): at most `max`, each at
@@ -124,7 +130,7 @@ export const LIMITS = { questionChars: 12_000, historyMessages: 4, historyChars:
 export const FOLLOW_UPS = { max: 3, maxWords: 12, maxChars: 120 } as const;
 
 // A paste longer than the box holds: the page says so at once, and again above the answer (Razeen approved both,
-// 2026-12-10; the limit stays at 12,000 for now).
+// 2026-12-10).
 const LIMIT_CHARS = LIMITS.questionChars.toLocaleString('en-US');
 export const pasteCut = (cut: number) =>
   `Only the first ${LIMIT_CHARS} characters fit. The last ${cut.toLocaleString('en-US')} of your paste won't be checked. Trim parts like benefits or legal text to fit.`;
@@ -136,8 +142,12 @@ export const CUT_ANSWER_NOTE = `This covers the first ${LIMIT_CHARS} characters 
  * 16,000 output tokens a call since 2026-12-10 (Razeen's call, the eval's own cap): Sonnet 5.5 thinks by default,
  * thinking counts toward the cap, and a posting's answer alone reached about 3,400 tokens in the eval, so 2,000 cut
  * answers off. A call pays for what it writes, not for the cap; the cap sets each question's reservation (budget.ts).
+ *
+ * Effort high since 2026-12-21 (Razeen): at medium a job posting's answer made about 4 lookups and left out requirements
+ * the record covers (2 of 21 passed the eval); high made about 10 (8 of 21), for about twice the time and cost on a
+ * posting (30 s, $0.13) and about 1 s and 1 cent more on other questions, which scored the same.
  */
-export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 16000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'medium' } as const;
+export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 16000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'high' } as const;
 
 /** Where the /ask page sends questions. A GET there returns whether the chat is on and the Turnstile site key. */
 export const CHAT_PATH = '/api/chat';

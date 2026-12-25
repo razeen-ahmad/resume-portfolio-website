@@ -88,8 +88,13 @@ describe('content checks', () => {
   });
   it("reject a project whose résumé line isn't one of its role's bullets", () => {
     const c = clone();
-    c.timeline.chapters[0].roles[0].projects[0].resume_line = 'sde1-runbooks';
+    c.timeline.chapters[0].roles[0].projects.find((p: { id: string }) => p.id === 'stress-testing')!.resume_line = 'sde1-runbooks';
     expect(checkContent(c).errors.join()).toMatch(/resume_line of stress-testing is not a bullet of amazon-sde2/);
+  });
+  it("reject a project point whose id doesn't start with its project's id", () => {
+    const c = clone();
+    c.timeline.chapters[0].roles[0].projects.find((p: { id: string }) => p.id === 'rules-engine')!.context.id = 'engine-context';
+    expect(checkContent(c).errors.join()).toMatch(/id of a point in rules-engine doesn't start with "rules-engine-": engine-context/);
   });
 });
 

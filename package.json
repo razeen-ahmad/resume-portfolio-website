@@ -13,6 +13,8 @@
     "preview:subscription": "node scripts/chat-subscription.ts",
     "test": "npm run content && vitest run",
     "check": "npm run content && astro check",
+    "check-drafts": "node scripts/check-drafts.ts",
+    "precheck-drafts": "node scripts/check-node.mjs",
     "deploy": "npm run build && wrangler deploy",
     "resume": "node scripts/build-resume.ts",
     "resume:private": "node scripts/build-resume.ts --private",
@@ -20,7 +22,9 @@
     "preresume": "node scripts/check-node.mjs",
     "preresume:private": "node scripts/check-node.mjs",
     "eval": "npm run content && node --env-file-if-exists=.env evals/run.ts",
-    "preeval": "node scripts/check-node.mjs"
+    "preeval": "node scripts/check-node.mjs",
+    "eval:compare": "node evals/run-compare.ts",
+    "preeval:compare": "node scripts/check-node.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

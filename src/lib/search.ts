@@ -13,13 +13,17 @@ export interface Ranked<T> {
   partial: boolean; // true when the item matched some of the query, not all of it
 }
 
+// Points a project found by a search carries (Razeen, 2026-12-21): enough to show why it matched, few enough that a
+// broad search such as "AI" doesn't return most of the write-ups.
+const POINTS_PER_PROJECT = 3;
+
 // Words that carry no meaning in a search ("0 to 1" should not match every fact containing "to").
 const FILLER_WORDS = new Set(['to', 'the', 'of', 'and', 'a', 'in', 'for', 'with']);
 
 // Lowercase words, minus filler, reduced to their stems with the Porter stemmer, so "testing",
 // "tests" and "tested" all become "test". Query and text go through the same steps, so they can be
 // compared for equality: "aws" (stem "aw") never matches "award".
-const words = (s: string) =>
+export const words = (s: string) =>
   s
     .toLowerCase()
     .split(/[^a-z0-9]+/)
@@ -52,7 +56,15 @@ export function searchExperience(c: Content, query: string, now = new Date()) {
     const dates = !role.period && chapter.period ? { dates: undatedNote(chapter.title, period(chapter.period)) } : {};
     return role.highlights.map((h) => ({ role: roleLabel(role), role_id: role.id, role_type: role.type, period: role.period, duration: roleDuration(role, now), ...dates, ...h }));
   });
-  const projects = allProjects(c).map(({ role, project }) => ({ id: project.id, title: project.title, role: roleLabel(role), project }));
+  // A project carries the points that matched, best first, so a search turns up the evidence itself and not only the
+  // write-up to open (Razeen, 2026-12-21). Ranked on each point's own text; a project that matches only on its title
+  // comes back with none.
+  const projects = allProjects(c).map(({ role, project }) => {
+    const points = rank(query, [project.context, ...project.sections.flatMap((s) => s.points)], (x) => x.text)
+      .slice(0, POINTS_PER_PROJECT)
+      .map(({ item }) => ({ id: item.id, text: item.text }));
+    return { id: project.id, title: project.title, role: roleLabel(role), points, project };
+  });
   const skills = skillsWithEvidence(c);
 
   const flat = <T>(r: Ranked<T>[]) => r.map(({ item, partial }) => ({ ...item, ...(partial ? { partial } : {}) }));

@@ -9,9 +9,10 @@ describe('blocks', () => {
   const all = blocks(content);
   const byId = blockIndex(content, NOW);
 
-  it('covers the 44 ids Razeen approved, each once, each with text', () => {
-    expect(all).toHaveLength(44);
-    expect(new Set(all.map((b) => b.id)).size).toBe(44);
+  // 44 ids approved 2026-12-07, and 100 more with the project entries he approved on 2026-12-21.
+  it('covers the 144 ids Razeen approved, each once, each with text', () => {
+    expect(all).toHaveLength(144);
+    expect(new Set(all.map((b) => b.id)).size).toBe(144);
     for (const b of all) expect(b.text.length).toBeGreaterThan(0);
   });
 
@@ -31,7 +32,7 @@ describe('blocks', () => {
   it('gives each line the heading it sits under, so an internship bullet says it is early experience', () => {
     expect(byId.get('intern-aggregation-tool')?.section).toBe('SDE Intern, Amazon, Early experience (2020 – 2022)');
     expect(byId.get('sde2-meta-agent')?.section).toBe('Software Development Engineer II, Amazon');
-    expect(byId.get('stress-testing-cascade')?.section).toBe('Software Development Engineer II, Amazon');
+    expect(byId.get('stress-testing-cascade')?.section).toBe('Automated stress testing for a business-critical payments platform; Software Development Engineer II, Amazon');
     expect(byId.get('skills-cloud-devops')?.section).toBe('Skills');
     expect(byId.get('education-cs')?.section).toBe('Education');
     expect(byId.get('headline')?.section).toBeUndefined();

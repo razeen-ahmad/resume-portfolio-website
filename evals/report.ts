@@ -52,6 +52,10 @@ export interface RunMeta {
   regradeOf?: string;
   /** 'chat': answers came from the chat's instructions and format, and chatbot_only rules were graded. */
   target?: string;
+  /** The Claude Code version, on the subscription. */
+  claudeCode?: string;
+  /** Set when the answers came from the site's own chat at this URL (as-site.ts), on the API. */
+  site?: string;
 }
 
 /** 95% Wilson interval for k passes out of n. */
@@ -118,6 +122,7 @@ export function ruleStats(rows: Row[]): RuleStat[] {
 export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): string {
   const graded = rows.filter((r) => r.status === 'ok');
   const passed = graded.filter((r) => r.pass).length;
+  const site = Boolean(meta.site);
   const [lo, hi] = wilson(passed, graded.length);
   const count = (s: Row['status']) => rows.filter((r) => r.status === s).length;
   const latencies = rows.map((r) => r.latencyMs);
@@ -129,12 +134,14 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
   const lines = [
     `# Eval run ${meta.run}`,
     '',
-    `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
+    `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}${meta.claudeCode ? ` (Claude Code ${meta.claudeCode})` : ''}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
     ...(meta.target === 'chat'
       ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}. Follow-ups: ${sum(rows.map((r) => r.chat?.followUps?.written ?? 0))} written, ${sum(rows.map((r) => r.chat?.followUps?.shown.length ?? 0))} shown after code's and Jev's checks.`,
-        `Kinds of message from Jev's check ("fixed" layouts got the site's fixed reply): ${tally(rows.map((r) => r.chat?.gate.kind))}.${rows.some((r) => r.chat?.gate.error === 'no TypeSafe key') ? ' No TypeSafe key in .env, so the check didn\'t run and every question went to Claude, as on the site when Jev fails.' : ''}`,
+        site
+          ? "Jev's checks ran in the site's own chat, which doesn't say which kind it found."
+          : `Kinds of message from Jev's check ("fixed" layouts got the site's fixed reply): ${tally(rows.map((r) => r.chat?.gate.kind))}.${rows.some((r) => r.chat?.gate.error === 'no TypeSafe key') ? ' No TypeSafe key in .env, so the check didn\'t run and every question went to Claude, as on the site when Jev fails.' : ''}`,
         `Questions cut at the chat's ${LIMITS.questionChars.toLocaleString('en-US')}-character limit, as the page cuts a paste (graded against the whole posting): ${rows.filter((r) => r.chat?.cut).length} answers.`,
-        `Over the live chat's limits (${ANSWER.maxToolRounds} tool rounds, ${ANSWER.maxToolsPerRound} tools a round), which this run doesn't apply: ${rows.filter((r) => overChatLimits(r.toolCalls)).length} answers. Latency p50 by layout: ${[...new Set(rows.map((r) => r.chat?.layout ?? 'none'))].map((l) => `${l} ${(percentile(rows.filter((r) => (r.chat?.layout ?? 'none') === l).map((r) => r.latencyMs), 0.5) / 1000).toFixed(1)}s`).join(', ')}.`]
+        `Over the live chat's limits (${ANSWER.maxToolRounds} tool rounds, ${ANSWER.maxToolsPerRound} tools a round), which ${site ? 'the site applied' : "this run doesn't apply"}: ${rows.filter((r) => overChatLimits(r.toolCalls)).length} answers. Latency p50 by layout: ${[...new Set(rows.map((r) => r.chat?.layout ?? 'none'))].map((l) => `${l} ${(percentile(rows.filter((r) => (r.chat?.layout ?? 'none') === l).map((r) => r.latencyMs), 0.5) / 1000).toFixed(1)}s`).join(', ')}.`]
       : []),
     ...(meta.regradeOf ? ['', `**Re-grade of run ${meta.regradeOf}'s saved answers** with the current cases and grader. Answer cost and latency are from that run; the answers cost nothing here.`] : []),
     '',
@@ -142,7 +149,9 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
     `Not graded: ${count('truncated')} truncated, ${count('refused')} refused, ${count('judge_error')} judge errors, ${errors.length} failed calls (errors.jsonl).`,
     `Judge said yes but its quote wasn't in the answer: ${unverified} times (counted as fails; worth a look).`,
     '',
-    `Cost${meta.backend === 'subscription' ? ' at API prices (charged to the subscription, not billed)' : ''}: answers ${usd(sum(rows.map((r) => r.costUsd)))}, judge ${usd(sum(rows.map(judgeCost)))}. Latency per answer: p50 ${(percentile(latencies, 0.5) / 1000).toFixed(1)}s, p95 ${(percentile(latencies, 0.95) / 1000).toFixed(1)}s.`,
+    `Cost${meta.backend === 'subscription' && !site ? ' at API prices (charged to the subscription, not billed)' : ''}: ${site
+      ? `answers billed to the API, each one's cost in the preview's log (the reply doesn't say); judge ${usd(sum(rows.map(judgeCost)))} at API prices, charged to the subscription`
+      : `answers ${usd(sum(rows.map((r) => r.costUsd)))}, judge ${usd(sum(rows.map(judgeCost)))}`}. Latency per answer: p50 ${(percentile(latencies, 0.5) / 1000).toFixed(1)}s, p95 ${(percentile(latencies, 0.95) / 1000).toFixed(1)}s.`,
     `Tool calls: ${[...tools].map(([n, k]) => `${n} ${k}`).join(', ') || 'none'} (${(sum([...tools.values()]) / Math.max(1, rows.length)).toFixed(1)} per answer).`,
     '',
     '## Cases',

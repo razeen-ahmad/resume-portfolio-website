@@ -4,6 +4,14 @@
 export const NO_MATCH_NOTE =
   "No line on the site uses these words. It may say it in other words: read get_resume before saying the site doesn't cover it.";
 
+// What match_requirements says with its matches. People can read this and the tools' descriptions too, in the app they
+// connect to the MCP, so they are written for both (Razeen, 2026-12-22: the first version was too wordy to follow).
+export const MATCH_NOTE =
+  'These facts share words or skill tags with each item. They are possible matches, not proof. Check what each fact says, ' +
+  'and open its project (get_project) before saying more than that. A fact from the skills list only shows he lists a ' +
+  'skill; get_resume shows where he used it (used_in). An empty list means no fact shares those words; the site may ' +
+  'still cover it in other words.';
+
 // A role with no dates of its own (the early roles) says so, with the block's dates, so an assistant doesn't guess a
 // year: the smaller model put Carlson Funds in 2023 (eval, 2026-12-10; Razeen chose this fix and approved the text).
 export const undatedNote = (block: string, when: string) =>
@@ -21,7 +29,9 @@ export const TOOLS = {
   },
   get_project: {
     title: 'Project detail',
-    forAgents: 'Full write-up of one project: context, what he did, results, skills. Ids come from get_resume or find_experience.',
+    forAgents:
+      'Full write-up of one project: the résumé line it expands (with its headline result), context, what he did, results, ' +
+      'skills. Ids come from get_resume or find_experience.',
     forPeople: 'The full write-up of one project',
   },
   find_experience: {
@@ -34,6 +44,17 @@ export const TOOLS = {
       'cover it, so read get_resume before saying it isn\'t there. ' +
       'For broad questions (leadership, 0 to 1 work, ambiguity), call get_resume and judge from the full record instead.',
     forPeople: 'Search for a technology or kind of work, e.g. “Java” or “agents”',
+  },
+  // 2026-12-21: a posting's answer searched 3 to 8 of its 20 or more requirements and missed what the record says in
+  // other words. This searches every requirement in one call, by words, by tags (the skills each fact shows) and in
+  // the assistant's own rewordings (src/lib/evidence.ts).
+  match_requirements: {
+    title: 'Match requirements',
+    forAgents:
+      'Find the facts that best match each item in a list, such as the skills and requirements in a job posting. Give each ' +
+      'item once, and split a line that asks for several things. In "also", add 3 or 4 short phrases (2 to 5 words) his ' +
+      'record might use for the same or related work. Returns the best facts for each, best first, with their text and where they are on the site.',
+    forPeople: 'Match a list of requirements, such as a job posting’s, to the facts listed in my work history',
   },
   get_resume: {
     title: 'Résumé',
