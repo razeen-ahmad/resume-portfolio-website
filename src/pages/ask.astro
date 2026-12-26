@@ -46,13 +46,8 @@ const firstName = content.profile.name.split(' ')[0];
   import { REPO_URL, SITE_URL } from '../lib/config.ts';
   import { readEvents, STREAM_TYPE } from '../lib/chat-stream.ts';
   import { answerMs, blockBar, progressAt, shadeLines } from '../lib/progress.ts';
+  import { loadTurnstile, type TokenSource } from '../lib/turnstile-widget.ts';
   import { nextPhrase } from '../lib/wait.ts';
-
-  interface Turnstile {
-    render(el: string, opts: Record<string, unknown>): string;
-    reset(id: string): void;
-  }
-  const w = window as unknown as { turnstile?: Turnstile; onTurnstileLoad?: () => void };
 
   const form = document.getElementById('ask-form') as HTMLFormElement;
   const box = document.getElementById('question') as HTMLTextAreaElement;
@@ -106,24 +101,7 @@ const firstName = content.profile.name.split(' ')[0];
   const history: ChatMessage[] = [];
   let busy = false;
 
-  // Turnstile tokens are single-use: take one per question, then reset the widget for the next.
-  let token: string | null = null;
-  let waiting: ((t: string) => void) | null = null;
-  let widget: string | undefined;
-  function onToken(t: string) {
-    if (waiting) {
-      const give = waiting;
-      waiting = null;
-      give(t);
-    } else {
-      token = t;
-    }
-  }
-  function takeToken(): Promise<string> {
-    const t = token;
-    token = null;
-    return t ? Promise.resolve(t) : new Promise((resolve) => (waiting = resolve));
-  }
+  let tokens: TokenSource; // set before the Ask button turns on
 
   async function start() {
     let config: { enabled?: boolean; siteKey?: string | null };
@@ -137,22 +115,7 @@ const firstName = content.profile.name.split(' ')[0];
       status.textContent = PAUSED_REPLY;
       return;
     }
-    w.onTurnstileLoad = () => {
-      widget = w.turnstile!.render('#turnstile', {
-        sitekey: config.siteKey,
-        action: 'ask',
-        appearance: 'interaction-only',
-        callback: onToken,
-        'expired-callback': () => (token = null),
-        'error-callback': () => {
-          status.textContent = NOT_HUMAN_REPLY;
-        },
-      });
-    };
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
-    script.async = true;
-    document.head.appendChild(script);
+    tokens = loadTurnstile({ el: '#turnstile', siteKey: config.siteKey, action: 'ask', onError: () => (status.textContent = NOT_HUMAN_REPLY) });
     status.textContent = '';
     send.disabled = false;
   }
@@ -474,13 +437,13 @@ const firstName = content.profile.name.split(' ')[0];
     let answer = ERROR_REPLY;
     let cited: CitedAnswer | undefined;
     try {
-      const turnstileToken = await takeToken();
+      const turnstileToken = await tokens.take();
       const pending = fetch(CHAT_PATH, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ question, history, turnstileToken }),
       });
-      if (widget) w.turnstile!.reset(widget); // ready the next token while this answer is written
+      tokens.next(); // ready the next token while this answer is written
       // Claude's reply streams each lookup, then the answer (chat-stream.ts); every other reply is one JSON.
       const res = await pending;
       type Reply = { step?: string; answer?: string; kind?: string; cited?: CitedAnswer };

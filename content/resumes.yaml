@@ -1,0 +1,71 @@
+# The ready-made PDF résumés a visitor can download, one per kind of role (Razeen, 2026-12-25). The standard résumé is
+# resume/websiteresume.tex; each version is that page with these lines and this order. The heading, dates, education and
+# skills' words always come from the template, so a version can't drop or change them.
+#
+# `lines`: wording used only in these PDFs, drafted with Razeen (2026-12-25) and approved by him before it goes live.
+#   Nothing is written while a visitor waits.
+#   - Each leads with its business impact, then how. One line per story, and none whose impact isn't clear.
+#   - `role`: the job it belongs under. `from`: the facts on the site it rests on. `retells`: lines that tell the same
+#     story, so a version may use only one of them.
+# `versions`: `about` is what Claude reads to match a pasted posting. `roles` lists each job's lines, best first; every
+#   full-time job needs at least one. `earlier` is the Earlier Experience list.
+lines:
+  - id: pdf-assistant-hours
+    role: amazon-sde2
+    text: Saved 4 payments teams 59 engineer-hours in the first month by co-building an AI program-management assistant
+    from: [meta-agent-hours-saved, meta-agent-pm-assistant]
+    retells: [sde2-meta-agent, pdf-assistant-delivery]
+    source: razeen
+  - id: pdf-assistant-delivery
+    role: amazon-sde2
+    text: Raised delivery of committed work from 64% to 91%, and sprint completion from 72% to 86%, by co-building an AI program-management assistant for payments teams
+    from: [meta-agent-pm-assistant, meta-agent-team-delivery]
+    retells: [sde2-meta-agent, pdf-assistant-hours]
+    source: razeen
+  - id: pdf-agent-standard
+    role: amazon-sde2
+    text: Put 4+ AI agents on one least-privilege standard by building the shared base they start from and requiring before-and-after proof in code review
+    from: [meta-agent-base, meta-agent-team-standard, meta-agent-testing]
+    source: razeen
+  # The nine on-call engineers: Razeen, 2026-12-25. The site doesn't say it anywhere else yet.
+  - id: pdf-investigator
+    role: amazon-sde2
+    text: Reconciled $100M in misreported transactions with my team by building an autonomous AI investigator that 9 on-call engineers used on every shift
+    from: [sde2-investigation-agent, investigation-agent-incident, investigation-agent-finding]
+    retells: [sde2-investigation-agent]
+    source: razeen
+  - id: pdf-resilience-ranking
+    role: amazon-sde2
+    text: Moved a business-critical payments service from the 50th to the 90th percentile in an internal resilience ranking by auditing it, building its stress tests and shipping the fixes they exposed
+    from: [resilience-audit-ranking, resilience-audit-context, stress-testing-context, stress-testing-load-shedding]
+    retells: [sde2-stress-testing]
+    source: razeen
+
+versions:
+  - id: ai-engineering
+    name: AI engineering
+    about: "builds AI products or agents: LLMs, agents, evals, tools for AI"
+    roles:
+      amazon-sde2: [pdf-assistant-hours, pdf-investigator, pdf-agent-standard, sde2-rules-engine, pdf-resilience-ranking, sde2-architecture-decision]
+      amazon-sde1: [sde1-jdk17-migration, sde1-cloudtrail-monitoring, sde1-duplicate-payment, sde1-runbooks]
+      att-tdp: [att-genai-training, att-ml-pipeline]
+    earlier: [intern-aggregation-tool, usbank-compliance, carlson-trading-strategies]
+    skills: [AI/ML, Languages, Frameworks/Tools, Cloud/DevOps, Databases]
+  - id: platform-reliability
+    name: Platform and reliability
+    about: "runs and scales backend systems and infrastructure: reliability, performance, on-call, cloud"
+    roles:
+      amazon-sde2: [pdf-resilience-ranking, sde2-rules-engine, pdf-investigator, sde2-architecture-decision, pdf-agent-standard, pdf-assistant-hours]
+      amazon-sde1: [sde1-jdk17-migration, sde1-runbooks, sde1-duplicate-payment, sde1-cloudtrail-monitoring]
+      att-tdp: [att-ml-pipeline, att-genai-training]
+    earlier: [intern-aggregation-tool, usbank-compliance, carlson-trading-strategies]
+    skills: [Cloud/DevOps, Languages, Databases, Frameworks/Tools, AI/ML]
+  - id: product-engineering
+    name: Product engineering
+    about: "builds features and tools for users or customers end to end, working with product and design"
+    roles:
+      amazon-sde2: [sde2-rules-engine, pdf-assistant-delivery, sde2-architecture-decision, pdf-investigator, pdf-agent-standard, pdf-resilience-ranking]
+      amazon-sde1: [sde1-duplicate-payment, sde1-jdk17-migration, sde1-cloudtrail-monitoring, sde1-runbooks]
+      att-tdp: [att-genai-training, att-ml-pipeline]
+    earlier: [intern-aggregation-tool, usbank-compliance, carlson-trading-strategies]
+    skills: [Languages, Frameworks/Tools, AI/ML, Cloud/DevOps, Databases]

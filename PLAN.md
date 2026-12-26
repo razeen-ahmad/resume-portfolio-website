@@ -107,6 +107,20 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       with a toggle on the page to group it by system. Point ids stay the anchors: a chat citation opens its section and
       marks the point. Content he approves while it's built: each impact sentence, the
       system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
+- [ ] Résumés by kind of role (Razeen, 2026-12-25; branch `role-resumes`, not live). Download PDF asks "What are you hiring
+      for?": AI engineering, platform and reliability, product engineering, a pasted posting (Claude picks the closest
+      version, about a cent), or one click to the standard résumé. The PDFs are built with the site, so nothing is written
+      live and the free plan is enough. Rules: one page; education, both Amazon roles and AT&T always stay; every line
+      approved ahead of time, business impact first, one line per story.
+      - Tried first: a new PDF for each posting. With one line per story everything fits on the page, so seven postings
+        shared 13 of 15 lines and only the order changed. It would also need Workers Paid ($5/month) to run LaTeX. Worth
+        another look when two postings for the same kind of role would get different lines. The code and a finance
+        version are kept in `.private/per-posting-resume/`.
+      - The match (2026-12-25): seven postings and six edge cases, three times each. Sonnet 5.5 at low effort gave the same
+        answer every time, all sensible; Haiku 5.5 differed on one, calling an "Enterprise AI" role product engineering.
+      - Before it goes live, Razeen approves: the three PDFs, the button's wording (`resume-config.ts`), the privacy section.
+      - Next: this website as a project entry and a line in the AI and product versions, which show little of the evals, MCP
+        and TypeScript those postings ask for; then the same download under the chat's answer to a posting.
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then

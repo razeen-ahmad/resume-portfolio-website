@@ -13,8 +13,8 @@ const dir = resolve(process.argv[2] ?? new URL('../.private/drafts', import.meta
 const read = (f: string) => parse(readFileSync(new URL(`../content/${f}`, import.meta.url), 'utf8'));
 const privateTerms = loadPrivateTerms();
 
-type Raw = { profile: any; timeline: any };
-const fresh = (): Raw => ({ profile: read('profile.yaml'), timeline: read('timeline.yaml') });
+type Raw = { profile: any; timeline: any; resumes: any };
+const fresh = (): Raw => ({ profile: read('profile.yaml'), timeline: read('timeline.yaml'), resumes: read('resumes.yaml') });
 const roles = (raw: Raw): any[] => raw.timeline.chapters.flatMap((ch: any) => ch.roles);
 
 function place(raw: Raw, file: string, text: string): string[] {

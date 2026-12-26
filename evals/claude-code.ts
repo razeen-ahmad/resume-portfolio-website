@@ -222,3 +222,11 @@ export async function compareWithClaudeCode(input: CompareInput, o: JudgeOptions
   const parsed = CompareOutput.parse(result(events).structured_output);
   return { picks: namePicks(parsed, input.earlierFirst), reasoning: parsed.reasoning };
 }
+
+/** One call that returns data in the given shape, with no tools: the résumé download's match, on the subscription. */
+export async function structuredWithClaudeCode(system: string, prompt: string, schema: object, o: JudgeOptions): Promise<{ data: unknown; usage: Usage; latencyMs: number }> {
+  const events = await runClaude(['--model', o.model, '--effort', o.effort, '--system-prompt', system, '--json-schema', JSON.stringify(schema)], prompt, o.timeoutMs);
+  const r = result(events);
+  if (r.structured_output === undefined) throw new Error('no structured answer');
+  return { data: r.structured_output, usage: usageOf(r, o.model), latencyMs: r.duration_ms };
+}

@@ -8,7 +8,7 @@ import { loadPrivateTerms } from './private-terms.ts';
 const read = (f: string) => parse(readFileSync(new URL(`../content/${f}`, import.meta.url), 'utf8'));
 const privateTerms = loadPrivateTerms();
 
-const { content, errors } = checkContent({ profile: read('profile.yaml'), timeline: read('timeline.yaml') }, privateTerms);
+const { content, errors } = checkContent({ profile: read('profile.yaml'), timeline: read('timeline.yaml'), resumes: read('resumes.yaml') }, privateTerms);
 if (errors.length) {
   console.error(`Content checks failed:\n  ${errors.join('\n  ')}`);
   process.exit(1);

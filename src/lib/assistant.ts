@@ -342,8 +342,8 @@ export async function answerQuestion(
   return done('incomplete', '', ANSWER.maxToolRounds + 1); // not reached: the last round returns above
 }
 
-// For logs: the kind of failure and its HTTP status, never a message that could echo the question.
-function errorName(e: unknown): string {
+/** For logs: the kind of failure and its HTTP status, never a message that could echo the question. */
+export function errorName(e: unknown): string {
   if (e && typeof e === 'object') {
     const status = 'status' in e && typeof e.status === 'number' ? ` ${e.status}` : '';
     return `${e.constructor?.name ?? 'Error'}${status}`;

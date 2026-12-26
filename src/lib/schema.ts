@@ -74,9 +74,28 @@ export const Profile = z.object({
   skills: z.object({ source: Source, groups: z.record(z.string(), z.array(z.string())) }),
 });
 
-export const Content = z.object({ profile: Profile, timeline: Timeline });
+// A line used only in a PDF résumé made for one kind of role (content/resumes.yaml). Not shown on the pages or in the MCP.
+export const ResumeLine = Claim.extend({
+  role: Id, // the job it belongs under
+  from: z.array(Id).min(1), // the facts on the site it rests on
+  retells: z.array(Id).default([]), // lines telling the same story: a version uses only one of them
+});
+
+export const ResumeVersion = z.object({
+  id: Id, // also its file's name: /resumes/<id>.pdf
+  name: z.string(),
+  about: z.string(), // the roles it's for, as Claude reads it when it matches a posting
+  roles: z.record(Id, z.array(Id).min(1)), // each full-time job's lines, best first
+  earlier: z.array(Id),
+  skills: z.array(z.string()), // the skill groups, in order
+});
+
+export const Resumes = z.object({ lines: z.array(ResumeLine), versions: z.array(ResumeVersion).min(1) });
+
+export const Content = z.object({ profile: Profile, timeline: Timeline, resumes: Resumes });
 export type Content = z.infer<typeof Content>;
 export type Project = z.infer<typeof Project>;
 export type Role = z.infer<typeof Role>;
 export type Chapter = z.infer<typeof Chapter>;
 export type Claim = z.infer<typeof Claim>;
+export type ResumeVersion = z.infer<typeof ResumeVersion>;
