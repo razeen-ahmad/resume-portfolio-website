@@ -1,0 +1,5 @@
+# The name a browser saves each résumé under, whichever version it is (PDF_NAME in src/lib/resume-config.ts).
+/resume.pdf
+  Content-Disposition: inline; filename="Resume - Razeen Ahmad.pdf"
+/resumes/*
+  Content-Disposition: inline; filename="Resume - Razeen Ahmad.pdf"

@@ -5,7 +5,7 @@ const { name, contact } = content.profile;
 ---
 <Base title="Privacy" description="What this site collects, and what it doesn't.">
   <h1>Privacy policy</h1>
-  <p class="muted">Last updated: December 25, 2026</p>
+  <p class="muted">Last updated: December 27, 2026</p>
   <p>
     This website is a personal portfolio operated by {name}. It collects as little as possible: no accounts,
     no advertising, and no tracking cookies set by this site. You can type into it in two places, the chat and the
@@ -68,16 +68,17 @@ const { name, contact } = content.profile;
     and what it cost, in tokens and dollars. Those logs are kept for up to seven days. Please don’t include anything confidential.
   </p>
 
-  {/* DRAFT, not yet approved by Razeen (2026-12-25). Checked against src/worker/resume.ts and the résumé page. */}
+  {/* Razeen approved this section (2026-12-27) on condition that the code keeps to it. Checked that day against
+      src/worker/resume.ts and the résumé page, and by test/resume.test.ts from then on. */}
   <h2>The résumé download</h2>
   <p>
-    On the <a href="/resume/">résumé page</a>, picking a kind of role or the standard résumé only downloads a file. If you
-    paste a job posting instead, here’s where it goes:
+    On the <a href="/resume/">résumé page</a>, Download PDF only downloads a file. If you paste a job posting to get
+    the résumé that best fits it, here’s where it goes:
   </p>
   <ul>
     <li>
-      <strong>Anthropic.</strong> The posting goes to Anthropic, whose Claude model picks which of my ready-made résumés fits
-      it best. Anthropic handles it under the same terms as the chat, above.
+      <strong>Anthropic.</strong> The posting goes to Anthropic, whose Claude model picks the résumé of mine that fits it
+      best. Anthropic handles it under the same terms as the chat, above.
     </li>
     <li>
       <strong>Cloudflare Turnstile.</strong> When you open the box to paste a posting, Turnstile checks that you’re a person

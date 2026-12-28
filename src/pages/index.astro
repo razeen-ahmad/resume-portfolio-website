@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { FIELD_IDS } from '../lib/blocks.ts';
+import { PDF_NAME, STANDARD_PDF } from '../lib/resume-config.ts';
 const p = content.profile;
 // What's built and what's next, about the site rather than his career, so it lives here, not in content/
 // (Razeen, 2026-12-10). One line each, no dates; marked like a markdown task list, done items crossed out.
@@ -29,13 +30,13 @@ const backlog = [
     <h2>How this site works</h2>
     <p>You can read through my work history here, or ask about it the way you’d ask me in an interview.</p>
     <p>
-      I’m working on becoming more of a product engineer, someone who can identify opportunities for new products
-      (like my career), build the features they need (like this website), and scale them with
-      architecture that holds up technically (like the chat and MCP server).
+      I focus on product engineering: identifying opportunities for new products (like my career), building the
+      systems and features they need (like this website), and scaling them with architecture that holds up under
+      technical scrutiny (like the chat and MCP server).
     </p>
     <h3 class="sub">How to use it</h3>
     <ul>
-      <li>Read the <a href="/resume/">résumé</a>, or download the <a href="/resume.pdf">PDF</a>.</li>
+      <li>Read the <a href="/resume/">résumé</a>, or download the <a href={STANDARD_PDF} download={PDF_NAME}>PDF</a>.</li>
       <li>Connect your own AI assistant to the <a href="/mcp/">MCP server</a> and ask it about my background.</li>
       <li><a href="/ask/">Ask the chat</a> on this site.</li>
     </ul>

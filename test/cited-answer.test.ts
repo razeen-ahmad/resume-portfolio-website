@@ -45,7 +45,7 @@ describe('checking a quote', () => {
   it('rejects changed words, a paraphrase, part of a word, or a quote too short to mean anything', () => {
     expect(findQuote(block('sde1-jdk17-migration'), 'drove a zero-downtime JDK 17 migration')).toBeUndefined();
     expect(findQuote(block('sde2-architecture-decision'), 'worked with product teams on an architecture decision')).toBeUndefined();
-    expect(findQuote(block('sde2-meta-agent'), 'eveloped meta-agent that builds')).toBeUndefined();
+    expect(findQuote(block('sde2-meta-agent'), 'tandardized how the team')).toBeUndefined();
     expect(findQuote(block('sde2-meta-agent'), 'meta-agent')).toBeUndefined();
   });
 
@@ -65,7 +65,7 @@ describe('sorting an answer', () => {
   it('puts checked quotes under direct and closest, and keeps the note only on closest', () => {
     const { cited, dropped } = cite(
       item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']], 'ignored'),
-      item('Working with product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], "Senior engineers, not product teams."),
+      item('Working with product teams', 'closest', [['sde2-architecture-decision', 'presenting each to senior engineers']], "Senior engineers, not product teams."),
     );
     expect(dropped).toBe(0);
     expect(cited.direct).toEqual([{ ask: 'Java', quotes: [{ id: 'sde1-jdk17-migration', text: 'Drove zero-downtime JDK 17 migration', url: `${SITE_URL}/resume/#sde1-jdk17-migration`, section: 'Software Development Engineer I, Amazon' }] }]);
@@ -110,7 +110,7 @@ describe('sorting an answer', () => {
   it('keeps the first two quotes for each thing asked about', () => {
     const { cited } = cite(
       item('Load testing', 'direct', [
-        ['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform'],
+        ['sde2-stress-testing', 'building its first automated stress tests'],
         ['stress-testing-platform-choice', 'Scored three load-testing platforms'],
         ['stress-testing-daily-run', 'The stress test runs in the deployment pipeline once a day'],
       ]),
@@ -127,7 +127,7 @@ describe('sorting an answer', () => {
   it('writes the answer as plain text in the order the visitor sees it', () => {
     const { cited } = cite(
       item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]),
-      item('Product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], 'Engineers, not product teams.'),
+      item('Product teams', 'closest', [['sde2-architecture-decision', 'presenting each to senior engineers']], 'Engineers, not product teams.'),
       item('Kafka', 'none'),
     );
     expect(answerText(cited)).toBe(
@@ -135,7 +135,7 @@ describe('sorting an answer', () => {
         'Direct match',
         'Java\n- “Drove zero-downtime JDK 17 migration” (Software Development Engineer I, Amazon)',
         'Closest match',
-        'Product teams: Engineers, not product teams.\n- “contested architecture decision among senior engineers” (Software Development Engineer II, Amazon)',
+        'Product teams: Engineers, not product teams.\n- “presenting each to senior engineers” (Software Development Engineer II, Amazon)',
         'Not mentioned on the site\n- Kafka',
       ].join('\n\n'),
     );
@@ -145,10 +145,10 @@ describe('sorting an answer', () => {
 describe('the first view', () => {
   const five = cite(
     item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]),
-    item('Load testing', 'direct', [['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform']]),
+    item('Load testing', 'direct', [['sde2-stress-testing', 'building its first automated stress tests']]),
     item('On-call', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]),
     item('ECS', 'direct', [['stress-testing-cascade', 'failed health checks caused ECS to replace the task']]),
-    item('Product teams', 'closest', [['sde2-architecture-decision', 'contested architecture decision among senior engineers']], 'Engineers, not product teams.'),
+    item('Product teams', 'closest', [['sde2-architecture-decision', 'presenting each to senior engineers']], 'Engineers, not product teams.'),
     item('Kafka', 'none'),
   ).cited;
 
@@ -157,7 +157,7 @@ describe('the first view', () => {
       [
         'Direct match',
         'Java\n- “Drove zero-downtime JDK 17 migration” (Software Development Engineer I, Amazon)',
-        'Load testing\n- “Built automated stress testing for a business-critical payments platform” (Software Development Engineer II, Amazon)',
+        'Load testing\n- “building its first automated stress tests” (Software Development Engineer II, Amazon)',
         'On-call\n- “Cut oncall incident response time 50%” (Software Development Engineer I, Amazon)',
         '- ECS',
         'Closest match',
@@ -177,7 +177,7 @@ describe('the first view', () => {
   it('writes everything in full for the history and the eval, with no offer', () => {
     const all = answerText(five);
     expect(all).toContain('ECS\n- “failed health checks caused ECS to replace the task” (Automated stress testing for a business-critical payments platform; Software Development Engineer II, Amazon)');
-    expect(all).toContain('Product teams: Engineers, not product teams.\n- “contested architecture decision among senior engineers” (Software Development Engineer II, Amazon)');
+    expect(all).toContain('Product teams: Engineers, not product teams.\n- “presenting each to senior engineers” (Software Development Engineer II, Amazon)');
     expect(all).not.toContain(MORE_OFFER);
     expect(hasMore(five, 6)).toBe(false);
   });
@@ -189,9 +189,9 @@ describe('a straight answer (the answer layout)', () => {
   it('ends by asking what role they hire for when the answer depends on the role, and only then', () => {
     const best = (layout: 'fit' | 'answer', depends_on_role: boolean, ...items: Item[]) =>
       citeAnswer(content, { on_topic: true, layout, lead: 'It depends on the role.', depends_on_role, items }, NOW, 'His best work?').cited;
-    const ai = item('For an AI role', 'direct', [['sde2-meta-agent', 'Developed meta-agent that builds multi-agent systems']]);
+    const ai = item('For an AI role', 'direct', [['sde2-meta-agent', 'creating an agent that builds agents']]);
     expect(answerText(best('answer', true, ai))).toBe(
-      ['It depends on the role.', 'For an AI role\n- “Developed meta-agent that builds multi-agent systems” (Software Development Engineer II, Amazon)', ROLE_QUESTION].join('\n\n'),
+      ['It depends on the role.', 'For an AI role\n- “creating an agent that builds agents” (Software Development Engineer II, Amazon)', ROLE_QUESTION].join('\n\n'),
     );
     expect(answerText(best('answer', false, ai))).not.toContain(ROLE_QUESTION);
     expect(answerText(best('fit', true, ai))).not.toContain(ROLE_QUESTION);
@@ -249,7 +249,7 @@ describe('a straight answer (the answer layout)', () => {
   });
 
   it("lets the lead name the skills a quoted line is tagged with, and their résumé group", () => {
-    const agent = item('Agents', 'direct', [['sde2-meta-agent', 'Developed meta-agent that builds multi-agent systems']]);
+    const agent = item('Agents', 'direct', [['sde2-meta-agent', 'creating an agent that builds agents']]);
     expect(straight('He has built LLM agents.', 'Agents?', agent).leadDropped).toBe(false);
     expect(straight('He has built AI agents.', 'Agents?', agent).leadDropped).toBe(false);
     const jdk = item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]);
@@ -274,7 +274,7 @@ describe('a straight answer (the answer layout)', () => {
 
 describe('follow-ups', () => {
   const java = item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]);
-  const load = item('Load testing', 'direct', [['sde2-stress-testing', 'Built automated stress testing for a business-critical payments platform']]);
+  const load = item('Load testing', 'direct', [['sde2-stress-testing', 'building its first automated stress tests']]);
   const oncall = item('On-call', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]);
   const ecs = item('ECS', 'direct', [['stress-testing-cascade', 'failed health checks caused ECS to replace the task']]);
   const withFollowUps = (follow_ups: ModelAnswer['follow_ups'], question: string, ...items: Item[]) =>

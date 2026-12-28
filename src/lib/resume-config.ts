@@ -1,30 +1,30 @@
-// The résumé download's wording and limits (the /resume page and src/worker/resume.ts), in one place. A visitor picks
-// a kind of role, pastes a posting, or skips to the standard résumé (Razeen, 2026-12-25).
+// The résumé download's wording and limits (the /resume page and src/worker/resume.ts), in one place. Download
+// gives the standard résumé at once; pasting a posting gets the closest ready-made version (Razeen, 2026-12-27).
 import { EMAIL, LIMITS } from './chat-config.ts';
 
 /** Where the page sends a pasted posting. */
 export const RESUME_PATH = '/api/resume';
 export const STANDARD_PDF = '/resume.pdf';
-export const versionPdf = (id: string) => `/resumes/${id}.pdf`;
-/** Every version downloads under this name: a recruiter needs his name on it, not which version it is. */
-export const PDF_NAME = 'Razeen Ahmad Resume.pdf';
+export const versionPdf = (file: string) => `/resumes/${file}.pdf`;
+/** Every version downloads under this name: a recruiter needs his name on it, not which version it is.
+ * public/_headers sends the same name, for a browser that opens the file instead of saving it. */
+export const PDF_NAME = 'Resume - Razeen Ahmad.pdf';
 
 /** A posting may be as long as the chat allows. */
 export const POSTING_CHARS = LIMITS.questionChars;
 
-// DRAFT wording, not yet approved by Razeen (2026-12-25).
+// Says the posting is matched to his experience, and never names or mentions the versions (Razeen, 2026-12-27). It
+// doesn't say a résumé is made for the posting either: each one is written ahead of time. DRAFT, not yet approved.
 export const DOWNLOAD = {
-  ask: 'What are you hiring for?',
-  paste: 'Paste a job posting',
-  skip: 'Skip, just download the standard résumé',
+  download: 'Download PDF',
+  ask: "Hiring for a role? Paste the posting and I'll match my experience to it.",
   label: 'Job posting',
   placeholder: 'Paste the job posting here',
-  send: 'Find the best fit',
-  working: 'Reading the posting…',
-  // Never "tailored to your posting": it's the closest of a few ready-made versions.
-  fits: (name: string) => `Closest fit: ${name}`,
-  none: "None of my role-specific résumés fit that closely, so here's my standard one.",
-  download: 'Download PDF',
+  send: 'Get the résumé',
+  working: 'Matching this role to the right experience from my work history…',
+  fits: "Here's the résumé that best fits this role.",
+  none: "Here's my résumé.", // nothing fits, such as a nursing job: it doesn't claim to
+  matched: 'Download this résumé',
 } as const;
-export const POSTING_PAUSED = 'Matching a posting is paused for now. Pick a kind of role above, or download the standard résumé.';
-export const POSTING_ERROR = `Something went wrong reading that. Pick a kind of role above, or email me at ${EMAIL}.`;
+export const POSTING_PAUSED = 'Matching a posting is paused for now. You can still download my résumé above.';
+export const POSTING_ERROR = `Something went wrong reading that. Please try again, or email me at ${EMAIL}.`;

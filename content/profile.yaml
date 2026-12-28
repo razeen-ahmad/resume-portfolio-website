@@ -1,6 +1,6 @@
 name: Razeen Ahmad
-# Approved by Razeen (2026-12-05). Any change to a claim needs his approval.
-headline: Software engineer who takes AI into production on business-critical systems at $800B/year scale, and brings teams along with it.
+# Approved by Razeen (headline 2026-12-28, the rest 2026-12-05). Any change to a claim needs his approval.
+headline: Product engineer helping teams put AI to work with software they can understand, customize and scale.
 summary:
   - id: summary-amazon
     text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
@@ -35,8 +35,8 @@ education:
 skills:
   source: resume
   groups:
-    AI/ML: [Claude Code, Codex, Kiro Crew, LLM APIs, multi-agent orchestration, predictive modeling]
-    Cloud/DevOps: [Docker, Git, "AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)"]
-    Frameworks/Tools: [Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana]
     Languages: [Java, Python, TypeScript]
+    Frameworks/Tools: [Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana]
+    AI/ML: [Claude Code, Codex, Kiro Crew, LLM APIs, MCP, evals, multi-agent orchestration, predictive modeling]
+    Cloud/DevOps: [Docker, Git, "AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)"]
     Databases: [Relational (SQL), MongoDB, DynamoDB, Elasticsearch/OpenSearch]

@@ -19,8 +19,9 @@ export const Claim = z.object({
 });
 
 // A résumé bullet. `skills` names the listed skills it shows in use (each must be on the skills list),
-// so the MCP can say where each skill is used. Not shown on the pages.
-export const Highlight = Claim.extend({ skills: z.array(z.string()).default([]) });
+// so the MCP can say where each skill is used. Not shown on the pages. `pdf: false` keeps it on the site and out of the
+// one-page PDFs.
+export const Highlight = Claim.extend({ skills: z.array(z.string()).default([]), pdf: z.boolean().optional() });
 
 const YearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'use YYYY-MM or YYYY');
 
@@ -44,7 +45,8 @@ export const Role = z.object({
   company: z.string(),
   title: z.string(),
   // Full-time roles make up the full-time total, so each needs its own month dates (checks.ts).
-  type: z.enum(['full-time', 'internship']),
+  // "personal" is his own project, such as this site: under Projects on the résumé, not a job.
+  type: z.enum(['full-time', 'internship', 'personal']),
   // Optional: roles in a chapter that has its own period (early experience) show no dates.
   period: z.object({ start: YearMonth, end: YearMonth.optional() }).optional(),
   highlights: z.array(Highlight).default([]),
@@ -82,12 +84,13 @@ export const ResumeLine = Claim.extend({
 });
 
 export const ResumeVersion = z.object({
-  id: Id, // also its file's name: /resumes/<id>.pdf
+  id: Id,
+  file: z.string().regex(/^[a-z]$/, 'use one letter'), // its address: /resumes/<file>.pdf, which doesn't name the version
   name: z.string(),
   about: z.string(), // the roles it's for, as Claude reads it when it matches a posting
   roles: z.record(Id, z.array(Id).min(1)), // each full-time job's lines, best first
   earlier: z.array(Id),
-  skills: z.array(z.string()), // the skill groups, in order
+  skills: z.array(z.string()), // the template's skill lines, in order (shorter than the site's groups)
 });
 
 export const Resumes = z.object({ lines: z.array(ResumeLine), versions: z.array(ResumeVersion).min(1) });

@@ -78,11 +78,11 @@ function checkResumes(content: Content): string[] {
     for (const r of l.retells) if (!roleOf.has(r)) errors.push(`${l.id} retells an unknown line: ${r}`);
   }
   const fullTime = roles.filter((r) => r.type === 'full-time').map((r) => r.id);
-  const groups = Object.keys(content.profile.skills.groups);
   for (const v of versions) {
     const say = (e: string) => errors.push(`résumé version ${v.id}: ${e}`);
     if (seen.has(v.id)) errors.push(`duplicate id: ${v.id}`);
     seen.add(v.id);
+    if (versions.some((o) => o !== v && o.file === v.file)) say(`another version has the file "${v.file}"`);
     for (const r of fullTime) if (!v.roles[r]) say(`no lines for ${r}`);
     for (const [role, ids] of Object.entries(v.roles)) {
       if (!fullTime.includes(role)) say(`not a full-time job: ${role}`);
@@ -92,7 +92,6 @@ function checkResumes(content: Content): string[] {
     const used = [...Object.values(v.roles).flat(), ...v.earlier];
     for (const id of new Set(used.filter((id, i) => used.indexOf(id) !== i))) say(`${id} is used twice`);
     for (const l of lines) if (used.includes(l.id)) for (const r of l.retells) if (used.includes(r)) say(`${l.id} and ${r} tell the same story`);
-    if ([...v.skills].sort().join() !== [...groups].sort().join()) say(`skills must list each group once: ${groups.join(', ')}`);
   }
   return errors;
 }
@@ -137,6 +136,7 @@ export function missingFromResume(content: Content, tex: string): string[] {
   const source = plainWords(tex);
   return content.timeline.chapters
     .flatMap((ch) => ch.roles.flatMap((r) => r.highlights))
+    .filter((h) => h.pdf !== false)
     .map((h) => h.text)
     .filter((text) => !source.includes(plainWords(text)));
 }

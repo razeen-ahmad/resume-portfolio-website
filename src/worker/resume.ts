@@ -24,8 +24,8 @@ export interface ResumeDeps {
   waitUntil?: (work: Promise<unknown>) => void;
 }
 
-/** "version" carries the closest version's id, or null when none fits; the others say why in `message`. */
-export type ResumeReply = { kind: 'version'; id: string | null } | { kind: 'paused' | 'error'; message: string };
+/** "version" carries the closest version's file, or null when none fits; the others say why in `message`. */
+export type ResumeReply = { kind: 'version'; file: string | null } | { kind: 'paused' | 'error'; message: string };
 
 const reply = (body: ResumeReply, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -63,5 +63,5 @@ export async function handleResume(request: Request, env: ChatEnv, deps: ResumeD
   })();
   deps.waitUntil?.(work);
   const version = await work;
-  return version === undefined ? error(POSTING_ERROR, 500) : reply({ kind: 'version', id: version?.id ?? null });
+  return version === undefined ? error(POSTING_ERROR, 500) : reply({ kind: 'version', file: version?.file ?? null });
 }

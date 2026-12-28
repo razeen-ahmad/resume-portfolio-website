@@ -42,7 +42,7 @@ describe('/api/resume', () => {
   it('names the version Claude picks, and counts what it cost', async () => {
     const s = setup();
     const res = await handleResume(post(), ENV, s.deps);
-    expect(await res.json()).toEqual({ kind: 'version', id: 'ai-engineering' });
+    expect(await res.json()).toEqual({ kind: 'version', file: 'a' });
     expect(status(s.store, 0)).toEqual({ spentUsd: COST, reservedUsd: 0 });
     const sent = s.create.mock.calls[0][0];
     expect(sent.model).toBe(PICK.model);
@@ -51,7 +51,7 @@ describe('/api/resume', () => {
   });
 
   it('gives no version when none fits', async () => {
-    expect(await (await handleResume(post(), ENV, setup({ says: '{"version":"none"}' }).deps)).json()).toEqual({ kind: 'version', id: null });
+    expect(await (await handleResume(post(), ENV, setup({ says: '{"version":"none"}' }).deps)).json()).toEqual({ kind: 'version', file: null });
   });
 
   it('never logs the posting', async () => {
@@ -59,6 +59,18 @@ describe('/api/resume', () => {
       await handleResume(post(), ENV, s.deps);
       expect(s.logs).toHaveLength(1);
       expect(JSON.stringify(s.logs)).not.toContain('Zanzibar');
+    }
+  });
+
+  // The privacy page's résumé section says exactly this. If one of these has to change, change the page first.
+  it('sends the posting to Claude alone, and logs only what the privacy page lists', async () => {
+    const listed = ['kind', 'reason', 'version', 'ms', 'costUsd', 'maxUsd']; // how it went, which résumé, how long, any error, the cost
+    for (const s of [setup(), setup({ says: '{"version":"none"}' }), setup({ claude: 'throw' }), setup({ human: false }), setup({ ledger: 'down' })]) {
+      await handleResume(post(), ENV, s.deps);
+      for (const entry of s.logs) for (const key of Object.keys(entry)) expect(listed).toContain(key);
+      const elsewhere = [...vi.mocked(s.fetch).mock.calls, ...s.ledger.reserve.mock.calls, ...s.ledger.settle.mock.calls];
+      expect(elsewhere.length).toBeGreaterThan(0);
+      expect(JSON.stringify(elsewhere)).not.toContain('Zanzibar');
     }
   });
 

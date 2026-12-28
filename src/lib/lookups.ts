@@ -48,7 +48,7 @@ export function chapterDates(ch: Chapter, now: Date) {
 /** What the full-time total leaves out: a chapter whose roles are all internships, or the internships themselves in a mixed chapter. */
 export function internshipsLeftOut(c: Content) {
   return c.timeline.chapters.flatMap((ch) => {
-    const out = ch.roles.filter((r) => r.type !== 'full-time');
+    const out = ch.roles.filter((r) => r.type === 'internship');
     if (out.length === 0) return [];
     return out.length < ch.roles.length ? out.map(roleLabel) : [ch.period ? `${ch.title}, ${period(ch.period)}` : ch.title];
   });

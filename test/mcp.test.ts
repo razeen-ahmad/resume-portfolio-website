@@ -62,6 +62,8 @@ describe('MCP server', () => {
       ['Amazon payments', '3 years'],
       ['AT&T', '5 months'],
       ['Early experience', undefined],
+      // His own project, undated: not a job, and not in the full-time total.
+      ['Projects', undefined],
     ]);
     expect(data.experience[0].period).toEqual({ start: '2024-01' });
     expect(data.durations_as_of).toBe('Dec 2026');
@@ -146,9 +148,9 @@ describe('MCP server', () => {
       id: 'sde2-meta-agent',
       text: sde2.highlights.find((h: { id: string }) => h.id === 'sde2-meta-agent')!.text,
     });
-    expect((await call('get_project', { id: 'resilience-audit' })).data.resume_line).toBeUndefined();
+    expect((await call('get_project', { id: 'resilience-audit' })).data.resume_line.id).toBe('sde2-stress-testing');
     const resume = (await call('get_resume')).data;
-    expect(resume.experience[0].roles[0].highlights[0].id).toBe('sde2-meta-agent');
+    expect(resume.experience[0].roles[0].highlights[0].id).toBe('sde2-rules-engine');
     expect(resume.education.map((e: { id: string }) => e.id)).toEqual(['education-cs', 'education-finance']);
     expect((await call('find_experience', { query: 'JDK 17' })).data.highlights[0].id).toBe('sde1-jdk17-migration');
   });

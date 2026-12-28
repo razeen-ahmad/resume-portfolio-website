@@ -107,11 +107,21 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       with a toggle on the page to group it by system. Point ids stay the anchors: a chat citation opens its section and
       marks the point. Content he approves while it's built: each impact sentence, the
       system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
-- [ ] Résumés by kind of role (Razeen, 2026-12-25; branch `role-resumes`, not live). Download PDF asks "What are you hiring
-      for?": AI engineering, platform and reliability, product engineering, a pasted posting (Claude picks the closest
-      version, about a cent), or one click to the standard résumé. The PDFs are built with the site, so nothing is written
+- [ ] Résumés by kind of role (Razeen, 2026-12-25; branch `role-resumes`, not live): AI engineering, platform and
+      reliability, product engineering. Download PDF gives the standard résumé at once; under it, a visitor can paste a
+      posting and Claude picks the closest version (about a cent); the page never names or mentions the versions. The PDFs are built with the site, so nothing is written
       live and the free plan is enough. Rules: one page; education, both Amazon roles and AT&T always stay; every line
       approved ahead of time, business impact first, one line per story.
+      - Product engineering is the standard résumé, and the site's résumé page mirrors it (Razeen, 2026-12-28). Depth
+        goes on the project pages, not a longer master résumé. The PDFs carry his Gmail; the site keeps hello@.
+        All three versions use the same bullets in different orders; a PDF's skills are three lines, the site keeps five groups.
+        A posting gets the version that fits it best, and the standard one when none does (45 saved postings: Sonnet and Haiku
+        agreed on 42; Sonnet kept, 0.8 cents each).
+      - Chat eval with the new bullets (2026-12-28): 66/72 public, 13/21 job fit; 3 of those 8 misses are rules this site's own
+        entry made stale (updated the same day).
+      - Dropped before launch (Razeen, 2026-12-27): asking "What are you hiring for?" first, with a button for each
+        version. It put a question in front of a recruiter who only wants the PDF, and the versions are too alike to
+        choose between (AI and platform are the same bullets in another order). Worth another look when they differ more.
       - Tried first: a new PDF for each posting. With one line per story everything fits on the page, so seven postings
         shared 13 of 15 lines and only the order changed. It would also need Workers Paid ($5/month) to run LaTeX. Worth
         another look when two postings for the same kind of role would get different lines. The code and a finance
@@ -119,8 +129,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       - The match (2026-12-25): seven postings and six edge cases, three times each. Sonnet 5.5 at low effort gave the same
         answer every time, all sensible; Haiku 5.5 differed on one, calling an "Enterprise AI" role product engineering.
       - Before it goes live, Razeen approves: the three PDFs, the button's wording (`resume-config.ts`), the privacy section.
-      - Next: this website as a project entry and a line in the AI and product versions, which show little of the evals, MCP
-        and TypeScript those postings ask for; then the same download under the chat's answer to a posting.
+      - This website is on the résumé under Projects, in all three versions (2026-12-28). Next: its full project entry; then
+        the same download under the chat's answer to a posting.
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
