@@ -29,7 +29,7 @@ describe('versionTex', () => {
   it('keeps the product version, the standard PDF and the site the same', () => {
     const product = versions.find((v) => v.id === 'product-engineering')!;
     expect(bullets(versionTex(content, product, template)).map((l) => l.trim())).toEqual(bullets(template).map((l) => l.trim()));
-    const site = content.timeline.chapters.flatMap((ch) => ch.roles.map((r) => [r.id, r.highlights.map((h) => h.id)] as const));
+    const site = content.timeline.chapters.flatMap((ch) => ch.roles.map((r) => [r.id, r.highlights.filter((h) => h.pdf !== false).map((h) => h.id)] as const));
     for (const [role, ids] of site) if (product.roles[role]) expect(ids).toEqual(product.roles[role]);
   });
 

@@ -17,7 +17,7 @@ export const POSTING_CHARS = LIMITS.questionChars;
 // doesn't say a résumé is made for the posting either: each one is written ahead of time. DRAFT, not yet approved.
 export const DOWNLOAD = {
   download: 'Download PDF',
-  ask: "Hiring for a role? Paste the posting and I'll match my experience to it.",
+  ask: "Hiring for a role? Paste the posting to get a résumé with my most relevant experience first.",
   label: 'Job posting',
   placeholder: 'Paste the job posting here',
   send: 'Get the résumé',

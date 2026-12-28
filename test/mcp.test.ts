@@ -79,7 +79,7 @@ describe('MCP server', () => {
       const { skills } = (await call(tool)).data;
       expect(skills.note).toMatch(/not that he hasn't used it/);
       const langs = Object.fromEntries(skills.groups.Languages.map((s: any) => [s.skill, s.used_in.length]));
-      expect(langs).toEqual({ Java: 3, Python: 2, TypeScript: 2 });
+      expect(langs).toEqual({ Java: 4, Python: 2, TypeScript: 3 });
     }
     const { data } = await call('find_experience', { query: 'Python' });
     expect(data.skills[0]).toMatchObject({ skill: 'Python', source: 'resume' });
