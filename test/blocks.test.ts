@@ -10,10 +10,10 @@ describe('blocks', () => {
   const byId = blockIndex(content, NOW);
 
   // 44 ids approved 2026-12-07, 100 more with the project entries he approved on 2026-12-21, and the program-management
-  // assistant's own bullet and this site's three (2026-12-28).
-  it('covers the 148 ids Razeen approved, each once, each with text', () => {
-    expect(all).toHaveLength(148);
-    expect(new Set(all.map((b) => b.id)).size).toBe(148);
+  // assistant's own bullet and this site's three, and Carlson Funds' (2026-12-28).
+  it('covers the 149 ids Razeen approved, each once, each with text', () => {
+    expect(all).toHaveLength(149);
+    expect(new Set(all.map((b) => b.id)).size).toBe(149);
     for (const b of all) expect(b.text.length).toBeGreaterThan(0);
   });
 

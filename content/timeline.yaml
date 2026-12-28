@@ -602,6 +602,10 @@ chapters:
             text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
             source: resume
             skills: [Python, Pandas]
+          - id: carlson-student-fund
+            text: Carlson Funds was a student fund at the University of Minnesota's Carlson School of Management
+            source: razeen
+            pdf: false # Razeen, 2026-12-28: context for the site and the chat
   - id: personal-projects
     title: Projects
     roles:
@@ -621,7 +625,7 @@ chapters:
             source: razeen
             skills: [LLM APIs]
           - id: portfolio-site-structured-outputs
-            text: Constrained Claude's answers to a strict JSON schema (structured outputs), so code can check every quote before a visitor sees it
+            text: Built the chat in TypeScript, holding Claude's answers to a strict JSON schema (structured outputs) so code can check every quote before a visitor sees it
             source: razeen
             pdf: false # Razeen, 2026-12-28: on the site so the chat can cite it; too technical for the one-page PDFs
-            skills: [LLM APIs]
+            skills: [LLM APIs, TypeScript]
