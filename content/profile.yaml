@@ -5,6 +5,10 @@ summary:
   - id: summary-amazon
     text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
     source: resume
+  # For the chat and the MCP: no page shows the summary (Razeen, 2026-12-28).
+  - id: summary-languages
+    text: Most of my work at Amazon is in Java and TypeScript
+    source: razeen
   - id: summary-degrees
     text: Degrees in both Computer Science and Finance from the University of Minnesota, both summa cum laude.
     source: resume

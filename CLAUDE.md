@@ -32,7 +32,7 @@ See PLAN.md for the thesis, phases and open items.
   question's text.
 - The résumé download (`/resume` → `POST /api/resume`, handled by `src/worker/resume.ts`): `content/resumes.yaml` (the ready-made
   versions, one per kind of role, and the lines only they use), `resume-tex.ts` (sets a version in the LaTeX template),
-  `resume-pick.ts` (Claude matches a pasted posting to a version, by id only), `resume-config.ts` (its wording and limits),
+  `resume-pick.ts` (Claude matches a pasted posting to a version, by id only), `resume-config.ts` (its wording and limits), `handoff.ts` (carries a pasted posting from the résumé page to the chat, once, in that tab's storage),
   `turnstile-widget.ts` (the bot check in the browser, for this page and /ask), `src/worker/guard.ts` (the request and budget
   checks it shares with the chat). It spends from the chat's budget and pauses with it. Never log or store a posting.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.

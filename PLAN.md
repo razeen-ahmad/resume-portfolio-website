@@ -108,7 +108,7 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       marks the point. Content he approves while it's built: each impact sentence, the
       system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
 - [ ] Résumés by kind of role (Razeen, 2026-12-25; branch `role-resumes`, not live): AI engineering, platform and
-      reliability, product engineering. Download PDF gives the standard résumé at once; under it, a visitor can paste a
+      reliability, product engineering. Download PDF gives the standard résumé at once; under it, in a box that's always open (2026-12-28), a visitor can paste a
       posting and Claude picks the closest version (about a cent); the page never names or mentions the versions. The PDFs are built with the site, so nothing is written
       live and the free plan is enough. Rules: one page; education, both Amazon roles and AT&T always stay; every line
       approved ahead of time, business impact first, one line per story.
@@ -130,7 +130,12 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         answer every time, all sensible; Haiku 5.5 differed on one, calling an "Enterprise AI" role product engineering.
       - Before it goes live, Razeen approves: the three PDFs, the button's wording (`resume-config.ts`), the privacy section.
       - This website is on the résumé under Projects, in all three versions (2026-12-28). Next: its full project entry; then
-        the same download under the chat's answer to a posting.
+        the same download under the chat's answer to a posting pasted straight into Ask.
+      - From the résumé to the chat (Razeen, 2026-12-28): under a matched résumé, "See how I match each requirement" fades
+        into the Ask page with the posting already sent and the résumé's download above the conversation. A button, not
+        automatic, since an answer costs about 16 cents and takes 18 to 63 seconds against the match's 1 cent and 4
+        seconds. On Ask rather than turning the résumé page into a chat, so Back returns to the résumé and the chat
+        lives on one page.
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
@@ -208,8 +213,9 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         the window. The question is boxed on the right, the answer on the left, each under a small label. Each phrase
         types in after a block cursor; the bar is 10 blocks, the leading one filled in eighths so a slow answer's crawl
         still shows (his idea), on the same pacing. Under it, the faint lines are rows of the bar's light shade with a
-        darker band stepping across. Animations jump in a few steps, 8-bit style; reduced motion turns
-        them off. Enter sends; Shift+Enter is a new line. A paste longer than the box holds turns the box red, with the
+        darker band stepping across. What moves does so smoothly since 2026-12-28 (it jumped in a few steps,
+        8-bit style, which read as lag to him once answers were real); the cursor, typing, bar and faint lines still
+        step. Reduced motion turns it off. Enter sends; Shift+Enter is a new line. A paste longer than the box holds turns the box red, with the
         warning under it in red. A window too short for the conversation (a phone held sideways) scrolls the whole
         page instead, with the box stuck to the bottom.
       - Narrow screens (Razeen, 2026-12-12): below 30rem, where the header no longer fits on one line, the links and

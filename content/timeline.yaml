@@ -390,11 +390,6 @@ chapters:
           - id: sde1-runbooks
             text: Cut oncall incident response time 50% and shift handovers 30 min by authoring 15+ runbooks and automations
             source: resume
-          - id: amazon-languages
-            text: Most of my work at Amazon is in Java and TypeScript
-            source: razeen
-            pdf: false # Razeen, 2026-12-28: recruiters ask, and the chat had been guessing it
-            skills: [Java, TypeScript]
         projects:
           - id: jdk17-migration
             title: Zero-downtime Java 17 migration for a payments platform

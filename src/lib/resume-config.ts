@@ -18,13 +18,19 @@ export const POSTING_CHARS = LIMITS.questionChars;
 export const DOWNLOAD = {
   download: 'Download PDF',
   ask: "Hiring for a role? Paste the posting to get a résumé with my most relevant experience first.",
-  label: 'Job posting',
   placeholder: 'Paste the job posting here',
   send: 'Get the résumé',
   working: 'Matching this role to the right experience from my work history…',
   fits: "Here's the résumé that best fits this role.",
   none: "Here's my résumé.", // nothing fits, such as a nursing job: it doesn't claim to
   matched: 'Download this résumé',
+  // Starts the chat on the Ask page with the posting in it (handoff.ts); Razeen, 2026-12-28. The same button for any
+  // posting, so it doesn't claim a fit. Answers took 18 to 63 seconds, half of them under 38 (2026-12-28).
+  compare: 'See how I match each requirement',
+  compareNote: 'Usually takes under a minute. You can ask follow-up questions.',
 } as const;
+/** What a posting got: the version that fits it, or the standard résumé, and the words for each. */
+export const matchedResume = (file: string | null) =>
+  file === null ? { href: STANDARD_PDF, text: DOWNLOAD.none } : { href: versionPdf(file), text: DOWNLOAD.fits };
 export const POSTING_PAUSED = 'Matching a posting is paused for now. You can still download my résumé above.';
 export const POSTING_ERROR = `Something went wrong reading that. Please try again, or email me at ${EMAIL}.`;

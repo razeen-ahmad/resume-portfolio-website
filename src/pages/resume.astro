@@ -13,23 +13,22 @@ const projects = content.timeline.chapters.filter(personal).flatMap((ch) => ch.r
 ---
 <Base title="Résumé">
   <div class="resume">
-    <!-- One click for the standard résumé. The role versions are offered only through a pasted posting, which needs
-         JavaScript, so that part stays hidden without it (Razeen, 2026-12-27). -->
+    <!-- One click for the standard résumé. The role versions are offered only through a pasted posting (Razeen,
+         2026-12-27), in a box that's always open (2026-12-28). It needs JavaScript, so it stays hidden without it. -->
     <div class="no-print download">
       <a class="button" href={STANDARD_PDF} download={PDF_NAME}>{DOWNLOAD.download}</a>
-      <details id="fit" hidden>
-        <summary>{DOWNLOAD.ask}</summary>
+      <div id="fit" class="fit" hidden>
         <form id="posting-form" class="ask">
-          <label for="posting" class="visually-hidden">{DOWNLOAD.label}</label>
+          <label for="posting">{DOWNLOAD.ask}</label>
           <div class="ask-box">
             <textarea id="posting" rows="4" maxlength={POSTING_CHARS} required placeholder={DOWNLOAD.placeholder}></textarea>
-            <button type="submit" class="button" id="posting-send" disabled>{DOWNLOAD.send}</button>
+            <button type="submit" class="button" id="posting-send">{DOWNLOAD.send}</button>
           </div>
           <p id="posting-cut" class="muted paste-note" role="status" hidden></p>
           <div id="turnstile"></div>
         </form>
         <p id="posting-status" class="posting-status" role="status"></p>
-      </details>
+      </div>
     </div>
     <h1>{p.name}</h1>
     <p class="muted">{p.contact.email} · <span id={FIELD_IDS.open_to}>{p.open_to}</span></p>
@@ -65,33 +64,33 @@ const projects = content.timeline.chapters.filter(personal).flatMap((ch) => ch.r
 
 <script>
   import { CHAT_PATH, NOT_HUMAN_REPLY, pasteCut } from '../lib/chat-config.ts';
-  import { DOWNLOAD, PDF_NAME, POSTING_CHARS, POSTING_ERROR, POSTING_PAUSED, RESUME_PATH, STANDARD_PDF, versionPdf } from '../lib/resume-config.ts';
+  import { saveHandoff } from '../lib/handoff.ts';
+  import { DOWNLOAD, matchedResume, PDF_NAME, POSTING_CHARS, POSTING_ERROR, POSTING_PAUSED, RESUME_PATH } from '../lib/resume-config.ts';
   import { loadTurnstile, type TokenSource } from '../lib/turnstile-widget.ts';
   import type { ResumeReply } from '../worker/resume.ts';
 
-  const fit = document.getElementById('fit') as HTMLDetailsElement;
   const form = document.getElementById('posting-form') as HTMLFormElement;
   const box = document.getElementById('posting') as HTMLTextAreaElement;
   const send = document.getElementById('posting-send') as HTMLButtonElement;
   const cutNote = document.getElementById('posting-cut')!;
   const status = document.getElementById('posting-status')!;
-  let tokens: TokenSource | undefined;
-  fit.hidden = false;
+  document.getElementById('fit')!.hidden = false;
 
-  // Nothing is fetched, and Turnstile isn't loaded, until someone opens the box (the privacy page says so).
-  fit.addEventListener('toggle', async () => {
-    if (!fit.open) return;
-    box.focus();
-    if (tokens) return;
+  // Nothing is fetched, and Turnstile isn't loaded, until someone clicks into the box (the privacy page says so).
+  let loading: Promise<TokenSource | undefined> | undefined;
+  const ready = () => (loading ??= load());
+  async function load() {
     try {
       const config = (await (await fetch(CHAT_PATH)).json()) as { enabled?: boolean; siteKey?: string | null };
-      if (!config.enabled || !config.siteKey) return void (status.textContent = POSTING_PAUSED);
-      tokens ??= loadTurnstile({ el: '#turnstile', siteKey: config.siteKey, action: 'resume', onError: () => (status.textContent = NOT_HUMAN_REPLY) });
-      send.disabled = false;
+      if (config.enabled && config.siteKey) return loadTurnstile({ el: '#turnstile', siteKey: config.siteKey, action: 'resume', onError: () => (status.textContent = NOT_HUMAN_REPLY) });
+      status.textContent = POSTING_PAUSED;
+      send.disabled = true;
     } catch {
       status.textContent = POSTING_ERROR;
+      loading = undefined; // the next try loads it again
     }
-  });
+  }
+  box.addEventListener('focus', ready);
 
   // A paste longer than the box holds is cut, and the page says so, as on the Ask page.
   function markCut(cut: number) {
@@ -107,36 +106,66 @@ const projects = content.timeline.chapters.filter(personal).flatMap((ch) => ch.r
     if (box.value.length < POSTING_CHARS) markCut(0);
   });
 
-  /** The PDF that fits best: a version's, or the standard résumé's when none does. */
-  function show(file: string | null) {
+  /** The PDF that fits best, or the standard one when none does, and a button to compare the posting in the chat. */
+  function show(file: string | null, posting: string) {
+    const matched = matchedResume(file);
     const link = document.createElement('a');
     link.className = 'button';
-    link.href = file === null ? STANDARD_PDF : versionPdf(file);
+    link.href = matched.href;
     link.download = PDF_NAME;
     link.textContent = DOWNLOAD.matched;
     const text = document.createElement('span');
-    text.textContent = file === null ? DOWNLOAD.none : DOWNLOAD.fits;
-    status.replaceChildren(text, link);
+    text.textContent = matched.text;
+    const compare = document.createElement('button');
+    compare.type = 'button';
+    compare.className = 'button secondary';
+    compare.textContent = DOWNLOAD.compare;
+    compare.addEventListener('click', () => {
+      saveHandoff(() => sessionStorage, { posting, file });
+      // Fade into the Ask page, which asks for the same (ask.astro). Added here so that the menu's links don't fade.
+      const fade = document.createElement('style');
+      fade.textContent = '@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }';
+      document.head.appendChild(fade);
+      location.href = '/ask/';
+    });
+    const note = document.createElement('span');
+    note.className = 'muted compare-note';
+    note.textContent = DOWNLOAD.compareNote;
+    status.replaceChildren(text, link, compare, note);
   }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const posting = box.value.trim();
-    if (!posting || !tokens || send.disabled) return;
+    if (!posting || send.disabled) return;
     send.disabled = true;
+    const tokens = await ready();
+    if (!tokens) return void (send.disabled = status.textContent === POSTING_PAUSED);
     status.textContent = DOWNLOAD.working;
+    box.value = '';
+    markCut(0);
+    let matched = false;
     let paused = false;
     try {
       const turnstileToken = await tokens.take();
       const res = await fetch(RESUME_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ posting, turnstileToken }) });
       tokens.next();
       const reply = (await res.json()) as ResumeReply;
-      if (reply.kind === 'version') show(reply.file);
+      if (reply.kind === 'version') show(reply.file, posting);
       else status.textContent = reply.message;
+      matched = reply.kind === 'version';
       paused = reply.kind === 'paused';
     } catch {
       status.textContent = POSTING_ERROR;
     }
+    if (!matched && !box.value) box.value = posting; // to try again
     send.disabled = paused;
+  });
+  // Enter sends and Shift+Enter starts a new line, as on the Ask page (ask.astro says why keyCode is checked).
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
   });
 </script>

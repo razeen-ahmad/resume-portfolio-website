@@ -5,6 +5,8 @@
 import Base from '../layouts/Base.astro';
 import { EARLY_VERSION_NOTE, LIMITS, starters } from '../lib/chat-config.ts';
 import { content } from '../lib/content.ts';
+import { HANDOFF_KEY } from '../lib/handoff.ts';
+import { DOWNLOAD, PDF_NAME } from '../lib/resume-config.ts';
 const firstName = content.profile.name.split(' ')[0];
 ---
 <Base title="Ask" description="Ask about my work, skills and projects, or paste a job posting.">
@@ -18,6 +20,9 @@ const firstName = content.profile.name.split(' ')[0];
         information as the <a href="/mcp/">MCP server</a>.
       </p>
     </div>
+
+    <!-- The résumé matched to a posting that came from the résumé page: it stays above the conversation. -->
+    <p id="matched" class="matched" hidden><span></span><a class="button" download={PDF_NAME}>{DOWNLOAD.matched}</a></p>
 
     <section id="turns" class="turns" role="log" aria-live="polite" aria-label="Conversation"></section>
 
@@ -37,7 +42,18 @@ const firstName = content.profile.name.split(' ')[0];
       <p class="muted ask-note">{EARLY_VERSION_NOTE}</p>
     </form>
   </div>
+  <!-- With a posting on its way from the résumé page, the page opens as a conversation, before its first paint. -->
+  <script is:inline define:vars={{ HANDOFF_KEY }}>
+    try {
+      if (sessionStorage.getItem(HANDOFF_KEY)) document.getElementById('chat').classList.add('chatting');
+    } catch {}
+  </script>
 </Base>
+
+<!-- Fades in from the résumé page's button, which asks for the same; other links there don't. -->
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+</style>
 
 <script>
   import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PASTE_PLACEHOLDER, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
@@ -46,6 +62,8 @@ const firstName = content.profile.name.split(' ')[0];
   import { REPO_URL, SITE_URL } from '../lib/config.ts';
   import { readEvents, STREAM_TYPE } from '../lib/chat-stream.ts';
   import { answerMs, blockBar, progressAt, shadeLines } from '../lib/progress.ts';
+  import { takeHandoff } from '../lib/handoff.ts';
+  import { matchedResume } from '../lib/resume-config.ts';
   import { loadTurnstile, type TokenSource } from '../lib/turnstile-widget.ts';
   import { nextPhrase } from '../lib/wait.ts';
 
@@ -103,6 +121,18 @@ const firstName = content.profile.name.split(' ')[0];
 
   let tokens: TokenSource; // set before the Ask button turns on
 
+  // A posting from the résumé page is asked as soon as the chat is ready, with its résumé above the conversation. If
+  // the chat can't start, the posting waits in the box.
+  const handed = takeHandoff(() => sessionStorage);
+  if (handed) {
+    const { href, text } = matchedResume(handed.file);
+    const matched = document.getElementById('matched')!;
+    matched.querySelector('span')!.textContent = text;
+    matched.querySelector('a')!.href = href;
+    matched.hidden = false;
+    setQuestion(handed.posting);
+  } else chat.classList.remove('chatting');
+
   async function start() {
     let config: { enabled?: boolean; siteKey?: string | null };
     try {
@@ -118,6 +148,7 @@ const firstName = content.profile.name.split(' ')[0];
     tokens = loadTurnstile({ el: '#turnstile', siteKey: config.siteKey, action: 'ask', onError: () => (status.textContent = NOT_HUMAN_REPLY) });
     status.textContent = '';
     send.disabled = false;
+    if (handed) ask();
   }
 
   // One turn, like a text conversation in the site's terminal look (Razeen, 2026-12-12): the question boxed on the
@@ -163,7 +194,7 @@ const firstName = content.profile.name.split(' ')[0];
     turn.appendChild(theirs);
     turns.appendChild(turn);
     clamp(q);
-    turn.scrollIntoView({ block: 'end' }); // the new question at the bottom: of the conversation, or of a short page
+    scroll(turn, 'end'); // the new question at the bottom: of the conversation, or of a short page
     return a;
   }
 
@@ -334,14 +365,27 @@ const firstName = content.profile.name.split(' ')[0];
 
   // How long each step of the finish takes, in ms; site.css's transitions and animations match. `fill` is the bar
   // filling the rest of the way, in FILL_STEPS jumps; `shrink`, a line folding away; `check`, the check showing alone;
-  // `step` and `fadeIn`, the answer's parts popping in; `hold`, how long the check stays once they are all in. With
-  // reduced motion, no waiting.
-  const FINISH = { fill: 500, shrink: 300, check: 300, step: 100, fadeIn: 270, hold: 400 } as const;
+  // `grow`, the box opening to the answer's size; `step` and `fadeIn`, the answer's parts rising in; `hold`, how long the
+  // check stays once they are all in. With reduced motion, no waiting.
+  const FINISH = { fill: 300, shrink: 300, check: 150, grow: 450, step: 60, fadeIn: 350, hold: 400 } as const;
   const FILL_STEPS = 5;
   const MOST_STEPS = 12; // parts past the 13th appear with it
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const pause = (ms: number) => new Promise((r) => setTimeout(r, calm.matches ? 0 : ms));
   const revealMs = (target: HTMLElement) => Math.min(target.children.length - 1, MOST_STEPS) * FINISH.step + FINISH.fadeIn;
+
+  const scroll = (e: HTMLElement, block: ScrollLogicalPosition) => e.scrollIntoView({ block, behavior: calm.matches ? 'auto' : 'smooth' });
+
+  // Opens the answer's box from the size it had to the size it has now, instead of snapping (Razeen, 2026-12-28). Only
+  // what shows is clipped: the layout is final at once, so nothing under it moves and the scroll knows where to go.
+  function grow(box: HTMLElement, from: DOMRect) {
+    if (calm.matches) return;
+    const to = box.getBoundingClientRect();
+    const unseen = Math.max(0, to.height - Math.min(turns.clientHeight, innerHeight)); // a long answer opens to the window's end
+    const start = `inset(0 ${Math.max(0, to.width - from.width)}px ${Math.max(0, to.height - from.height)}px 0)`;
+    const easing = getComputedStyle(box).getPropertyValue('--ease').trim() || 'ease-out';
+    box.animate([{ clipPath: start }, { clipPath: `inset(0 0 ${unseen}px 0)` }], { duration: FINISH.grow, easing });
+  }
 
   // Fade out and fold away, smoothly, then leave the page.
   function fold(e: HTMLElement) {
@@ -373,8 +417,8 @@ const firstName = content.profile.name.split(' ')[0];
   // The full bar's check, with nothing to read (the answer itself is announced).
   const checkMark = () => el('span', 'check', ' ✓');
 
-  // The answer's parts appear one after another, 100 ms apart (Razeen, 2026-12-10), each popping in over .27 s in three
-  // steps (2026-12-12). Only when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
+  // The answer's parts appear one after another (Razeen, 2026-12-10), 60 ms apart, each rising in over .35 s (smoothly
+  // since 2026-12-28; it was in three steps). Only when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
   function reveal(target: HTMLElement) {
     [...target.children].forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(Math.min(i, MOST_STEPS))));
     target.classList.add('reveal');
@@ -397,6 +441,7 @@ const firstName = content.profile.name.split(' ')[0];
     box.placeholder = 'Ask a follow-up';
     const answerEl = addTurn(question);
     const cutNote = pasteWasCut;
+    setQuestion(''); // it's in the conversation now, and the box is free for the next one (Razeen, 2026-12-28)
     const waiting = answerEl.querySelector<HTMLElement>('.pending')!;
     const body = answerEl.querySelector<HTMLElement>('.body')!;
     const wait = waiting.querySelector<HTMLElement>('.wait')!;
@@ -480,24 +525,24 @@ const firstName = content.profile.name.split(' ')[0];
       bar.appendChild(checkMark());
       waiting.classList.add('checking');
       await pause(FINISH.shrink + FINISH.check);
-      for (const e of waiting.querySelectorAll('.wait, .sketch')) e.remove();
     } else {
       fold(waiting);
       await pause(FINISH.shrink);
     }
+    const was = answerEl.getBoundingClientRect();
+    for (const e of waiting.querySelectorAll('.wait, .sketch')) e.remove();
     if (cited) showCited(body, cited, cutNote);
     else showPlain(body, answer);
+    answerEl.dataset.kind = kind; // before measuring: the waiting box has its own width
+    grow(answerEl, was);
     reveal(body);
     if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
-    answerEl.dataset.kind = kind;
-    answerEl.closest<HTMLElement>('.turn')!.scrollIntoView({ block: 'start' }); // read from the question, not the answer's end
-    if (kind === 'answer' || kind === 'off_topic') {
-      remember(question, answer);
-      setQuestion('');
-    }
+    scroll(answerEl.closest<HTMLElement>('.turn')!, 'start'); // read from the question, not the answer's end
+    if (replied) remember(question, answer);
+    else if (!box.value) setQuestion(question); // to try again, unless something else was typed during the wait
     busy = false;
     send.disabled = kind === 'paused';
-    box.focus();
+    box.focus({ preventScroll: true }); // it's in view already, and scrolling to it would stop the one above
   }
 
   form.addEventListener('submit', (e) => {
