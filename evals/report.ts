@@ -3,6 +3,7 @@ import { ANSWER_TOOL } from './claude-code.ts';
 import type { CheckResult } from './checks.ts';
 import type { ChatDetails, ToolCall } from './answer.ts';
 import type { RuleVerdict } from './judge.ts';
+import type { Gaps } from '../src/lib/cited-answer.ts';
 import type { Usage } from '../src/lib/cost.ts';
 import { ANSWER, LIMITS } from '../src/lib/chat-config.ts';
 
@@ -119,6 +120,29 @@ export function ruleStats(rows: Row[]): RuleStat[] {
   return [...stats.values()].sort((a, b) => a.pass / a.total - b.pass / b.total);
 }
 
+/**
+ * What answers called missing from the site, for finding gaps in the list of equivalent terms: a term said to be absent
+ * that is on record under another name needs an entry in same-terms.ts.
+ */
+function gapLines(rows: Row[]): string[] {
+  const count = (pick: (g: Gaps) => string[]) => {
+    const n = new Map<string, number>();
+    for (const r of rows) for (const t of r.chat?.gaps ? pick(r.chat.gaps) : []) n.set(t.toLowerCase(), (n.get(t.toLowerCase()) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]).map(([t, k]) => (k > 1 ? `${t} (${k})` : t)).join(', ') || 'none';
+  };
+  if (!rows.some((r) => r.chat?.gaps)) return [];
+  return [
+    '## Said to be missing',
+    '',
+    `Not found on the site, so the answer says so (one that is there under another name belongs in src/lib/same-terms.ts): ${count((g) => g.absent)}.`,
+    '',
+    `Only on the skills list: ${count((g) => g.listed)}.`,
+    '',
+    `Found on the site, so left out of the answer: ${count((g) => g.onRecord)}.`,
+    '',
+  ];
+}
+
 export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): string {
   const graded = rows.filter((r) => r.status === 'ok');
   const passed = graded.filter((r) => r.pass).length;
@@ -154,6 +178,7 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
       : `answers ${usd(sum(rows.map((r) => r.costUsd)))}, judge ${usd(sum(rows.map(judgeCost)))}`}. Latency per answer: p50 ${(percentile(latencies, 0.5) / 1000).toFixed(1)}s, p95 ${(percentile(latencies, 0.95) / 1000).toFixed(1)}s.`,
     `Tool calls: ${[...tools].map(([n, k]) => `${n} ${k}`).join(', ') || 'none'} (${(sum([...tools.values()]) / Math.max(1, rows.length)).toFixed(1)} per answer).`,
     '',
+    ...gapLines(rows),
     '## Cases',
     '',
     '| case | passed | failing rules |',

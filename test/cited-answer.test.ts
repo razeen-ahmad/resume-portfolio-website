@@ -93,17 +93,46 @@ describe('sorting an answer', () => {
   });
 
   it("finds what the model missed: a skill it called not mentioned goes under closest, quoting the site's line", () => {
-    const { cited } = cite(item('SQS', 'none'));
+    const { cited } = cite(item('MongoDB', 'none'));
     expect(cited.notMentioned).toEqual([]);
-    expect(cited.closest).toEqual([{ ask: 'SQS', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-cloud-devops', text: block('skills-cloud-devops').text, url: block('skills-cloud-devops').url, section: 'Skills' }] }]);
+    expect(cited.closest).toEqual([{ ask: 'MongoDB', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-databases', text: block('skills-databases').text, url: block('skills-databases').url, section: 'Skills' }] }]);
+  });
+
+  it('finds it under another name the site uses for it: CI/CD is a deployment pipeline there', () => {
+    const { cited } = cite(item('CI/CD', 'none'), item('Kafka', 'none'));
+    expect(cited.closest[0].quotes.map((q) => q.id)).toContain('stress-testing-daily-run');
+    expect(cited.notMentioned).toEqual(['Kafka']);
+  });
+
+  it("never says no write-up shows a skill that one does: SQS is in his AWS monitoring", () => {
+    expect(cite(item('SQS', 'none')).cited.closest[0].note).toBeUndefined();
+    expect(cite(item('TypeScript', 'direct', [['skills-languages', 'TypeScript']])).cited.closest[0].note).toBeUndefined();
+  });
+
+  it('takes out of a note what it wrongly calls missing, and keeps what the site really lacks', () => {
+    const evidence: [string, string][] = [['stress-testing-daily-run', 'The stress test runs in the deployment pipeline once a day']];
+    const note = (n: string) => cite(item('Developer platform', 'closest', evidence, n));
+    expect(note("This is a daily stress test; the site doesn't show code reviews specifically.").cited.closest[0].note).toBe('This is a daily stress test.');
+    expect(note("This is a daily stress test. The site doesn't show Kafka, CI/CD systems or Terraform.").cited.closest[0].note).toBe("This is a daily stress test. The site doesn't show Kafka or Terraform.");
+    expect(note("The site's text doesn't describe the TypeScript work.").cited.closest[0].note).toBeUndefined();
+    expect(note('TypeScript and React appear only on his skills list.').cited.closest[0].note).toBe('React appears only on his skills list.');
+    expect(note("The site doesn't show Kafka or code reviews.").gaps).toEqual({ absent: ['Kafka'], listed: [], onRecord: ['code reviews'] });
+  });
+
+  it('leaves the rest of a note word for word', () => {
+    const evidence: [string, string][] = [['stress-testing-daily-run', 'The stress test runs in the deployment pipeline once a day']];
+    for (const n of ["This is a daily stress test, not a review process.", "It does not show C or C++ work, and his skills list names Java, Python and TypeScript.",
+      "The site doesn't show APIs or SDKs for outside developers.", "The site doesn't show him building public APIs, MCP tools or integrations.", "The site doesn't show Kafka, and the comparison is left to the reader.", "It doesn't say whether he built the pipeline."]) {
+      expect(cite(item('Streaming', 'closest', evidence, n)).cited.closest[0].note).toBe(n);
+    }
   });
 
   it('counts the skills list alone as a closest match, never a direct one', () => {
     const { cited } = cite(
-      item('TypeScript', 'direct', [['skills-languages', 'TypeScript']]),
+      item('MongoDB', 'direct', [['skills-databases', 'MongoDB']]),
       item('Python', 'direct', [['skills-languages', 'Python'], ['att-ml-pipeline', 'deploying an ML pipeline (Python, PySpark']]),
     );
-    expect(cited.closest).toEqual([{ ask: 'TypeScript', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-languages', text: 'TypeScript', url: `${SITE_URL}/resume/#skills-languages`, section: 'Skills' }] }]);
+    expect(cited.closest).toEqual([{ ask: 'MongoDB', note: SKILL_ONLY_NOTE, quotes: [{ id: 'skills-databases', text: 'MongoDB', url: `${SITE_URL}/resume/#skills-databases`, section: 'Skills' }] }]);
     expect(cited.direct).toEqual([{ ask: 'Python', quotes: [{ id: 'att-ml-pipeline', text: 'deploying an ML pipeline (Python, PySpark', url: `${SITE_URL}/resume/#att-ml-pipeline`, section: 'TDP Software Engineer, AT&T' }] }]);
   });
 

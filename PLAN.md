@@ -232,6 +232,13 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         requirement list left out, before its facts. On three postings the pass rate went from 63% to 72%, but most of the gain
         was there before the check acted, and an answer went from 36 to 50 seconds and from $0.15 to $0.21 at API prices. Bring it
         back if the live chat skips lines: the code and numbers are in `.private/skipped-lines-check/`.
+      - Equivalent terms and a check on "the site doesn't show X" (branch `missing-claims-check`, 2026-12-24, not live): the
+        search also tries a term's other names (`same-terms.ts`), and code takes out of a note what it calls missing when
+        the site shows it (`on-record.ts`). Same day, same seven postings: 29 of 42 against 28 of 42 for the live version, so
+        no change in the pass rate; about 1 answer in 14 had a line corrected. None of the 27 answers that failed that day
+        failed over a term the site shows under another name: most left out a line of the posting, or put weak or only
+        related evidence under a direct match. Tried first and dropped: asking the chat to
+        list what's missing in a field of its own, which took weak quotes under direct matches from 2 answers to 13.
 - [x] Durations computed in code (2026-12-06), so no answer counts months: `src/lib/dates.ts`, per request in the Worker.
       Months count inclusively (Aug to Dec 2023 is 5), and a total counts each month once, so a promotion month isn't
       counted twice (3 years 5 months full-time as of Dec 2026, one less than the roles added up). Every dated role and

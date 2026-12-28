@@ -2,6 +2,7 @@
 // connector (Anthropic's servers call the tools); the API-billed way to run the eval. The
 // subscription way is in claude-code.ts. Both return the same Answer. With --chat, the subscription
 // way gives Claude the chat's instructions and answer format instead (run.ts).
+import type { Gaps } from '../src/lib/cited-answer.ts';
 import type { GateResult, Scores } from '../src/lib/gate.ts';
 import type Anthropic from '@anthropic-ai/sdk';
 import { addUsage, NO_USAGE, type Usage } from '../src/lib/cost.ts';
@@ -30,6 +31,8 @@ export interface ChatDetails {
   gate: { kind: GateResult['verdict']; scores?: Scores; error?: string };
   /** The follow-ups: how many the model wrote, and those shown after code's checks and Jev's, as on the site. */
   followUps?: { written: number; shown: string[]; error?: string };
+  /** What the model called missing, as code sorted it (cited-answer.ts). */
+  gaps?: Gaps;
 }
 
 export interface Answer {
