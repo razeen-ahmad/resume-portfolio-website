@@ -56,9 +56,9 @@ const firstName = content.profile.name.split(' ')[0];
 </style>
 
 <script>
-  import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PASTE_PLACEHOLDER, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, SHOW_MORE, WAIT } from '../lib/chat-config.ts';
+  import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, GROUP_NAMES, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PASTE_PLACEHOLDER, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, showMore, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
-  import { FIRST_DETAIL, MORE_STEP, parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
+  import { parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
   import { REPO_URL, SITE_URL } from '../lib/config.ts';
   import { readEvents, STREAM_TYPE } from '../lib/chat-stream.ts';
   import { answerMs, blockBar, progressAt, shadeLines } from '../lib/progress.ts';
@@ -238,12 +238,13 @@ const firstName = content.profile.name.split(' ')[0];
   }
 
   // A quote, then a small numbered pill linking to where the site shows it, like a reference in a paper
-  // (Razeen, 2026-12-08). A place cited twice keeps its number. Links only ever go to this site.
-  function quote(q: Quote, refs: Map<string, number>, withText = true) {
+  // (Razeen, 2026-12-08). A place cited twice keeps its number. Links only ever go to this site. `ownLine`: where it
+  // sits goes under the quote, not after it in brackets.
+  function quote(q: Quote, refs: Map<string, number>, withText = true, ownLine = false) {
     const f = document.createDocumentFragment();
     if (withText) f.appendChild(document.createTextNode(`“${q.text}”`));
     // Where the line sits on the site, so an internship's bullet reads as one (Razeen, 2026-12-10).
-    if (withText && q.section) f.appendChild(el('span', 'where', ` (${q.section})`));
+    if (withText && q.section) f.appendChild(el('span', ownLine ? 'where own-line' : 'where', ownLine ? q.section : ` (${q.section})`));
     if (!q.url?.startsWith(`${SITE_URL}/`)) return f;
     if (!refs.has(q.url)) refs.set(q.url, refs.size + 1);
     const n = refs.get(q.url)!;
@@ -254,15 +255,39 @@ const firstName = content.profile.name.split(' ')[0];
     return f;
   }
 
-  // One bullet: its text, then its quotes, or on a one-line match only their pills.
-  function bullet(text: string, quotes: Quote[], refs: Map<string, number>, withText = true) {
-    const li = el('li');
-    if (text) li.appendChild(document.createTextNode(text));
-    quotes.forEach((q, n) => {
-      if (n && withText) li.appendChild(document.createTextNode(' / '));
-      li.appendChild(quote(q, refs, withText));
-    });
-    return li;
+  // A match's sources as pills only, one for each place.
+  function pills(to: HTMLElement, quotes: Quote[], refs: Map<string, number>) {
+    quotes.filter((q, i) => !q.url || quotes.findIndex((x) => x.url === q.url) === i).forEach((q) => to.appendChild(quote(q, refs, false)));
+  }
+
+  // One match: what was asked, then his site's quotes, or for a closest match its note and pills, since the note says
+  // how the work relates and what the site doesn't show (Razeen, 2026-12-28); one with no note keeps its quotes.
+  function match(i: Extract<Part, { kind: 'item' }>, refs: Map<string, number>): HTMLElement[] {
+    const asked = i.label ? [el('p', 'asked', i.label)] : [];
+    const note = i.note ? [el('p', 'note', i.note)] : [];
+    const quotes = i.match === 'closest' && i.note ? [] : i.quotes;
+    if (!quotes.length && note.length) pills(note[0], i.quotes, refs);
+    if (!i.marked) {
+      const ul = el('ul');
+      for (const q of quotes) {
+        const li = el('li');
+        li.appendChild(quote(q, refs));
+        ul.appendChild(li);
+      }
+      return [...asked, ...note, ...(quotes.length ? [ul] : [])];
+    }
+    // A posting's requirement (Razeen, 2026-12-28): what the role asks for in the terminal's type after a mark for how
+    // well it matches, then the evidence beside a bar.
+    const box = el('div', `match ${i.match}`);
+    const evidence = el('div', 'evidence');
+    for (const e of note) evidence.appendChild(e);
+    for (const q of quotes) {
+      const p = el('p', 'said');
+      p.appendChild(quote(q, refs, true, true));
+      evidence.appendChild(p);
+    }
+    for (const e of [...asked, evidence]) box.appendChild(e);
+    return [box];
   }
 
   // Buttons that each ask a question, as if the visitor typed it.
@@ -311,46 +336,46 @@ const firstName = content.profile.name.split(' ')[0];
     return row;
   }
 
-  // The answer's parts (cited-answer.ts): the first matches in full, the rest one line each, and a button that
-  // shows the next few in full. `cut`: the question was a paste cut to fit, so the answer opens by saying so, and
-  // still does after "Show more" redraws it.
-  function showCited(target: HTMLElement, c: CitedAnswer, cut: boolean, detailed = FIRST_DETAIL) {
+  // The answer's parts (cited-answer.ts). `cut`: the question was a paste cut to fit, so the answer opens by saying so.
+  function showCited(target: HTMLElement, c: CitedAnswer, cut: boolean) {
     target.textContent = '';
-    target.classList.remove('reveal');
     const refs = new Map<string, number>();
     const draw = (p: Part): HTMLElement[] => {
       switch (p.kind) {
         case 'text':
           return [el('p', p.role, p.text), ...(p.asks ? [askButtons(p.asks)] : [])];
-        case 'item': {
-          const ul = el('ul');
-          for (const q of p.quotes) ul.appendChild(bullet('', [q], refs));
-          return [...(p.label ? [el('p', 'asked', p.label)] : []), ...(p.note ? [el('p', 'note', p.note)] : []), ul];
-        }
-        case 'short': {
-          // One line each: what was asked, the note on a closest match, and pills for its sources.
-          const ul = el('ul', 'short');
-          for (const i of p.items) ul.appendChild(bullet(`${i.label}${i.note ? `: ${i.note}` : ''}`, i.quotes, refs, false));
-          return [ul];
-        }
+        case 'item':
+          return match(p, refs);
         case 'list': {
           if (p.asks) return [el('p', 'group-name', p.heading), askButtons(p.asks)];
-          const ul = el('ul');
-          for (const x of p.items) ul.appendChild(bullet(x, [], refs));
+          const ul = el('ul', 'missing');
+          for (const x of p.items) ul.appendChild(el('li', undefined, x));
           return [el('p', 'group-name', p.heading), ul];
         }
         case 'follow-ups':
           return [followUpButtons(p.questions)];
         case 'more': {
-          const more = el('button', 'button secondary more', SHOW_MORE);
+          // The rest of the group rises in where the button was, so nothing already read moves (Razeen, 2026-12-28).
+          const more = el('button', 'button secondary more', showMore(p.count));
           more.type = 'button';
-          more.addEventListener('click', () => showCited(target, c, cut, detailed + MORE_STEP));
+          more.setAttribute('aria-label', `${showMore(p.count)}: ${GROUP_NAMES[p.match].toLowerCase()}`);
+          more.addEventListener('click', () => {
+            const rest = p.rest.flatMap(draw);
+            rest.forEach((e, i) => {
+              e.style.setProperty('--i', String(Math.min(i, MOST_STEPS)));
+              target.insertBefore(e, more);
+            });
+            // The button had the keyboard's focus: hand it to the first new match, so Tab goes on from there.
+            rest[0].tabIndex = -1;
+            rest[0].focus({ preventScroll: true });
+            more.remove();
+          });
           return [more];
         }
       }
     };
     if (cut) target.appendChild(el('p', 'note', CUT_ANSWER_NOTE));
-    for (const p of parts(c, detailed)) for (const e of draw(p)) target.appendChild(e);
+    for (const p of parts(c)) for (const e of draw(p)) target.appendChild(e);
   }
 
   // How many shade cells fit in each faint line, as shares of the box's width, measured once it's on the page.
@@ -418,7 +443,8 @@ const firstName = content.profile.name.split(' ')[0];
   const checkMark = () => el('span', 'check', ' ✓');
 
   // The answer's parts appear one after another (Razeen, 2026-12-10), 60 ms apart, each rising in over .35 s (smoothly
-  // since 2026-12-28; it was in three steps). Only when it first arrives: "Show more" redraws without it. The styles skip it for reduced motion.
+  // since 2026-12-28; it was in three steps). What "Show more" adds rises in the same way. The styles skip it for
+  // reduced motion.
   function reveal(target: HTMLElement) {
     [...target.children].forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(Math.min(i, MOST_STEPS))));
     target.classList.add('reveal');

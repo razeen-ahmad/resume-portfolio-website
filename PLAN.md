@@ -107,7 +107,7 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       with a toggle on the page to group it by system. Point ids stay the anchors: a chat citation opens its section and
       marks the point. Content he approves while it's built: each impact sentence, the
       system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
-- [ ] Résumés by kind of role (Razeen, 2026-12-25; branch `role-resumes`, not live): AI engineering, platform and
+- [ ] Résumés by kind of role (Razeen, 2026-12-25; live 2026-12-28): AI engineering, platform and
       reliability, product engineering. Download PDF gives the standard résumé at once; under it, in a box that's always open (2026-12-28), a visitor can paste a
       posting and Claude picks the closest version (about a cent); the page never names or mentions the versions. The PDFs are built with the site, so nothing is written
       live and the free plan is enough. Rules: one page; education, both Amazon roles and AT&T always stay; every line
@@ -128,7 +128,14 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         version are kept in `.private/per-posting-resume/`.
       - The match (2026-12-25): seven postings and six edge cases, three times each. Sonnet 5.5 at low effort gave the same
         answer every time, all sensible; Haiku 5.5 differed on one, calling an "Enterprise AI" role product engineering.
-      - Before it goes live, Razeen approves: the three PDFs, the button's wording (`resume-config.ts`), the privacy section.
+      - Live check (2026-12-28): one posting on the site got the AI version in 4.1 s and its answer in 45 s for 16.3 cents.
+        Closest matches read as a wall of text there, so a posting's answer now separates the two sides (Razeen, picked from
+        mockups): what the role asks for in the terminal's type after a mark (✓ ≈ –), and his evidence under it beside a
+        bar. "Show more" had added quotes to matches far above it, which looked like nothing happened; now each group ends
+        in one button that says how many are left and shows them there, and "Not mentioned" always shows. A closest match
+        has its note and source links, without the quotes. Turned down: opening each match on its own, two columns (lost on a phone),
+        cards (heavy), a count on top (reads as a score, and depends on how Claude splits the posting). For later: their
+        own posting marked up, which needs exact phrases from Claude, checked in code.
       - This website is on the résumé under Projects, in all three versions (2026-12-28). Next: its full project entry; then
         the same download under the chat's answer to a posting pasted straight into Ask.
       - From the résumé to the chat (Razeen, 2026-12-28): under a matched résumé, "See how I match each requirement" fades
@@ -179,9 +186,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         by the model, then his lines, linked, and points to his email for what the site doesn't cover. The lead is the
         model's only free text besides the notes; code drops it if it rates him, runs long, or names a number or name
         that isn't in its quotes or the question (option C: A, model sentences throughout, was dropped because of the
-        extrapolation finding below). First view: three matches in full, the rest one line each (what was asked, a
-        closest match's note, source pills), "Show more" for their quotes; it leads and gives light details (Razeen,
-        2026-12-09). The chat history and the eval read the whole answer; code lays out the first view the same way
+        extrapolation finding below). First view: the first three of each group, and a button there for the
+        rest of it ("Show 9 more"); it leads and gives light details (Razeen, 2026-12-09; by group since 2026-12-28). The chat history and the eval read the whole answer; code lays out the first view the same way
         every time, so unit tests check it, not the judge. Each quote ends in a small numbered pill linking to where
         the site shows it, like a paper's reference; no "Based on" label. A question about his best work covers AI
         agents, scale and reliability, and leadership, each labeled by the kind of role it suits, and code ends it by
@@ -194,8 +200,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         Razeen?", "What's the biggest system he's worked on?", "Paste a job posting to see how he fits." (opens the
         box for a paste). After an answer, the model writes up to three follow-ups, each shown under the item it
         relates to: click sends it, "+" puts it in the box to edit. Each must pass Jev's topic check and the lead's check
-        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. On an
-        item shown as a short line, its follow-up appears once "Show more" opens it (Razeen, 2026-12-12). When
+        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. A match
+        behind a "Show more" button brings its follow-up with it (Razeen, 2026-12-12). When
         nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12). Jev
         checks them before the answer is sent, so each pops in with its match (Razeen, 2026-12-12); it waits at most
         1 s, and a follow-up Jev couldn't check doesn't show. The eval runs the same check and lists them in review.md.

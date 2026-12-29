@@ -14,7 +14,7 @@ export const PDF_NAME = 'Resume - Razeen Ahmad.pdf';
 export const POSTING_CHARS = LIMITS.questionChars;
 
 // Says the posting is matched to his experience, and never names or mentions the versions (Razeen, 2026-12-27). It
-// doesn't say a résumé is made for the posting either: each one is written ahead of time. DRAFT, not yet approved.
+// doesn't say a résumé is made for the posting either: each one is written ahead of time. Approved 2026-12-28.
 export const DOWNLOAD = {
   download: 'Download PDF',
   ask: "Hiring for a role? Paste the posting to get a résumé with my most relevant experience first.",

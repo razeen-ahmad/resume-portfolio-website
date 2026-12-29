@@ -1,9 +1,9 @@
 // Cited answers: every quote is checked against the block it cites, and what fails never reaches a visitor.
 import { describe, it, expect } from 'vitest';
 import { blockIndex, citable } from '../src/lib/blocks.ts';
-import { answerSchema, answerText, checkLead, citeAnswer, findQuote, FIRST_DETAIL, hasMore, parts, unknownNames, type ModelAnswer } from '../src/lib/cited-answer.ts';
+import { answerSchema, answerText, checkLead, citeAnswer, findQuote, FIRST_SHOWN, parts, unknownNames, type ModelAnswer, type Part } from '../src/lib/cited-answer.ts';
 import { SITE_URL } from '../src/lib/config.ts';
-import { askAbout, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, ROLE_QUESTION, SKILL_ONLY_NOTE } from '../src/lib/chat-config.ts';
+import { askAbout, NOT_CHECKED_HEADING, notChecked, notOnSite, ROLE_QUESTION, SKILL_ONLY_NOTE } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 
 const NOW = new Date('2026-12-07T12:00:00Z');
@@ -172,43 +172,35 @@ describe('sorting an answer', () => {
 });
 
 describe('the first view', () => {
-  const five = cite(
-    item('Java', 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]),
-    item('Load testing', 'direct', [['sde2-stress-testing', 'building its first automated stress tests']]),
-    item('On-call', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]),
-    item('ECS', 'direct', [['stress-testing-cascade', 'failed health checks caused ECS to replace the task']]),
-    item('Product teams', 'closest', [['sde2-architecture-decision', 'presenting each to senior engineers']], 'Engineers, not product teams.'),
-    item('Kafka', 'none'),
-  ).cited;
+  const quoted: [string, string][] = [['sde1-runbooks', 'Cut oncall incident response time 50%']];
+  const some = (match: 'direct' | 'closest', n: number) => Array.from({ length: n }, (_, i) => item(`${match} ${i + 1}`, match, quoted, match === 'closest' ? `Note ${i + 1}.` : ''));
+  const labels = (all: Part[]) => all.flatMap((p) => (p.kind === 'item' ? [p.label] : []));
+  const buttons = (all: Part[]) => all.flatMap((p) => (p.kind === 'more' ? [p] : []));
 
-  it('gives the first three matches in full and the rest one line each, light: what was asked and a closest match\'s note', () => {
-    expect(answerText(five, FIRST_DETAIL)).toBe(
-      [
-        'Direct match',
-        'Java\n- “Drove zero-downtime JDK 17 migration” (Software Development Engineer I, Amazon)',
-        'Load testing\n- “building its first automated stress tests” (Software Development Engineer II, Amazon)',
-        'On-call\n- “Cut oncall incident response time 50%” (Software Development Engineer I, Amazon)',
-        '- ECS',
-        'Closest match',
-        '- Product teams: Engineers, not product teams.',
-        'Not mentioned on the site\n- Kafka',
-        MORE_OFFER,
-      ].join('\n\n'),
-    );
-    expect(hasMore(five, FIRST_DETAIL)).toBe(true);
+  it('shows the first few of each group, then one button for the rest of that group, and always what the site leaves out', () => {
+    const all = parts(cite(...some('direct', 6), ...some('closest', 12), item('Kafka', 'none')).cited);
+    expect(all.map((p) => p.kind)).toEqual(['text', 'item', 'item', 'item', 'more', 'text', 'item', 'item', 'item', 'more', 'list']);
+    expect(labels(all)).toEqual(['direct 1', 'direct 2', 'direct 3', 'closest 1', 'closest 2', 'closest 3']);
+    expect(buttons(all).map((b) => [b.match, b.count])).toEqual([['direct', 3], ['closest', 9]]);
+    expect(labels(buttons(all)[0].rest)).toEqual(['direct 4', 'direct 5', 'direct 6']);
+    expect(labels(buttons(all)[1].rest)).toHaveLength(9);
+    expect(all.at(-1)).toMatchObject({ kind: 'list', items: ['Kafka'] });
   });
 
-  it("keeps a one-line match's quotes in its part, for the page's source pills", () => {
-    const short = parts(five).find((p) => p.kind === 'short' && p.items[0].label === 'ECS');
-    expect(short).toMatchObject({ items: [{ label: 'ECS', quotes: [{ id: 'stress-testing-cascade', url: block('stress-testing-cascade').url }] }] });
+  it('has no button when nothing is left, or only one match', () => {
+    for (const n of [1, FIRST_SHOWN, FIRST_SHOWN + 1]) {
+      const all = parts(cite(...some('direct', n)).cited);
+      expect(labels(all)).toHaveLength(n);
+      expect(buttons(all)).toEqual([]);
+    }
+    expect(buttons(parts(cite(...some('direct', FIRST_SHOWN + 2)).cited))).toMatchObject([{ count: 2 }]);
   });
 
-  it('writes everything in full for the history and the eval, with no offer', () => {
-    const all = answerText(five);
-    expect(all).toContain('ECS\n- “failed health checks caused ECS to replace the task” (Automated stress testing for a business-critical payments platform; Software Development Engineer II, Amazon)');
-    expect(all).toContain('Product teams: Engineers, not product teams.\n- “presenting each to senior engineers” (Software Development Engineer II, Amazon)');
-    expect(all).not.toContain(MORE_OFFER);
-    expect(hasMore(five, 6)).toBe(false);
+  it('writes everything, quotes included, for the history and the eval', () => {
+    const text = answerText(cite(...some('direct', 6), ...some('closest', 6)).cited);
+    expect(text).toContain('direct 6\n- “Cut oncall incident response time 50%” (Software Development Engineer I, Amazon)');
+    expect(text).toContain('closest 6: Note 6.\n- “Cut oncall incident response time 50%” (Software Development Engineer I, Amazon)');
+    expect(text).not.toMatch(/show \d+ more/i);
   });
 });
 
@@ -345,7 +337,7 @@ describe('follow-ups', () => {
     expect(cited.followUps).toEqual([{ question: 'How long did the migration take?' }]);
   });
 
-  it("shows a match's follow-ups right after it once it's in full, and the rest last; plain text leaves them out", () => {
+  it("shows a match's follow-ups right after it, behind the button when it is, and the rest last; plain text leaves them out", () => {
     const cited = withFollowUps(
       [
         { question: 'How did he test the migration?', item: 'Java' },
@@ -353,13 +345,23 @@ describe('follow-ups', () => {
         { question: 'What does he want to work on next?', item: '' },
       ],
       'Show me his backend work',
-      java, load, oncall, ecs,
+      java, load, oncall, ecs, item('Runbooks', 'direct', [['sde1-runbooks', 'Cut oncall incident response time 50%']]),
     );
-    const shown = (detailed: number) => parts(cited, detailed).map((p) => (p.kind === 'follow-ups' ? p.questions : p.kind));
-    // The fourth match is a short line at first, so its follow-up waits for "Show more".
-    expect(shown(FIRST_DETAIL)).toEqual(['text', 'item', ['How did he test the migration?'], 'item', 'item', 'short', 'more', ['What does he want to work on next?']]);
-    expect(shown(FIRST_DETAIL + 1)).toEqual(['text', 'item', ['How did he test the migration?'], 'item', 'item', 'item', ['What did ECS replace?'], ['What does he want to work on next?']]);
+    const shown = (all: Part[]): unknown[] => all.map((p) => (p.kind === 'follow-ups' ? p.questions : p.kind === 'more' ? { more: shown(p.rest) } : p.kind));
+    expect(shown(parts(cited))).toEqual([
+      'text', 'item', ['How did he test the migration?'], 'item', 'item',
+      { more: ['item', ['What did ECS replace?'], 'item'] },
+      ['What does he want to work on next?'],
+    ]);
     expect(answerText(cited)).not.toMatch(/test the migration|ECS replace|work on next/);
+  });
+
+  it('marks how well each match fits a posting, and marks nothing in a plain answer', () => {
+    const items = [java, item('RAG', 'closest', [['sde1-runbooks', 'Cut oncall incident response time 50%']], 'The nearest is his on-call work.')];
+    const marks = (layout: 'fit' | 'answer') =>
+      parts(citeAnswer(content, { on_topic: true, layout, lead: '', items }, NOW, 'posting').cited).flatMap((p) => (p.kind === 'item' ? [[p.match, p.marked]] : []));
+    expect(marks('fit')).toEqual([['direct', true], ['closest', true]]);
+    expect(marks('answer')).toEqual([['direct', false], ['closest', false]]);
   });
 
   it('still shows one tied to the whole answer when nothing asked was found, holding it to the question alone', () => {

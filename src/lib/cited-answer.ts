@@ -4,7 +4,7 @@
 // about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
 // sentence that code checks too (Razeen, 2026-12-08: option C).
 import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
-import { askAbout, FOLLOW_UPS, GROUP_NAMES, inWords, MORE_OFFER, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
+import { askAbout, FOLLOW_UPS, GROUP_NAMES, inWords, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
 import { ungroundedFigures } from './numbers.ts';
@@ -117,9 +117,8 @@ export const MIN_QUOTE_WORDS = 4;
 /** Quotes kept per thing asked about: the first ones, which the model is told to make its strongest. */
 export const MAX_QUOTES = 2;
 
-/** Matches shown in full at first (Razeen's rule: the top two or three), and how many more each "show more" adds. */
-export const FIRST_DETAIL = 3;
-export const MORE_STEP = 3;
+/** Matches each group shows at first (Razeen's rule: the top two or three); its button shows the rest. */
+export const FIRST_SHOWN = 3;
 
 /** The lead is one short sentence; longer, it is dropped. */
 export const MAX_LEAD_WORDS = 40;
@@ -361,15 +360,6 @@ export function finishAnswer(c: Content, a: ModelAnswer, now: Date, question = '
 
 export const isEmpty = (a: CitedAnswer) => !a.direct.length && !a.closest.length && !a.notMentioned.length;
 
-/**
- * The matches shown in full when `detailed` of them are: direct matches first, then closest, each in the model's
- * order (strongest first). The rest show as one line each: what was asked and the note on a closest match (which
- * says what the site doesn't show), with its sources as pills on the page; the quotes come with "Show more"
- * (Razeen, 2026-12-09: the first view leads and gives light details).
- */
-export const inDetail = (a: CitedAnswer, detailed: number) => new Set([...a.direct, ...a.closest].slice(0, detailed));
-export const hasMore = (a: CitedAnswer, detailed: number) => a.direct.length + a.closest.length > detailed;
-
 /** A button that asks a question: it shows `label` and sends `question`. */
 export interface Ask {
   label: string;
@@ -379,39 +369,43 @@ export interface Ask {
 /**
  * One part of an answer as shown, in order. The page draws these; answerText writes them as plain text. `asks` are
  * buttons the page draws after a text, or in place of a list's bullets; plain text leaves them out, and the
- * follow-ups too.
+ * follow-ups too. An item's `marked` is set for a posting: the page then marks how well it matches. `more` holds the
+ * rest of a group, which the page shows where its button was.
  */
+export type Match = 'direct' | 'closest';
 export type Part =
   | { kind: 'text'; role: 'lead' | 'group-name' | 'ask-him' | 'ask-role'; text: string; asks?: Ask[] }
-  | { kind: 'item'; label?: string; note?: string; quotes: Quote[] }
-  | { kind: 'short'; items: { label: string; note?: string; quotes: Quote[] }[] }
+  | { kind: 'item'; match: Match; marked: boolean; label?: string; note?: string; quotes: Quote[] }
+  | { kind: 'more'; match: Match; count: number; rest: Part[] }
   | { kind: 'list'; heading: string; items: string[]; asks?: Ask[] }
-  | { kind: 'follow-ups'; questions: string[] }
-  | { kind: 'more' };
+  | { kind: 'follow-ups'; questions: string[] };
 
 /**
- * An answer's parts with the first `detailed` matches in full. "fit": the three groups. "answer": the lead, his
- * lines with no heading over the direct matches (nor a label, when one thing was asked and found), closest matches
- * under their heading, and what the site doesn't cover in one line that points to his email (with no lead, when
- * that is all there is). An answer about his best work ends by asking what role they hire for. A match's follow-ups
- * come right after it once it shows in full (Razeen, 2026-12-12); those tied to no match, last.
+ * An answer's parts. "fit": the three groups. "answer": the lead, his lines with no heading over the direct matches
+ * (nor a label, when one thing was asked and found), closest matches under their heading, and what the site doesn't
+ * cover in one line that points to his email (with no lead, when that is all there is). An answer about his best work
+ * ends by asking what role they hire for. Each group shows its first FIRST_SHOWN matches, in the model's order
+ * (strongest first), and one button for the rest (Razeen, 2026-12-28); a single one left just shows, since a button
+ * takes as much room. A match's follow-ups come right after it (Razeen, 2026-12-12); those tied to no match, last.
  */
-export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
-  const full = inDetail(a, detailed);
+export function parts(a: CitedAnswer): Part[] {
   const fit = a.layout === 'fit';
   // A best-work answer's labels name the kind of role each suits: they always show.
   const labeled = fit || a.askRole || a.direct.length !== 1 || a.closest.length > 0 || a.notMentioned.length > 0;
-  const group = (heading: string | undefined, items: CitedItem[]): Part[] => {
+  const group = (match: Match, items: CitedItem[]): Part[] => {
     if (!items.length) return [];
-    const long = items.filter((i) => full.has(i));
-    const short = items.filter((i) => !full.has(i));
+    const heading = fit || match === 'closest' ? GROUP_NAMES[match] : undefined;
+    const draw = (some: CitedItem[]) =>
+      some.flatMap((i): Part[] => [
+        { kind: 'item', match, marked: fit, ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes },
+        ...followUps(i.ask),
+      ]);
+    const first = items.length > FIRST_SHOWN + 1 ? FIRST_SHOWN : items.length;
+    const rest = items.slice(first);
     return [
       ...(heading ? [{ kind: 'text', role: 'group-name', text: heading } as const] : []),
-      ...long.flatMap((i): Part[] => [
-        { kind: 'item', ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes },
-        ...followUps(i.ask),
-      ]),
-      ...(short.length ? [{ kind: 'short', items: short.map((i) => ({ label: i.ask, ...(i.note ? { note: i.note } : {}), quotes: i.quotes })) } as const] : []),
+      ...draw(items.slice(0, first)),
+      ...(rest.length ? [{ kind: 'more', match, count: rest.length, rest: draw(rest) } as const] : []),
     ];
   };
   const followUps = (item?: string): Part[] => {
@@ -427,21 +421,19 @@ export function parts(a: CitedAnswer, detailed = FIRST_DETAIL): Part[] {
       : [{ kind: 'text', role: 'ask-him', text: a.cutShort ? notChecked(a.notMentioned) : notOnSite(inWords(a.notMentioned, 'or')), ...asks }];
   return [
     ...(!fit && a.lead ? [{ kind: 'text', role: 'lead', text: a.lead } as const] : []),
-    ...group(fit ? GROUP_NAMES.direct : undefined, a.direct),
-    ...group(GROUP_NAMES.closest, a.closest),
+    ...group('direct', a.direct),
+    ...group('closest', a.closest),
     ...missing,
     ...(a.askRole ? [{ kind: 'text', role: 'ask-role', text: ROLE_QUESTION } as const] : []),
-    ...(hasMore(a, detailed) ? [{ kind: 'more' } as const] : []),
     ...followUps(undefined),
   ];
 }
 
 /**
- * The answer as plain text, with the first `detailed` matches in full, by default all of them: what the chat
- * history and the eval read. "Show more" is the page's (parts), so the eval grades what it shows, and a follow-up
- * knows everything the answer holds (Razeen, 2026-12-09).
+ * The answer as plain text, whole: what the chat history and the eval read. "Show more" is the page's, so the eval
+ * grades what it shows, and a follow-up knows everything the answer holds (Razeen, 2026-12-09).
  */
-export function answerText(a: CitedAnswer, detailed = Infinity): string {
+export function answerText(a: CitedAnswer): string {
   const q = (x: Quote) => `“${x.text}”${x.section ? ` (${x.section})` : ''}`;
   const text = (p: Part): string => {
     switch (p.kind) {
@@ -451,15 +443,14 @@ export function answerText(a: CitedAnswer, detailed = Infinity): string {
         const head = p.label && p.note ? `${p.label}: ${p.note}` : (p.label ?? p.note);
         return [...(head ? [head] : []), ...p.quotes.map((x) => `- ${q(x)}`)].join('\n');
       }
-      case 'short':
-        return p.items.map((i) => `- ${i.label}${i.note ? `: ${i.note}` : ''}`).join('\n');
       case 'list':
         return [p.heading, ...p.items.map((x) => `- ${x}`)].join('\n');
       case 'more':
-        return MORE_OFFER;
+        return whole(p.rest);
       case 'follow-ups':
         return '';
     }
   };
-  return parts(a, detailed).filter((p) => p.kind !== 'follow-ups').map(text).join('\n\n');
+  const whole = (all: Part[]): string => all.filter((p) => p.kind !== 'follow-ups').map(text).join('\n\n');
+  return whole(parts(a));
 }

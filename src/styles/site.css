@@ -159,7 +159,7 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* A cited answer: a lead sentence or group headings, then quotes from the site. */
 .turn .a .lead, .turn .a .group-name { margin: 0 0 .5rem; }
-.turn .a .group-name:not(:first-child) { margin-top: 1rem; }
+.turn .a .group-name:not(:first-child) { margin-top: 1.75rem; } /* more than between a group's items */
 .turn .a .ask-him, .turn .a .ask-role { margin: 1rem 0 0; }
 /* A source, like a reference in a paper: a small numbered pill after the quote. */
 .turn .a .ref { margin-left: .3rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 999px;
@@ -167,6 +167,7 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 .turn .a .ref:hover, .turn .a .ref:focus-visible { color: var(--accent); border-color: var(--accent); }
 .turn .a .group-name { font-weight: 600; }
 .turn .a .asked { margin: .5rem 0 0; }
+.turn .a ul + .asked, .turn .a .note + .asked, .turn .a .follow-ups + .asked { margin-top: 1rem; }
 .turn .a .note { margin: .15rem 0 0; color: var(--muted); }
 /* While an answer is written: a phrase typed in after a blinking block cursor, and a bar of blocks paced from how long
    answers take (Razeen, 2026-12-12). It fills only when the answer arrives. */
@@ -196,8 +197,25 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 /* Where a quoted line sits on the site, such as its role. */
 .turn .a .where { color: var(--muted); font-size: .85em; }
 .turn .a ul { margin: .25rem 0 0; padding-left: 1.25rem; }
-.turn .a ul.short { margin-top: .75rem; }
-.turn .a .more { margin-top: 1rem; font-size: .9rem; }
+/* A posting's answer: what the role asks for in the terminal's type, after a mark for how well his work matches it
+   (Razeen, 2026-12-28), then what his site shows, beside a bar: solid for a direct match, dotted for a closest one. The
+   headings say the same as the marks, so screen readers skip them. */
+.turn .a .match .asked, .turn .a ul.missing li { position: relative; margin: 0; padding-left: 1.4rem; font-family: var(--mono); font-size: .92rem; }
+.turn .a .match .asked::before, .turn .a ul.missing li::before { position: absolute; left: 0; color: var(--muted); }
+.turn .a .match.direct .asked::before { content: "✓"; content: "✓" / ""; color: var(--accent); }
+.turn .a .match.closest .asked::before { content: "≈"; content: "≈" / ""; }
+.turn .a ul.missing li::before { content: "–"; content: "–" / ""; }
+.turn .a ul.missing { padding-left: 0; list-style: none; }
+.turn .a ul.missing li + li { margin-top: .3rem; }
+.turn .a .match .evidence { margin: .4rem 0 0 .25rem; padding-left: 1.05rem; border-left: 2px solid var(--accent); }
+.turn .a .match.closest .evidence { border-left: 2px dotted var(--muted); }
+.turn .a .match .evidence > * { margin: 0; }
+.turn .a .match .evidence > * + * { margin-top: .6rem; }
+.turn .a .match .note { font-size: .92em; }
+.turn .a .where.own-line::before { content: "\A"; white-space: pre; }
+.turn .a .match + .match, .turn .a .follow-ups + .match { margin-top: 1.15rem; }
+.turn .a .match + .follow-ups { margin-left: 1.4rem; }
+.turn .a .more { display: block; margin-top: 1rem; font-size: .9rem; }
 .turn .a[data-kind="off_topic"], .turn .a[data-kind="paused"], .turn .a[data-kind="error"] { color: var(--muted); }
 /* Buttons that ask about what the chat didn't get to (Razeen, 2026-12-10). */
 .turn .a .asks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 .5rem; }
