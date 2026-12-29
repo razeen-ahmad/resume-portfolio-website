@@ -67,6 +67,8 @@ export const Timeline = z.object({ chapters: z.array(Chapter).min(1) });
 export const Profile = z.object({
   name: z.string(),
   headline: z.string(),
+  /** The site's description in search results, which cut off near 155 characters. */
+  search_description: z.string().max(155),
   summary: z.array(Claim),
   /** The homepage's short location line; open_to is the full one, used everywhere else. */
   based_in: z.string(),

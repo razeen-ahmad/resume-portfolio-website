@@ -40,8 +40,8 @@ export type ToolResult = { data: unknown } | { error: string };
 // The profile's single fields, each with the id an answer cites it by (blocks.ts). Claims carry theirs already.
 const fullTime = (c: Content, now: Date) => ({ id: FULL_TIME_ID, ...fullTimeExperience(c, now) });
 
-// based_in is left out: it's the homepage's short form of open_to.
-const withIds = ({ based_in: _, ...p }: Content['profile']) => ({
+// Left out: based_in and search_description, short forms of open_to and the headline for the pages.
+const withIds = ({ based_in: _, search_description: __, ...p }: Content['profile']) => ({
   ...p,
   headline: { id: FIELD_IDS.headline, text: p.headline },
   open_to: { id: FIELD_IDS.open_to, text: p.open_to },
