@@ -2,20 +2,31 @@
 import Base from '../layouts/Base.astro';
 import { MCP_URL as url } from '../lib/config.ts';
 import { TOOLS } from '../lib/tools.ts';
+const cursor = `"razeen": { "url": "${url}" }`;
 const tools = Object.entries(TOOLS).map(([name, t]) => [name, t.forPeople]);
 ---
 <Base title="MCP server" description="Query my background from your AI assistant.">
   <h1>Ask your AI assistant about me</h1>
   <p>
-    This site runs a remote <a href="https://modelcontextprotocol.io">MCP</a> server. Connect it to Claude,
-    ChatGPT or any MCP client, then ask things like <em>“Has Razeen built agents in production?”</em>
+    This site has a server for <a href="https://modelcontextprotocol.io">MCP</a>, an open standard that connects AI
+    assistants to outside information. Add it to any assistant that supports MCP, then ask things
+    like <em>“Has Razeen built agents in production?”</em>
   </p>
   <pre><code>{url}</code></pre>
   <h2>Connect</h2>
+  <p>Add the URL above as a remote (Streamable HTTP) server. No sign-in needed. In some common assistants:</p>
+  {/* Alphabetical, so no assistant comes first. Each name links to its own guide, since menus change (checked 2026-12-29). */}
   <ul>
-    <li><strong>Claude:</strong> Settings → Connectors → Add custom connector, and paste the URL.</li>
+    <li><strong><a href="https://help.openai.com/en/articles/12584461">ChatGPT</a>:</strong> Plugins → + → Add custom MCP server. Business, Enterprise, and Edu plans only, on the web.</li>
+    <li><strong><a href="https://support.claude.com/en/articles/11175166">Claude</a>:</strong> Connectors → + Add → Add custom connector.</li>
+    <li><strong><a href="https://cursor.com/docs/mcp">Cursor</a>:</strong> add <code>{cursor}</code> under <code>mcpServers</code> in <code>~/.cursor/mcp.json</code>.</li>
+    <li><strong><a href="https://code.visualstudio.com/docs/agent-customization/mcp-servers">VS Code</a>:</strong> run “MCP: Add Server” from the Command Palette and choose HTTP.</li>
+  </ul>
+  <p>Or from the command line:</p>
+  <ul>
     <li><strong>Claude Code:</strong> <code>claude mcp add --transport http razeen {url}</code></li>
-    <li><strong>Other clients:</strong> add it as a Streamable HTTP server. No sign-in needed.</li>
+    <li><strong>Codex:</strong> <code>codex mcp add razeen --url {url}</code></li>
+    <li><strong>Gemini CLI:</strong> <code>gemini mcp add --transport http razeen {url}</code></li>
   </ul>
   <h2>Tools</h2>
   <dl class="tools">{tools.map(([n, d]) => (<><dt><code>{n}</code></dt><dd>{d}</dd></>))}</dl>
