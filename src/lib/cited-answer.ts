@@ -25,6 +25,14 @@ export const LAYOUTS = ['fit', 'answer'] as const;
 export const PRIORITIES = ['required', 'preferred'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
+interface ModelItem {
+  ask: string;
+  match: (typeof MATCHES)[number];
+  priority?: (typeof PRIORITIES)[number];
+  note: string;
+  evidence: { id: string; quote: string }[];
+}
+
 /** What the model returns; the API holds it to answerSchema. */
 export interface ModelAnswer {
   on_topic: boolean;
@@ -32,7 +40,9 @@ export interface ModelAnswer {
   lead: string;
   /** A question about his best work, whose answer depends on the role. */
   depends_on_role?: boolean;
-  items: { ask: string; match: (typeof MATCHES)[number]; priority?: (typeof PRIORITIES)[number]; note: string; evidence: { id: string; quote: string }[] }[];
+  /** For fit: the main work the role does, checked before the requirements. Its ask is empty for anything else. */
+  core_work?: ModelItem;
+  items: ModelItem[];
   /** Questions the visitor might ask next. `item`: the ask of the item it follows from, or empty for the whole answer. */
   follow_ups?: { question: string; item: string }[];
 }
@@ -40,11 +50,31 @@ export interface ModelAnswer {
 /** The JSON schema the model's answer must follow. Ids are an enum, so it can't cite one that doesn't exist. */
 export function answerSchema(ids: string[]) {
   const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+  const judged = {
+    // Evidence comes before match: the model writes the fields in this order, so it judges the quotes it has chosen.
+    // With match first, 5 of 6 answers to one posting overstated a direct match; with this order, 1 of 12 (2026-12-23).
+    // A rule saying so in the instructions as well made 11 of 12 leave a requirement off the search, so there is none.
+    evidence: {
+      type: 'array',
+      items: obj({ id: { type: 'string', enum: ids }, quote: { type: 'string', description: 'Copied word for word from that fact.' } }),
+    },
+    match: { type: 'string', enum: [...MATCHES], description: 'What the quotes above show about the ask: the thing itself (direct), related work (closest) or nothing (none).' },
+    note: { type: 'string', description: 'For closest only: how the evidence relates, and what it does not say. Empty otherwise.' },
+  };
   return obj({
     on_topic: { type: 'boolean', description: 'False for a question that is not about his career.' },
     layout: { type: 'string', enum: [...LAYOUTS] },
     lead: { type: 'string', description: 'For the answer layout: one short sentence answering the question, saying only what the quotes say, and nothing about what the site does not cover (code adds that). Empty for fit, or when nothing asked is on the site.' },
     depends_on_role: { type: 'boolean', description: 'True only when the question asks for his best or most impressive work, which depends on the role. Code then asks what role they are hiring for.' },
+    // A field of its own, so it can't be skipped: asked to fit a role by three skills the site doesn't show, answers that
+    // left out the work itself passed 1 of 8, and those that gave it 17 of 17 (2026-12-28).
+    core_work: {
+      ...obj({
+        ask: { type: 'string', description: 'A few words naming the main work someone in the role does, from its title and description, such as "building backend services". Empty for the answer layout.' },
+        ...judged,
+      }),
+      description: 'For the fit layout: the main work of the role itself, whether or not the question lists it as a requirement. Code shows it with the items, so do not repeat it there.',
+    },
     items: {
       type: 'array',
       description: 'One per thing the question asks about, the most important first.',
@@ -55,15 +85,7 @@ export function answerSchema(ids: string[]) {
           enum: [...PRIORITIES],
           description: "For a posting: required for its responsibilities and the qualifications it requires (basic, must-have), preferred for preferred, nice-to-have or bonus ones. Required for anything else.",
         },
-        // Evidence comes before match: the model writes the fields in this order, so it judges the quotes it has chosen.
-        // With match first, 5 of 6 answers to one posting overstated a direct match; with this order, 1 of 12 (2026-12-23).
-        // A rule saying so in the instructions as well made 11 of 12 leave a requirement off the search, so there is none.
-        evidence: {
-          type: 'array',
-          items: obj({ id: { type: 'string', enum: ids }, quote: { type: 'string', description: 'Copied word for word from that fact.' } }),
-        },
-        match: { type: 'string', enum: [...MATCHES], description: 'What the quotes above show about the ask: the thing itself (direct), related work (closest) or nothing (none).' },
-        note: { type: 'string', description: 'For closest only: how the evidence relates, and what it does not say. Empty otherwise.' },
+        ...judged,
       }),
     },
     follow_ups: {
@@ -273,7 +295,12 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
   const onlyListed = (ask: string) => (onRecord(c, ask).status === 'shown' ? {} : { note: SKILL_ONLY_NOTE });
   let dropped = 0;
   let quoted = 0;
-  const items = layout === 'fit' ? [...a.items].sort((x, y) => Number(x.priority === 'preferred') - Number(y.priority === 'preferred')) : a.items;
+  // The role's main work first, then what it requires, then what it prefers. An item that repeats the main work is dropped.
+  const core = layout === 'fit' && a.core_work && plainText(a.core_work.ask) ? [a.core_work] : [];
+  const same = (x: ModelItem) => core.some((m) => plainText(m.ask).toLowerCase() === plainText(x.ask).toLowerCase());
+  const items = layout === 'fit'
+    ? [...core, ...a.items.filter((x) => !same(x)).sort((x, y) => Number(x.priority === 'preferred') - Number(y.priority === 'preferred'))]
+    : a.items;
   for (const item of items) {
     const ask = plainText(item.ask);
     if (!ask) continue;

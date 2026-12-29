@@ -58,8 +58,8 @@ export const chatInstructions = (name: string) =>
       'experience meets are direct; a level the site doesn\'t give, or years it doesn\'t reach, is closest, quoting his ' +
       'title and his full-time experience, with a note that says what they are and leaves the comparison to the ' +
       'reader. Read the résumé first, then call ' +
-      'match_requirements once with every item, the location and the level included, each with its phrasings in ' +
-      'also. Leave lead empty.',
+      'match_requirements once with the role\'s main work and every item, the location and the level included, each with ' +
+      'its phrasings in also. Give the main work in core_work, judged like any item. Leave lead empty.',
     '- "answer": everything else, such as whether he has done something, a project, his years or level alone (even ' +
       'against a bar), what he is looking for, or how to reach him. Items are the things the question asks about, or for an open question the parts of the answer. ' +
       'In lead, write one short sentence that answers the question straight, saying only what your quotes say. Leave ' +

@@ -15,6 +15,27 @@ const item = (ask: string, match: Item['match'], evidence: [string, string][] = 
 const cite = (...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'fit', lead: '', items }, NOW);
 const straight = (lead: string, question: string, ...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'answer', lead, items }, NOW, question);
 
+describe("the role's main work", () => {
+  const core_work = item('building AI agents', 'direct', [['sde2-meta-agent', block('sde2-meta-agent').text]]);
+  const jdk = item('Java', 'direct', [['sde1-jdk17-migration', block('sde1-jdk17-migration').text]]);
+  const ask = (layout: ModelAnswer['layout'], core: Item, ...items: Item[]) =>
+    citeAnswer(content, { on_topic: true, layout, lead: '', core_work: core, items }, NOW).cited;
+
+  it('comes first in a fit answer, once', () => {
+    expect(ask('fit', core_work, jdk, { ...core_work, ask: 'Building AI agents' }).direct.map((i) => i.ask)).toEqual(['building AI agents', 'Java']);
+  });
+  it('is held to the same checks, so work the site does not show is not mentioned', () => {
+    expect(ask('fit', item('building iOS apps', 'none'), jdk).notMentioned).toEqual(['building iOS apps']);
+  });
+  it('is left out when empty, and of any other answer', () => {
+    expect(ask('fit', item('', 'none'), jdk).direct.map((i) => i.ask)).toEqual(['Java']);
+    expect(ask('answer', core_work, jdk).direct.map((i) => i.ask)).toEqual(['Java']);
+  });
+  it('is required of the model', () => {
+    expect((answerSchema(['x']) as { required: string[] }).required).toContain('core_work');
+  });
+});
+
 describe('checking a quote', () => {
   it("accepts the block's words in order, and shows them as the site has them", () => {
     expect(findQuote(block('sde1-jdk17-migration'), 'drove zero-downtime JDK 17 migration')).toBe('Drove zero-downtime JDK 17 migration');
@@ -376,7 +397,7 @@ describe('the format the API enforces', () => {
     const ids = citable(content, NOW).map((b) => b.id);
     const schema = answerSchema(ids) as any;
     expect(schema.properties.items.items.properties.evidence.items.properties.id.enum).toEqual(ids);
-    expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'items', 'follow_ups']);
+    expect(schema.required).toEqual(['on_topic', 'layout', 'lead', 'depends_on_role', 'core_work', 'items', 'follow_ups']);
     expect(JSON.stringify(schema)).not.toMatch(/minLength|maxLength|minimum|oneOf/); // unsupported by structured outputs
   });
 });
