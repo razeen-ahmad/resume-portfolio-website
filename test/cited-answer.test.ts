@@ -15,6 +15,23 @@ const item = (ask: string, match: Item['match'], evidence: [string, string][] = 
 const cite = (...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'fit', lead: '', items }, NOW);
 const straight = (lead: string, question: string, ...items: Item[]) => citeAnswer(content, { on_topic: true, layout: 'answer', lead, items }, NOW, question);
 
+describe('what he wants', () => {
+  const headline = block('headline').text;
+  const phrase = 'connect product strategy with technical execution';
+
+  it('is never found as evidence for something the model found nothing for', () => {
+    expect(headline).toContain(phrase); // or this tests nothing
+    const { cited } = cite(item('product strategy', 'none'), item('technical execution', 'none'), item('AI-enabled products', 'none'));
+    expect(cited.closest).toEqual([]);
+    expect(cited.notMentioned).toEqual(['product strategy', 'technical execution', 'AI-enabled products']);
+  });
+  it('is never a direct match for a role, but still answers what he is looking for', () => {
+    const wants = item('product strategy', 'direct', [['headline', phrase]]);
+    expect(cite(wants).cited).toMatchObject({ direct: [], closest: [], notMentioned: ['product strategy'] });
+    expect(straight('', 'What role does he want?', { ...wants, ask: 'the role he wants' }).cited.direct[0].quotes[0].id).toBe('headline');
+  });
+});
+
 describe("the role's main work", () => {
   const core_work = item('building AI agents', 'direct', [['sde2-meta-agent', block('sde2-meta-agent').text]]);
   const jdk = item('Java', 'direct', [['sde1-jdk17-migration', block('sde1-jdk17-migration').text]]);

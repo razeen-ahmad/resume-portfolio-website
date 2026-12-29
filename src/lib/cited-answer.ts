@@ -3,7 +3,7 @@
 // for anything left without evidence. The visitor sees quotes from the site, a few words naming each thing asked
 // about, the model's note on each closest match (labeled as such), and on an "answer" layout one short lead
 // sentence that code checks too (Razeen, 2026-12-08: option C).
-import { citable, LIST_SEPARATOR, type Block } from './blocks.ts';
+import { citable, LIST_SEPARATOR, WANTS, type Block } from './blocks.ts';
 import { askAbout, FOLLOW_UPS, GROUP_NAMES, inWords, NOT_CHECKED_HEADING, notChecked, notOnSite, OFF_TOPIC_REPLY, ROLE_QUESTION, SKILL_ONLY_NOTE } from './chat-config.ts';
 import { employerOf } from './lookups.ts';
 import { skillsOfLine } from './skills.ts';
@@ -207,14 +207,17 @@ export function checkLead(lead: string, sources: string[], allowed: string[] = [
 // they're dates, not what he did. A one-word ask is looked for only in lists of names (skills, degrees), since in a
 // sentence it is often an ordinary word: "Next" (Next.js) would match "the next source", a review finding Razeen marked
 // real (2026-12-10).
+// Never in the lines that say what he wants: "product strategy" is in his headline as part of the role he's after.
 function search(all: Block[], ask: string): Quote[] {
   const w = words(ask);
   const where = (b: Block) => (w.length > 1 ? b.kind !== 'fact' : b.kind === 'skills' || b.kind === 'list');
   return all
-    .filter((b) => where(b) && phrase(b.text, w))
+    .filter((b) => !isWant(b.id) && where(b) && phrase(b.text, w))
     .slice(0, 2)
     .map((b) => ({ id: b.id, text: b.text, url: b.url, ...(b.section ? { section: b.section } : {}) }));
 }
+
+const isWant = (id: string) => (WANTS as readonly string[]).includes(id);
 
 const holder = (b: Block | undefined, quote: string) => {
   const text = b && findQuote(b, quote);
@@ -309,7 +312,8 @@ export function citeAnswer(c: Content, a: ModelAnswer, now: Date, question = '')
         quoted++;
         const cited = index.get(e.id.toLowerCase()); // the API may change an enum value's capitalization
         const found = holder(cited, e.quote) ?? elsewhere(all, e.quote);
-        if (!found) dropped++;
+        // For a role, what he wants never shows he has done it. It may still be a closest match, with the note saying so.
+        if (!found || (layout === 'fit' && item.match === 'direct' && isWant(found.b.id))) dropped++;
         else if (!quotes.some((q) => q.id === found.b.id && q.text === found.text)) quotes.push({ id: found.b.id, text: found.text, url: found.b.url, ...(found.b.section ? { section: found.b.section } : {}) });
       }
     }
