@@ -1,0 +1,48 @@
+# The ready-made PDF résumés a visitor can download, one per kind of role (Razeen, 2026-12-25). The standard résumé is
+# resume/websiteresume.tex; each version is that page with these lines and this order. The heading, dates, education and
+# skills' words always come from the template, so a version can't drop or change them.
+#
+# `lines`: wording used only in these PDFs, drafted with Razeen (2026-12-25) and approved by him before it goes live.
+#   Nothing is written while a visitor waits.
+#   - Each leads with its business impact, then how. One line per story, and none whose impact isn't clear.
+#   - `role`: the job it belongs under. `from`: the facts on the site it rests on. `retells`: lines that tell the same
+#     story, so a version may use only one of them.
+# `file` is the version's address, /resumes/<file>.pdf: a letter, so a visitor doesn't read "ai-engineering" in the link
+#   (Razeen, 2026-12-28). The Worker's log keeps the id.
+# `versions`: `about` is what Claude reads to match a pasted posting. `roles` lists each job's lines, best first; every
+#   full-time job needs at least one. `earlier` is the Earlier Experience list.
+# None now: every version uses the site's own bullets, in its own order (Razeen, 2026-12-28).
+lines: []
+
+versions:
+  - id: ai-engineering
+    file: a
+    name: AI engineering
+    about: "builds AI products or agents: LLMs, agents, evals, tools for AI"
+    roles:
+      amazon-sde2: [sde2-pm-assistant, sde2-investigation-agent, sde2-meta-agent, sde2-rules-engine, sde2-stress-testing, sde2-architecture-decision]
+      amazon-sde1: [sde1-jdk17-migration, sde1-cloudtrail-monitoring, sde1-duplicate-payment, sde1-runbooks]
+      att-tdp: [att-genai-training, att-ml-pipeline]
+    earlier: [intern-aggregation-tool, carlson-trading-strategies]
+    skills: [AI/ML, Languages/Frameworks, Cloud/Data]
+  - id: platform-reliability
+    file: b
+    name: Platform and reliability
+    about: "runs and scales backend systems and infrastructure: reliability, performance, on-call, cloud"
+    roles:
+      amazon-sde2: [sde2-stress-testing, sde2-rules-engine, sde2-investigation-agent, sde2-architecture-decision, sde2-meta-agent, sde2-pm-assistant]
+      amazon-sde1: [sde1-jdk17-migration, sde1-runbooks, sde1-duplicate-payment, sde1-cloudtrail-monitoring]
+      att-tdp: [att-ml-pipeline, att-genai-training]
+    earlier: [intern-aggregation-tool, carlson-trading-strategies]
+    skills: [Cloud/Data, Languages/Frameworks, AI/ML]
+  # The standard résumé itself (Razeen, 2026-12-28): test/resume-tex.test.ts keeps the two the same.
+  - id: product-engineering
+    file: c
+    name: Product engineering
+    about: "builds features and tools for users or customers end to end, working with product and design"
+    roles:
+      amazon-sde2: [sde2-rules-engine, sde2-pm-assistant, sde2-investigation-agent, sde2-stress-testing, sde2-meta-agent, sde2-architecture-decision]
+      amazon-sde1: [sde1-jdk17-migration, sde1-cloudtrail-monitoring, sde1-duplicate-payment, sde1-runbooks]
+      att-tdp: [att-genai-training, att-ml-pipeline]
+    earlier: [intern-aggregation-tool, carlson-trading-strategies]
+    skills: [Languages/Frameworks, AI/ML, Cloud/Data]

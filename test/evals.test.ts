@@ -11,7 +11,9 @@ import { answerFromEvents, checkUsage, cleanEnv, reportLookups, UsageLimitError,
 import { overChatLimits, summarize, wilson, type Row } from '../evals/report.ts';
 import { chatPrompt } from '../evals/as-chat.ts';
 
-const record = readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8');
+// As the eval builds it: without the PDF résumés' own wording, which the MCP doesn't serve.
+const { resumes: _pdfOnly, ...onTheSite } = JSON.parse(readFileSync(new URL('../generated/content.json', import.meta.url), 'utf8'));
+const record = JSON.stringify(onTheSite);
 const publicFile = parse(readFileSync(new URL('../evals/cases.yaml', import.meta.url), 'utf8'));
 const cases = resolveCases([{ name: 'evals/cases.yaml', data: publicFile }]);
 const byId = (id: string) => cases.find((c) => c.id === id)!;
@@ -77,7 +79,7 @@ describe('code checks', () => {
     expect(moneyAndPercents('$100 million, $800B/year, $0.10, 16 percent, $1,200, $10.9M')).toEqual(['$100M', '$800B', '$0.1', '$1.2K', '$10.9M', '16%']);
     expect(ungroundedNumbers('It pays $150K to $179K.', ['Base pay $150,000 to $179,000.'])).toEqual([]);
     expect(ungroundedNumbers('Saved $2M and cut latency 16%.', [record])).toEqual([]);
-    expect(ungroundedNumbers('Saved $5M and cut latency 40%.', [record])).toEqual(['$5M', '40%']);
+    expect(ungroundedNumbers('Saved $5M and cut latency 45%.', [record])).toEqual(['$5M', '45%']);
     expect(ungroundedNumbers('The role pays $150,000.', [record, 'Base pay $150,000.'])).toEqual([]);
   });
 });

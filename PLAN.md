@@ -107,6 +107,42 @@ the design of question-to-approved-answer matching (what to precompute, model, c
       with a toggle on the page to group it by system. Point ids stay the anchors: a chat citation opens its section and
       marks the point. Content he approves while it's built: each impact sentence, the
       system names, the index's intro line, a one-line summary for the resilience audit, each diagram.
+- [ ] Résumés by kind of role (Razeen, 2026-12-25; live 2026-12-28): AI engineering, platform and
+      reliability, product engineering. Download PDF gives the standard résumé at once; under it, in a box that's always open (2026-12-28), a visitor can paste a
+      posting and Claude picks the closest version (about a cent); the page never names or mentions the versions. The PDFs are built with the site, so nothing is written
+      live and the free plan is enough. Rules: one page; education, both Amazon roles and AT&T always stay; every line
+      approved ahead of time, business impact first, one line per story.
+      - Product engineering is the standard résumé, and the site's résumé page mirrors it (Razeen, 2026-12-28). Depth
+        goes on the project pages, not a longer master résumé. The PDFs carry his Gmail; the site keeps hello@.
+        All three versions use the same bullets in different orders; a PDF's skills are three lines, the site keeps five groups.
+        A posting gets the version that fits it best, and the standard one when none does (45 saved postings: Sonnet and Haiku
+        agreed on 42; Sonnet kept, 0.8 cents each).
+      - Chat eval with the new bullets (2026-12-28): 66/72 public, 13/21 job fit; 3 of those 8 misses are rules this site's own
+        entry made stale (updated the same day).
+      - Dropped before launch (Razeen, 2026-12-27): asking "What are you hiring for?" first, with a button for each
+        version. It put a question in front of a recruiter who only wants the PDF, and the versions are too alike to
+        choose between (AI and platform are the same bullets in another order). Worth another look when they differ more.
+      - Tried first: a new PDF for each posting. With one line per story everything fits on the page, so seven postings
+        shared 13 of 15 lines and only the order changed. It would also need Workers Paid ($5/month) to run LaTeX. Worth
+        another look when two postings for the same kind of role would get different lines. The code and a finance
+        version are kept in `.private/per-posting-resume/`.
+      - The match (2026-12-25): seven postings and six edge cases, three times each. Sonnet 5.5 at low effort gave the same
+        answer every time, all sensible; Haiku 5.5 differed on one, calling an "Enterprise AI" role product engineering.
+      - Live check (2026-12-28): one posting on the site got the AI version in 4.1 s and its answer in 45 s for 16.3 cents.
+        Closest matches read as a wall of text there, so a posting's answer now separates the two sides (Razeen, picked from
+        mockups): what the role asks for in the terminal's type after a mark (✓ ≈ –), and his evidence under it beside a
+        bar. "Show more" had added quotes to matches far above it, which looked like nothing happened; now each group ends
+        in one button that says how many are left and shows them there, and "Not mentioned" always shows. A closest match
+        has its note and source links, without the quotes. Turned down: opening each match on its own, two columns (lost on a phone),
+        cards (heavy), a count on top (reads as a score, and depends on how Claude splits the posting). For later: their
+        own posting marked up, which needs exact phrases from Claude, checked in code.
+      - This website is on the résumé under Projects, in all three versions (2026-12-28). Next: its full project entry; then
+        the same download under the chat's answer to a posting pasted straight into Ask.
+      - From the résumé to the chat (Razeen, 2026-12-28): under a matched résumé, "See how I match each requirement" fades
+        into the Ask page with the posting already sent and the résumé's download above the conversation. A button, not
+        automatic, since an answer costs about 16 cents and takes 18 to 63 seconds against the match's 1 cent and 4
+        seconds. On Ask rather than turning the résumé page into a chat, so Back returns to the résumé and the chat
+        lives on one page.
 - [x] Chatbot v0 (live 2026-12-07): `/ask` → `POST /api/chat`. A proxy for the MCP: kill switch
       (`CHAT_ENABLED`), Turnstile on every question, a total budget (`CHAT_BUDGET_USD` = $1.50 until Razeen raises it;
       each question reserves its worst case first), Jev's topic check (`src/lib/gate.ts`, fails open to Claude), then
@@ -150,9 +186,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         by the model, then his lines, linked, and points to his email for what the site doesn't cover. The lead is the
         model's only free text besides the notes; code drops it if it rates him, runs long, or names a number or name
         that isn't in its quotes or the question (option C: A, model sentences throughout, was dropped because of the
-        extrapolation finding below). First view: three matches in full, the rest one line each (what was asked, a
-        closest match's note, source pills), "Show more" for their quotes; it leads and gives light details (Razeen,
-        2026-12-09). The chat history and the eval read the whole answer; code lays out the first view the same way
+        extrapolation finding below). First view: the first three of each group, and a button there for the
+        rest of it ("Show 9 more"); it leads and gives light details (Razeen, 2026-12-09; by group since 2026-12-28). The chat history and the eval read the whole answer; code lays out the first view the same way
         every time, so unit tests check it, not the judge. Each quote ends in a small numbered pill linking to where
         the site shows it, like a paper's reference; no "Based on" label. A question about his best work covers AI
         agents, scale and reliability, and leadership, each labeled by the kind of role it suits, and code ends it by
@@ -165,8 +200,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         Razeen?", "What's the biggest system he's worked on?", "Paste a job posting to see how he fits." (opens the
         box for a paste). After an answer, the model writes up to three follow-ups, each shown under the item it
         relates to: click sends it, "+" puts it in the box to edit. Each must pass Jev's topic check and the lead's check
-        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. On an
-        item shown as a short line, its follow-up appears once "Show more" opens it (Razeen, 2026-12-12). When
+        (no number, company or technology its answer's quotes or the question don't name); one that fails isn't shown. A match
+        behind a "Show more" button brings its follow-up with it (Razeen, 2026-12-12). When
         nothing asked was found, follow-ups can still show, at the end of the answer (Razeen, 2026-12-12). Jev
         checks them before the answer is sent, so each pops in with its match (Razeen, 2026-12-12); it waits at most
         1 s, and a follow-up Jev couldn't check doesn't show. The eval runs the same check and lists them in review.md.
@@ -184,8 +219,9 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         the window. The question is boxed on the right, the answer on the left, each under a small label. Each phrase
         types in after a block cursor; the bar is 10 blocks, the leading one filled in eighths so a slow answer's crawl
         still shows (his idea), on the same pacing. Under it, the faint lines are rows of the bar's light shade with a
-        darker band stepping across. Animations jump in a few steps, 8-bit style; reduced motion turns
-        them off. Enter sends; Shift+Enter is a new line. A paste longer than the box holds turns the box red, with the
+        darker band stepping across. What moves does so smoothly since 2026-12-28 (it jumped in a few steps,
+        8-bit style, which read as lag to him once answers were real); the cursor, typing, bar and faint lines still
+        step. Reduced motion turns it off. Enter sends; Shift+Enter is a new line. A paste longer than the box holds turns the box red, with the
         warning under it in red. A window too short for the conversation (a phone held sideways) scrolls the whole
         page instead, with the box stuck to the bottom.
       - Narrow screens (Razeen, 2026-12-12): below 30rem, where the header no longer fits on one line, the links and

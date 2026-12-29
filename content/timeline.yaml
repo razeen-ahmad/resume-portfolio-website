@@ -10,24 +10,30 @@ chapters:
         type: full-time
         period: { start: 2026-04 }
         highlights:
-          - id: sde2-meta-agent
-            text: Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase
+          # Razeen, 2026-12-28: these six replace the earlier bullets, and the site mirrors the standard PDF.
+          - id: sde2-rules-engine
+            text: Cut a 12-hour change process to 5 minutes by building a configurable rules engine, letting the team respond to bank and customer escalations in real time
             source: resume
-            skills: [multi-agent orchestration, LLM APIs]
+          - id: sde2-pm-assistant
+            text: Raised delivery of committed work from 64% to 91% by co-building an AI program-management assistant for 4 payments teams, selected for a global Amazon Payments showcase
+            source: resume
+            skills: [LLM APIs]
           - id: sde2-investigation-agent
-            text: Accelerated reconciliation of $100M in misreported transactions with autonomous investigation agent
+            text: Helped reconcile $100M in payments and cut repeat tickets 40% by building an autonomous AI investigator that follows team runbooks to triage 50+ on-call tickets a week
             source: resume
             # Razeen, 2026-12-09: his agents are built on LLMs. A backend tag, not résumé text.
-            skills: [LLM APIs]
-          - id: sde2-rules-engine
-            text: Reduced a 12-hour code-change cycle to 5-minute rule updates by shipping a configurable rules-engine platform, enabling real-time response to regulatory/customer escalations
-            source: resume
-          - id: sde2-architecture-decision
-            text: Unblocked a contested architecture decision among senior engineers by scoring options across 8 weighted criteria using stress-test data, keeping the project on its 7-week delivery timeline
-            source: resume
+            # Kibana and Elasticsearch/OpenSearch: he says the investigator used both (2026-12-28). MCP is in its write-up.
+            skills: [LLM APIs, MCP, Elasticsearch/OpenSearch, Kibana]
           - id: sde2-stress-testing
-            text: Built automated stress testing for a business-critical payments platform, diagnosed a cascading overload failure and shipped load shedding and health-check isolation with daily regression detection
+            text: Improved a payments service's resilience ranking from the 50th to the 90th percentile by running a full risk audit, building its first automated stress tests and adding load shedding
             source: razeen
+          - id: sde2-meta-agent
+            text: Scaled AI agent development across the team by creating an agent that builds agents, now the base for 4+ agents, one of which saved 59 engineer-hours in its first month
+            source: resume
+            skills: [multi-agent orchestration, LLM APIs]
+          - id: sde2-architecture-decision
+            text: Unblocked a contested architecture decision by prototyping all 3 options with AI, scoring the resulting data on 8 weighted criteria and presenting each to senior engineers, keeping the project on its 7-week timeline
+            source: resume
         projects:
           - id: meta-agent
             title: An agent that builds agents
@@ -193,7 +199,6 @@ chapters:
                     source: razeen
             skills: [Java, system design, rules engines, Amazon Ion]
           - id: rules-platform-decision
-            # On the résumé, "stress-test data" means testing each platform on the hardest rule, not load testing.
             title: Choosing a rules platform when senior engineers disagreed
             system: payout-rules-engine
             resume_line: sde2-architecture-decision
@@ -248,9 +253,9 @@ chapters:
                     source: razeen
             skills: [system design, rules engines, AI-assisted development]
           - id: resilience-audit
-            # Not on the résumé, so it has no resume_line.
             title: A resilience audit of a business-critical payments service
             system: payments-platform
+            resume_line: sde2-stress-testing
             context:
               id: resilience-audit-context
               text: Amazon evaluates its critical, high-traffic services against an internal risk assessment. The payments service's answers were out of date, and the questions had changed since they were written. I re-audited every question against the current code, configuration and metrics, with a senior engineer reviewing each week, and turned the findings into a prioritized plan.
@@ -375,13 +380,13 @@ chapters:
             text: Drove zero-downtime JDK 17 migration for $800B/year payments platform, cutting memory 30%, GC pause times 60%, and API latency 16%
             source: resume
             skills: [Java]
-          - id: sde1-duplicate-payment
-            text: Prevented $2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams
-            source: resume
           - id: sde1-cloudtrail-monitoring
             text: Received "Invent and Simplify" award by designing event-driven AWS CloudTrail monitoring infrastructure which achieved organization-wide adoption for $0.10/month
             source: resume
             skills: [CloudTrail]
+          - id: sde1-duplicate-payment
+            text: Prevented $2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams
+            source: resume
           - id: sde1-runbooks
             text: Cut oncall incident response time 50% and shift handovers 30 min by authoring 15+ runbooks and automations
             source: resume
@@ -559,13 +564,13 @@ chapters:
         type: full-time
         period: { start: 2023-08, end: 2023-12 }
         highlights:
+          - id: att-genai-training
+            text: Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows
+            source: resume
           - id: att-ml-pipeline
             text: Reduced fiber network repairs 5%, a projected $10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)
             source: resume
             skills: [Python, PySpark, predictive modeling]
-          - id: att-genai-training
-            text: Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows
-            source: resume
   - id: early
     title: Early experience
     # Grouped under one range on purpose: no per-role dates here (decided 2026-12-05).
@@ -587,6 +592,7 @@ chapters:
           - id: usbank-compliance
             text: Authored 30 compliance documents to align development team with NIST cybersecurity framework best practices; earned (ISC)² security certification
             source: resume
+            pdf: false # Razeen, 2026-12-28: cut from the PDFs to make room for Projects
       - id: carlson-funds
         company: Carlson Funds
         title: Equity Research Analyst
@@ -596,3 +602,30 @@ chapters:
             text: Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20%+ return over 6 months
             source: resume
             skills: [Python, Pandas]
+          - id: carlson-student-fund
+            text: Carlson Funds was a student fund at the University of Minnesota's Carlson School of Management
+            source: razeen
+            pdf: false # Razeen, 2026-12-28: context for the site and the chat
+  - id: personal-projects
+    title: Projects
+    roles:
+      - id: portfolio-site
+        company: AI Portfolio Site
+        title: Personal project
+        type: personal
+        highlights:
+          - id: portfolio-site-chat
+            text: Shipped a production LLM chat and MCP server that answer questions about my career, with guardrails that verify every quote against its source and an eval suite that catches false claims
+            source: razeen
+            skills: [LLM APIs, MCP, evals]
+          - id: portfolio-site-cost
+            # Measured 2026-12-28 at list prices: Claude turns down an off-topic message for $0.0048 (prompt cached) to $0.0218
+            # (not cached); Jev's check costs at most $0.000064 for a short one (25% of its reservation, the most seen in use).
+            text: Reduced the cost of off-topic requests by 98%+ by adding a small guardrail model (Jev) that screens every message before it reaches Claude, with a hard spending cap to prevent abuse
+            source: razeen
+            skills: [LLM APIs]
+          - id: portfolio-site-structured-outputs
+            text: Built the chat in TypeScript, holding Claude's answers to a strict JSON schema (structured outputs) so code can check every quote before a visitor sees it
+            source: razeen
+            pdf: false # Razeen, 2026-12-28: on the site so the chat can cite it; too technical for the one-page PDFs
+            skills: [LLM APIs, TypeScript]

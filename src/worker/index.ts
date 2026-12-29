@@ -1,14 +1,17 @@
-// Cloudflare Worker: /mcp goes to the MCP server, /api/chat to the site's chat; everything else is
-// the static site.
+// Cloudflare Worker: /mcp goes to the MCP server, /api/chat to the site's chat, /api/resume to the résumé match;
+// everything else is the static site.
 import Anthropic from '@anthropic-ai/sdk';
 import type { AnswerResult, OnTool } from '../lib/assistant.ts';
 import { CHAT_PATH } from '../lib/chat-config.ts';
 import type { ChatMessage } from '../lib/chat-request.ts';
 import { readEvents } from '../lib/chat-stream.ts';
 import { content } from '../lib/content.ts';
+import { RESUME_PATH } from '../lib/resume-config.ts';
+import type { PickResult } from '../lib/resume-pick.ts';
 import { ChatBudget } from './budget.ts';
 import { handleChat, type ChatEnv } from './chat.ts';
 import { handleMcp } from './mcp.ts';
+import { handleResume } from './resume.ts';
 
 export { ChatBudget };
 
@@ -20,13 +23,15 @@ interface Env extends ChatEnv {
   CHAT_SUBSCRIPTION_URL?: string;
 }
 
+const isLocal = (url: string | undefined): url is string => !!url && /^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(url);
+
 /**
  * Local testing on the Claude subscription: the Worker sends each question to scripts/chat-subscription.ts instead
  * of the API, and everything else runs as on the site. Only a localhost address is used, so a stray setting can't
  * send questions anywhere else.
  */
 export function localAnswers(url: string | undefined) {
-  if (!url || !/^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(url)) return undefined;
+  if (!isLocal(url)) return undefined;
   return async (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal): Promise<AnswerResult> => {
     // A visitor who leaves closes this request too, and the bridge then stops Claude Code.
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, history }), signal });
@@ -42,14 +47,38 @@ export function localAnswers(url: string | undefined) {
   };
 }
 
+/** The same for the résumé match: the bridge's /resume. */
+export function localPicks(url: string | undefined) {
+  if (!isLocal(url)) return undefined;
+  return async (posting: string): Promise<PickResult> => {
+    const res = await fetch(new URL('/resume', url), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ posting }) });
+    return (await res.json()) as PickResult;
+  };
+}
+
+// No retries: each call is counted against the budget exactly once. Calls stream, so the timeout is the wait for
+// a reply to start; the output cap bounds how long one takes to write.
+const claude = (env: Env) => (env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 45_000 }) : null);
+
+function resume(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
+  if (!env.CHAT_BUDGET) return Response.json({ error: 'The résumé match is not configured.' }, { status: 503 });
+  return handleResume(request, env, {
+    versions: content.resumes.versions,
+    ledger: env.CHAT_BUDGET.getByName('total'), // the chat's ledger: one cap for all spend
+    claude: claude(env),
+    pick: localPicks(env.CHAT_SUBSCRIPTION_URL),
+    fetch: (input, init) => fetch(input, init),
+    log: (entry) => console.log(JSON.stringify({ resume: entry })),
+    ...(ctx ? { waitUntil: (work: Promise<unknown>) => ctx.waitUntil(work) } : {}),
+  });
+}
+
 function chat(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
   if (!env.CHAT_BUDGET) return Response.json({ error: 'The chat is not configured.' }, { status: 503 });
   return handleChat(request, env, {
     content,
     ledger: env.CHAT_BUDGET.getByName('total'), // one ledger for all spend
-    // No retries: each call is counted against the budget exactly once. Calls stream, so the timeout is the wait for
-    // a reply to start; the output cap bounds how long one takes to write.
-    claude: env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 45_000 }) : null,
+    claude: claude(env),
     answer: localAnswers(env.CHAT_SUBSCRIPTION_URL),
     fetch: (input, init) => fetch(input, init),
     now: new Date(),
@@ -63,6 +92,7 @@ function chat(request: Request, env: Env, ctx?: ExecutionContext): Promise<Respo
 export function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
   const url = new URL(request.url);
   if (url.pathname === CHAT_PATH) return chat(request, env, ctx);
+  if (url.pathname === RESUME_PATH) return resume(request, env, ctx);
   if (url.pathname.startsWith('/api/')) return Response.json({ error: 'Not found' }, { status: 404 });
   if (url.pathname !== '/mcp' && url.pathname !== '/mcp/') return env.ASSETS.fetch(request);
   const accept = request.headers.get('accept') ?? '';

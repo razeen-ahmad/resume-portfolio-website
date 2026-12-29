@@ -38,7 +38,7 @@
 \addtolength{\evensidemargin}{-0.5in}
 \addtolength{\textwidth}{1in}
 \addtolength{\topmargin}{-.5in}
-\addtolength{\textheight}{1.0in}
+\addtolength{\textheight}{1.2in}
 
 \urlstyle{same}
 
@@ -54,6 +54,13 @@
 
 % ensure that generate pdf is machine readable/ATS parsable
 \ifdefined\pdfgentounicode\pdfgentounicode=1\fi
+% Never split a word at a line end: a scanner reads "PyS-park", not PySpark.
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\emergencystretch=2em
+% No kerning (XeTeX, which Tectonic runs): some readers take the tight "Ty" as a space and read "T ypeScript".
+\ifdefined\XeTeXversion\AtBeginDocument{\addfontfeatures{Kerning=Off}}\fi
+\hypersetup{pdftitle={Resume - Razeen Ahmad}, pdfauthor={Razeen Ahmad}, pdflang={en-US}}
 
 % custom commands
 \newcommand{\cvitem}[1]{
@@ -67,6 +74,16 @@
     \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}
       \textbf{#1} & #2 \\
       \small\textit{#3} & \small#4 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+% Two degrees from one university
+\newcommand{\cvtwodegrees}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \small\textit{#3} & \\
+      \small\textit{#4} & \\
     \end{tabular*}\vspace{-7pt}
 }
 
@@ -86,7 +103,7 @@
 \newcommand{\cvskillstart}{\begin{itemize}[leftmargin=0in, label={}, itemsep=1pt, parsep=0pt]\justifying}
 \newcommand{\cvskillend}{\end{itemize}}
 \newcommand{\cvskill}[2]{
-  \item \textcolor{black}{\textbf{#1}: }{#2}
+  \item \small\textcolor{black}{\textbf{#1}: }{#2}
 }
 
 \newcommand{\cvheadingcompact}[2]{%
@@ -113,18 +130,19 @@
     {Amazon}{Austin, Texas}
     {Software Development Engineer II}{Apr 2026 - Present}
   \cvitemstart
-    \cvitem{Reduced a 12-hour code-change cycle to 5-minute rule updates by shipping a configurable rules-engine platform, enabling real-time response to regulatory/customer escalations}
-    \cvitem{Developed meta-agent that builds multi-agent systems; one system saved 59 engineer-hours in its first month and was selected for global Amazon Payments showcase} 
-    \cvitem{Unblocked a contested architecture decision among senior engineers by scoring options across 8 weighted criteria using stress-test data, keeping the project on its 7-week delivery timeline}
-    \cvitem{Accelerated reconciliation of \$100M in misreported transactions with autonomous investigation agent}
-    \cvitem{Built automated stress testing for a business-critical payments platform, diagnosed a cascading overload failure and shipped load shedding and health-check isolation with daily regression detection}
+    \cvitem{Cut a 12-hour change process to 5 minutes by building a configurable rules engine, letting the team respond to bank and customer escalations in real time}
+    \cvitem{Raised delivery of committed work from 64\% to 91\% by co-building an AI program-management assistant for 4 payments teams, selected for a global Amazon Payments showcase}
+    \cvitem{Helped reconcile \$100M in payments and cut repeat tickets 40\% by building an autonomous AI investigator that follows team runbooks to triage 50+ on-call tickets a week}
+    \cvitem{Improved a payments service's resilience ranking from the 50th to the 90th percentile by running a full risk audit, building its first automated stress tests and adding load shedding}
+    \cvitem{Scaled AI agent development across the team by creating an agent that builds agents, now the base for 4+ agents, one of which saved 59 engineer-hours in its first month}
+    \cvitem{Unblocked a contested architecture decision by prototyping all 3 options with AI, scoring the resulting data on 8 weighted criteria and presenting each to senior engineers, keeping the project on its 7-week timeline}
   \cvitemend
   
   \cvrole{Software Development Engineer I}{Jan 2024 - Apr 2026}
   \cvitemstart
     \cvitem{Drove zero-downtime JDK 17 migration for \$800B/year payments platform, cutting memory 30\%, GC pause times 60\%, and API latency 16\%}
-    \cvitem{Prevented \$2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams}
     \cvitem{Received ``Invent and Simplify'' award by designing event-driven AWS CloudTrail monitoring infrastructure which achieved organization-wide adoption for \$0.10/month}
+    \cvitem{Prevented \$2M duplicate payment by identifying cross-service deployment defect and driving hot-fix across teams}
     \cvitem{Cut oncall incident response time 50\% and shift handovers 30 min by authoring 15+ runbooks and automations}
   \cvitemend
 
@@ -132,36 +150,41 @@
     {AT\&T}{Atlanta, Georgia}
     {TDP Software Engineer}{Aug 2023 - Dec 2023}
   \cvitemstart
-    \cvitem{Reduced fiber network repairs 5\%, a projected \$10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)}
     \cvitem{Delivered generative-AI training to 150+ non-technical staff, accelerating company-wide AI adoption and setting best practices for integrating models into business workflows}
+    \cvitem{Reduced fiber network repairs 5\%, a projected \$10.9M in annual savings, by deploying an ML pipeline (Python, PySpark, Palantir Foundry) with predictive-maintenance models (Random Forest, Neural Networks)}
   \cvitemend
 
   \cvheadingcompact
     {Earlier Experience}{2020 - 2022}
   \cvitemstart
     \cvitem{\textbf{Amazon (SDE Intern), 2022:} Shipped extendible data aggregation tool to reduce incoming tickets by 12\%}
-    \cvitem{\textbf{U.S. Bancorp (Information Security), 2021:} Authored 30 compliance documents to align development team with NIST cybersecurity framework best practices; earned (ISC)\textsuperscript{2} security certification}
     \cvitem{\textbf{Carlson Funds (Equity Research Analyst), 2020--2022:} Built Python trading strategies from historical financial data (Pandas, momentum indicators) and an automated ESG screener (Selenium) to generate 20\%+ return over 6 months}
+  \cvitemend
+\cvheadingend
+
+\section{Projects}
+\cvheadingstart
+  \cvheadingcompact
+    {AI Portfolio Site}{\href{https://razeenahmad.com}{razeenahmad.com}}
+  \cvitemstart
+    \cvitem{Shipped a production LLM chat and MCP server that answer questions about my career, with guardrails that verify every quote against its source and an eval suite that catches false claims}
+    \cvitem{Reduced the cost of off-topic requests by 98\%+ by adding a small guardrail model (Jev) that screens every message before it reaches Claude, with a hard spending cap to prevent abuse}
   \cvitemend
 \cvheadingend
 
 \section{Technical Skills}
 \cvskillstart
-    \cvskill{AI/ML}{Claude Code, Codex, Kiro Crew, LLM APIs, multi-agent orchestration, predictive modeling}
-    \cvskill{Cloud/DevOps}{Docker, Git, AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)}
-    \cvskill{Languages}{Java, Python, TypeScript}
-    \cvskill{Frameworks/Tools}{Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana}
-    \cvskill{Databases}{Relational (SQL), MongoDB, DynamoDB, Elasticsearch/OpenSearch}
+    \cvskill{Languages/Frameworks}{Java, Python, TypeScript, React, Spring Boot, Google Guice, Pandas, PySpark, Scikit-learn}
+    \cvskill{AI/ML}{Claude Code, Codex, Kiro Crew, LLM APIs, MCP, evals, multi-agent orchestration, predictive modeling}
+    \cvskill{Cloud/Data}{AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch), Docker, SQL, MongoDB, DynamoDB, Elasticsearch, Kibana}
 \cvskillend
 
 \section{Education}
 \cvheadingstart
-  \cvheading
-    {University of Minnesota, Twin Cities - College of Science and Engineering}{Minneapolis, Minnesota}
-    {Bachelor of Science, Computer Science, Summa Cum Laude}{}
-  \cvheading
-    {University of Minnesota, Twin Cities - Curtis L. Carlson School of Management}{Minneapolis, Minnesota}
-    {Bachelor of Science in Business, Finance, Summa Cum Laude}{}
+  \cvtwodegrees
+    {University of Minnesota, Twin Cities}{Minneapolis, Minnesota}
+    {Bachelor of Science, Computer Science (College of Science and Engineering), Summa Cum Laude}
+    {Bachelor of Science in Business, Finance (Carlson School of Management), Summa Cum Laude}
 \cvheadingend
 
 \end{document}

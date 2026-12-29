@@ -5,11 +5,11 @@ const { name, contact } = content.profile;
 ---
 <Base title="Privacy" description="What this site collects, and what it doesn't.">
   <h1>Privacy policy</h1>
-  <p class="muted">Last updated: December 7, 2026</p>
+  <p class="muted">Last updated: December 27, 2026</p>
   <p>
     This website is a personal portfolio operated by {name}. It collects as little as possible: no accounts,
-    no advertising, and no tracking cookies set by this site. The one thing you can type into it is the chat,
-    described below.
+    no advertising, and no tracking cookies set by this site. You can type into it in two places, the chat and the
+    résumé download, both described below.
   </p>
 
   <h2>Hosting and security</h2>
@@ -66,6 +66,33 @@ const { name, contact } = content.profile;
     This site doesn’t save your questions or the answers. For each question it logs only how it went: whether it
     was answered, how long it took, what the topic check scored and what kind of message it found, which parts of the site it looked up, how many follow-up questions it suggested and showed, any error,
     and what it cost, in tokens and dollars. Those logs are kept for up to seven days. Please don’t include anything confidential.
+  </p>
+
+  {/* Razeen approved this section (2026-12-27) on condition that the code keeps to it. Checked that day against
+      src/worker/resume.ts and the résumé page, and by test/resume.test.ts from then on. */}
+  <h2>The résumé download</h2>
+  <p>
+    On the <a href="/resume/">résumé page</a>, Download PDF only downloads a file. If you paste a job posting to get
+    the résumé that best fits it, here’s where it goes:
+  </p>
+  <ul>
+    <li>
+      <strong>Anthropic.</strong> The posting goes to Anthropic, whose Claude model picks the résumé of mine that fits it
+      best. Anthropic handles it under the same terms as the chat, above.
+    </li>
+    <li>
+      <strong>Cloudflare Turnstile.</strong> When you click into the box to paste a posting, Turnstile checks that you’re a person
+      and not a bot, as on the Ask page. It doesn’t read what you paste.
+    </li>
+    <li>
+      <strong>The chat, if you choose it.</strong> If you then click “See how I match each requirement”, your browser passes
+      the posting to the Ask page in that tab’s own storage, and the Ask page deletes it from there as soon as it reads it.
+      The posting is then sent as a question to the chat, and goes where the chat section above says.
+    </li>
+  </ul>
+  <p>
+    This site doesn’t save the posting. For each one it logs only how it went: which résumé it picked, how long it took, any
+    error, and what it cost in dollars. Those logs are kept for up to seven days.
   </p>
 
   <h2>Contact</h2>

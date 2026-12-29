@@ -13,6 +13,7 @@ import { declinedReply, fixedReply } from '../lib/routing.ts';
 import type { Content } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
 import { stepPhrase } from '../lib/wait.ts';
+import { readJson, reserveBudget } from './guard.ts';
 
 export type ChatKind = 'answer' | 'off_topic' | 'paused' | 'error';
 
@@ -71,15 +72,9 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     return reply('paused', PAUSED_REPLY);
   }
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_CHARS) return reply('error', 'That message is too long.', 413);
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return reply('error', 'Send a JSON object.', 400);
-  }
-  const parsed = parseChatRequest(body);
+  const read = await readJson(request, MAX_BODY_CHARS);
+  if (!read.ok) return reply('error', read.error, read.status);
+  const parsed = parseChatRequest(read.body);
   if (!parsed.ok) return reply('error', parsed.error, 400);
   const { question, history, turnstileToken } = parsed.value;
 
@@ -93,19 +88,16 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
   }
 
   // Reserve the most this question could cost before spending anything.
-  const cap = Number(env.CHAT_BUDGET_USD);
   const earlier = history.filter((m) => m.role === 'user').map((m) => m.content);
   const context = followUpContext(earlier, question);
   const maxUsd = gateMaxUsd(question, earlier) + answerMaxUsd(deps.content, question, history, deps.now) + followUpsMaxUsd(context);
   const id = crypto.randomUUID();
-  let reserved: boolean;
-  try {
-    reserved = Number.isFinite(cap) && cap > 0 && (await deps.ledger.reserve(id, maxUsd, cap));
-  } catch {
+  const budget = await reserveBudget(deps.ledger, id, maxUsd, env.CHAT_BUDGET_USD);
+  if (budget === 'unavailable') {
     log('error', { reason: 'budget ledger unavailable' });
     return reply('error', ERROR_REPLY, 503);
   }
-  if (!reserved) {
+  if (budget === 'full') {
     log('paused', { reason: 'budget reached', maxUsd });
     return reply('paused', PAUSED_REPLY);
   }

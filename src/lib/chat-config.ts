@@ -91,14 +91,13 @@ export const ROLE_QUESTION = 'What role are you hiring for? Paste the job postin
 // Shown when the only evidence for something is the skills list. Razeen, 2026-12-08: a listed skill is one he has
 // used, but alone it is not a direct match, because nothing yet shows what that use looked like.
 export const SKILL_ONLY_NOTE = "Listed in his skills. No project write-up or post on the site shows how he's used it yet.";
-// An answer shows its first few matches in full and the rest as one line each: what was asked, a closest match's
-// note (so the line says what the site doesn't show) and source pills. The button shows the quotes.
-export const SHOW_MORE = 'Show more';
+// Each group of an answer shows its first few matches and one button for the rest, which appear where the button was
+// (Razeen, 2026-12-28). It says how many are left, so nobody takes the first few for all of them.
+export const showMore = (n: number) => `Show ${n} more`;
 // A long question, such as a pasted job posting, shows its first 3 lines (site.css, .clamped) and a button for the
 // rest, so the answer stays in view (Razeen, 2026-12-10).
 export const SHOW_ALL = 'Show all';
 export const SHOW_LESS = 'Show less';
-export const MORE_OFFER = 'Show more for the full details on the rest.';
 // For what the site doesn't cover, an answer says so and points to his email instead of guessing (Razeen's
 // wording, 2026-12-08). `things` names what was asked, as "visa sponsorship" or "Kafka or Go".
 export const notOnSite = (things: string) => `There doesn't seem to be anything on the website about ${things}. ${CONTACT_REPLY}`;

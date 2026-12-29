@@ -1,10 +1,14 @@
 name: Razeen Ahmad
-# Approved by Razeen (2026-12-05). Any change to a claim needs his approval.
+# Approved by Razeen (headline and looking_for 2026-12-29, the rest 2026-12-05). Any change to a claim needs his approval.
 headline: Software engineer at Amazon, taking AI into production on payment systems that process $800B a year. Interested in product engineering roles that connect product strategy with technical execution.
 summary:
   - id: summary-amazon
     text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
     source: resume
+  # For the chat and the MCP: no page shows the summary (Razeen, 2026-12-28).
+  - id: summary-languages
+    text: Most of my work at Amazon is in Java and TypeScript
+    source: razeen
   - id: summary-degrees
     text: Degrees in both Computer Science and Finance from the University of Minnesota, both summa cum laude.
     source: resume
@@ -37,8 +41,8 @@ education:
 skills:
   source: resume
   groups:
-    AI/ML: [Claude Code, Codex, Kiro Crew, LLM APIs, multi-agent orchestration, predictive modeling]
-    Cloud/DevOps: [Docker, Git, "AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)"]
-    Frameworks/Tools: [Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana]
     Languages: [Java, Python, TypeScript]
+    Frameworks/Tools: [Google Guice, Spring Boot, React, Pandas, PySpark, Scikit-learn, Kibana]
+    AI/ML: [Claude Code, Codex, Kiro Crew, LLM APIs, MCP, evals, multi-agent orchestration, predictive modeling]
+    Cloud/DevOps: [Docker, Git, "AWS (Lambda, ECS, S3, SQS, SNS, CloudWatch, CloudTrail)"]
     Databases: [Relational (SQL), MongoDB, DynamoDB, Elasticsearch/OpenSearch]

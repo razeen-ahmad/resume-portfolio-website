@@ -51,7 +51,8 @@ describe('what is on record', () => {
     expect(status('the TypeScript work')).toBe('shown');
   });
   it('leaves out what he wants, which is not work he has done', () => {
-    expect(status('product engineering')).toBe('missing');
+    expect(status('product engineering roles')).toBe('missing');
+    expect(status('product engineering')).toBe('missing'); // his headline names it as the role he wants (2026-12-29)
   });
 });
 

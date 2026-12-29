@@ -1,6 +1,6 @@
 /* Mono, kept plain on purpose: monospace for structure (headings, nav, labels),
    a readable sans-serif for body text, square corners, no shadows. */
-:root {
+:root { --ease: cubic-bezier(.2,.7,.2,1);
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --l-text: #111111; --l-muted: #666666; --l-line: #d4d4d4; --l-accent: #0b7a4b; --l-bg: #ffffff; --l-soft: #f6f6f6; --l-warn: #b42318;
@@ -47,7 +47,7 @@ h4 { font-size: .9rem; margin: 1rem 0 .25rem; color: var(--muted); }
     .menu-button { display: block; }
     .site-header nav:not(:popover-open) { display: none; }
     .site-header nav:popover-open { position: absolute; inset: 3.5rem 1.25rem auto auto; flex-direction: column; align-items: flex-start;
-      gap: .75rem; min-width: 11rem; padding: .9rem 1.1rem; border: 1px solid var(--line); background: var(--bg); animation: pop .27s steps(3); }
+      gap: .75rem; min-width: 11rem; padding: .9rem 1.1rem; border: 1px solid var(--line); background: var(--bg); animation: pop .35s var(--ease); }
     .site-header:has(nav:popover-open) .menu-button { color: var(--accent); border-color: var(--accent); }
   }
 }
@@ -76,6 +76,18 @@ pre { background: var(--soft); border: 1px solid var(--line); padding: .75rem 1r
 .backlog .mark { flex: none; font-family: var(--mono); color: var(--muted); white-space: pre; }
 .backlog .done .text { text-decoration: line-through; color: var(--muted); }
 .resume ul { margin: .25rem 0 1rem; }
+/* The résumé's Download button, and under it a quieter line that opens a box for a job posting. */
+.download { margin: 1.5rem 0; }
+.download .fit { margin-top: 1.25rem; }
+.download .fit label { font-size: .9rem; }
+.download .ask-box { flex-direction: column; align-items: stretch; padding: .3rem .75rem .6rem; }
+.download .ask-box .button { align-self: flex-end; }
+.download .ask textarea { flex: none; min-height: 6rem; max-height: 16rem; }
+.download .posting-status { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: .8rem 0 0; }
+.download .posting-status:empty { display: none; }
+.download .posting-status span { flex-basis: 100%; } /* the words above the two buttons, and the note under them */
+.download .posting-status .button { line-height: inherit; } /* a link and a button, the same height */
+.download .compare-note { font-size: .85rem; }
 
 @media print {
   .site-header, .site-footer, .no-print { display: none; }
@@ -95,11 +107,14 @@ body:has(.chat) { display: flex; flex-direction: column; min-height: 100dvh; }
 body:has(.chat) > .site-header, body:has(.chat) > .site-footer { width: 100%; }
 main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem; display: flex; flex-direction: column; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chat::before, .chat::after { content: ""; flex: 1 1 0; transition: flex-grow .56s steps(7); }
-.chat .turns { flex: 0 1 0; transition: flex-grow .56s steps(7); }
+.chat::before, .chat::after { content: ""; flex: 1 1 0; transition: flex-grow .45s var(--ease); }
+.chat .turns { flex: 0 1 0; transition: flex-grow .45s var(--ease); }
 .chat.chatting::before, .chat.chatting::after { flex-grow: 0; }
 .chat.chatting .turns { flex-grow: 1; }
 .chat.chatting .chat-intro, .chat.chatting .starters { display: none; }
+/* The résumé matched to a posting from the résumé page, above the conversation. */
+.matched { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; margin: 0; padding: .6rem 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
+.matched[hidden] { display: none; }
 .chat-intro { text-align: center; }
 .chat-intro h1 { margin-top: 0; }
 .starters { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .9rem; }
@@ -128,9 +143,10 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 }
 .turns:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* A turn reads like a text conversation (Razeen, 2026-12-12): the question boxed on the right, the answer boxed on the
-   left, each under a small label; each pops in, in a few frames. */
+   left, each under a small label. What moves, moves smoothly (2026-12-28); only the cursor, the typed phrase, the bar
+   and the faint lines step, as in a terminal. */
 .turn { margin: 1rem 0; display: flex; flex-direction: column; scroll-margin-top: .75rem; }
-.turn .msg { display: flex; flex-direction: column; animation: pop .27s steps(3) both; }
+.turn .msg { display: flex; flex-direction: column; animation: pop .35s var(--ease) both; }
 .turn .mine { align-self: flex-end; align-items: flex-end; max-width: 85%; }
 .turn .theirs { align-self: flex-start; max-width: 94%; margin-top: .6rem; }
 .turn .who { font-family: var(--mono); font-size: .7rem; color: var(--muted); margin-bottom: .2rem; }
@@ -143,7 +159,7 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* A cited answer: a lead sentence or group headings, then quotes from the site. */
 .turn .a .lead, .turn .a .group-name { margin: 0 0 .5rem; }
-.turn .a .group-name:not(:first-child) { margin-top: 1rem; }
+.turn .a .group-name:not(:first-child) { margin-top: 1.75rem; } /* more than between a group's items */
 .turn .a .ask-him, .turn .a .ask-role { margin: 1rem 0 0; }
 /* A source, like a reference in a paper: a small numbered pill after the quote. */
 .turn .a .ref { margin-left: .3rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 999px;
@@ -151,6 +167,7 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 .turn .a .ref:hover, .turn .a .ref:focus-visible { color: var(--accent); border-color: var(--accent); }
 .turn .a .group-name { font-weight: 600; }
 .turn .a .asked { margin: .5rem 0 0; }
+.turn .a ul + .asked, .turn .a .note + .asked, .turn .a .follow-ups + .asked { margin-top: 1rem; }
 .turn .a .note { margin: .15rem 0 0; color: var(--muted); }
 /* While an answer is written: a phrase typed in after a blinking block cursor, and a bar of blocks paced from how long
    answers take (Razeen, 2026-12-12). It fills only when the answer arrives. */
@@ -158,21 +175,21 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 .turn .a .wait .cursor { color: var(--accent); margin-left: .15rem; animation: blink 1s steps(1) infinite; }
 .turn .a .wait.typing .cursor { animation: none; } /* solid while it types, as in a terminal */
 .turn .a .blocks { margin-top: .3rem; color: var(--accent); line-height: 1.2; }
-.turn .a .blocks .check { font-weight: 700; animation: pop .27s steps(3) both; }
+.turn .a .blocks .check { font-weight: 700; animation: pop .35s var(--ease) both; }
 @keyframes blink { 50% { opacity: 0; } }
 .paste-note { margin: .25rem 0 0; font-size: .9rem; }
 /* The finish (FINISH in ask.astro): the full bar gets a check while the status line and the faint lines fold away;
    an error's bar folds away instead. */
-.turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s steps(3), max-height .3s steps(3), margin .3s steps(3); }
+.turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s var(--ease), max-height .3s var(--ease), margin .3s var(--ease); }
 .turn .a .pending.gone { opacity: 0; max-height: 0 !important; margin-bottom: 0; }
-.turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s steps(3), max-height .3s steps(3), margin .3s steps(3); }
+.turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s var(--ease), max-height .3s var(--ease), margin .3s var(--ease); }
 .turn .a .pending.checking .wait { opacity: 0; max-height: 0 !important; margin: 0; }
 .turn .a .pending.checking .sketch { opacity: 0; }
 /* Faint lines where the answer will go, in the bar's light shade; the page steps a darker band across them. */
 .turn .a .sketch { margin-top: .6rem; font-family: var(--mono); font-size: .85rem; line-height: 1.45; color: var(--line); white-space: pre; overflow: hidden; }
 .turn .a .sketch span { display: block; }
-/* The answer's parts pop in one after another, each in a few frames. */
-.turn .a .reveal > * { animation: pop .27s steps(3) both; animation-delay: calc(var(--i, 0) * 100ms); }
+/* The answer's parts rise in one after another. */
+.turn .a .reveal > * { animation: pop .35s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
 @media (prefers-reduced-motion: reduce) {
   .turn .msg, .turn .a .reveal > *, .turn .a .wait .cursor, .turn .a .blocks .check { animation: none; }
   .chat::before, .chat::after, .chat .turns, .turn .a .pending, .turn .a .pending * { transition: none !important; }
@@ -180,8 +197,25 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
 /* Where a quoted line sits on the site, such as its role. */
 .turn .a .where { color: var(--muted); font-size: .85em; }
 .turn .a ul { margin: .25rem 0 0; padding-left: 1.25rem; }
-.turn .a ul.short { margin-top: .75rem; }
-.turn .a .more { margin-top: 1rem; font-size: .9rem; }
+/* A posting's answer: what the role asks for in the terminal's type, after a mark for how well his work matches it
+   (Razeen, 2026-12-28), then what his site shows, beside a bar: solid for a direct match, dotted for a closest one. The
+   headings say the same as the marks, so screen readers skip them. */
+.turn .a .match .asked, .turn .a ul.missing li { position: relative; margin: 0; padding-left: 1.4rem; font-family: var(--mono); font-size: .92rem; }
+.turn .a .match .asked::before, .turn .a ul.missing li::before { position: absolute; left: 0; color: var(--muted); }
+.turn .a .match.direct .asked::before { content: "✓"; content: "✓" / ""; color: var(--accent); }
+.turn .a .match.closest .asked::before { content: "≈"; content: "≈" / ""; }
+.turn .a ul.missing li::before { content: "–"; content: "–" / ""; }
+.turn .a ul.missing { padding-left: 0; list-style: none; }
+.turn .a ul.missing li + li { margin-top: .3rem; }
+.turn .a .match .evidence { margin: .4rem 0 0 .25rem; padding-left: 1.05rem; border-left: 2px solid var(--accent); }
+.turn .a .match.closest .evidence { border-left: 2px dotted var(--muted); }
+.turn .a .match .evidence > * { margin: 0; }
+.turn .a .match .evidence > * + * { margin-top: .6rem; }
+.turn .a .match .note { font-size: .92em; }
+.turn .a .where.own-line::before { content: "\A"; white-space: pre; }
+.turn .a .match + .match, .turn .a .follow-ups + .match { margin-top: 1.15rem; }
+.turn .a .match + .follow-ups { margin-left: 1.4rem; }
+.turn .a .more { display: block; margin-top: 1rem; font-size: .9rem; }
 .turn .a[data-kind="off_topic"], .turn .a[data-kind="paused"], .turn .a[data-kind="error"] { color: var(--muted); }
 /* Buttons that ask about what the chat didn't get to (Razeen, 2026-12-10). */
 .turn .a .asks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 .5rem; }

@@ -55,8 +55,45 @@ export function checkContent(raw: unknown, privateTerms: string[] = []): { conte
     if (r.type === 'full-time' && !(r.period && countable(r.period))) errors.push(`full-time role without month dates: ${r.id}`);
   }
 
+  errors.push(...checkResumes(content));
   errors.push(...checkPrivateText(JSON.stringify(content), content.profile.contact.email, privateTerms));
   return { content, errors };
+}
+
+// A PDF résumé made for one kind of role: every full-time job keeps at least one line, each line sits under its own
+// job, no story is told twice, and every skill group is there (Razeen, 2026-12-25). Education needs no check: it comes
+// from the template, which a version can't change.
+function checkResumes(content: Content): string[] {
+  const errors: string[] = [];
+  const { lines, versions } = content.resumes;
+  const roles = content.timeline.chapters.flatMap((ch) => ch.roles);
+  const facts = new Set(blocks(content).map((b) => b.id));
+  const roleOf = new Map([...roles.flatMap((r) => r.highlights.map((h) => [h.id, r.id] as const)), ...lines.map((l) => [l.id, l.role] as const)]);
+  const seen = new Set<string>();
+  for (const l of lines) {
+    if (facts.has(l.id) || seen.has(l.id)) errors.push(`duplicate id: ${l.id}`);
+    seen.add(l.id);
+    if (!roles.some((r) => r.id === l.role)) errors.push(`${l.id}: no job "${l.role}"`);
+    for (const f of l.from) if (!facts.has(f)) errors.push(`${l.id} rests on a fact that isn't on the site: ${f}`);
+    for (const r of l.retells) if (!roleOf.has(r)) errors.push(`${l.id} retells an unknown line: ${r}`);
+  }
+  const fullTime = roles.filter((r) => r.type === 'full-time').map((r) => r.id);
+  for (const v of versions) {
+    const say = (e: string) => errors.push(`résumé version ${v.id}: ${e}`);
+    if (seen.has(v.id)) errors.push(`duplicate id: ${v.id}`);
+    seen.add(v.id);
+    if (versions.some((o) => o !== v && o.file === v.file)) say(`another version has the file "${v.file}"`);
+    for (const r of fullTime) if (!v.roles[r]) say(`no lines for ${r}`);
+    for (const [role, ids] of Object.entries(v.roles)) {
+      if (!fullTime.includes(role)) say(`not a full-time job: ${role}`);
+      for (const id of ids) if (roleOf.get(id) !== role) say(`${id} is not a line of ${role}`);
+    }
+    for (const id of v.earlier) if (!roleOf.has(id) || fullTime.includes(roleOf.get(id)!)) say(`${id} is not an earlier-experience line`);
+    const used = [...Object.values(v.roles).flat(), ...v.earlier];
+    for (const id of new Set(used.filter((id, i) => used.indexOf(id) !== i))) say(`${id} is used twice`);
+    for (const l of lines) if (used.includes(l.id)) for (const r of l.retells) if (used.includes(r)) say(`${l.id} and ${r} tell the same story`);
+  }
+  return errors;
 }
 
 // Nothing private: phone numbers, street addresses, email addresses other than the public one, or
@@ -81,22 +118,25 @@ export function checkPrivateText(text: string, allowedEmail: string, privateTerm
   return errors;
 }
 
+/** A line's words alone, whether it comes from the content or from the LaTeX, so the two can be compared. */
+export const plainWords = (s: string) =>
+  s
+    .replace(/\\(?:textbf|textit|textsuperscript)\{([^}]*)\}/g, '$1')
+    .replace(/\\([$%&])/g, '$1')
+    .replace(/``|''/g, '"')
+    .replace(/²/g, '2')
+    .toLowerCase()
+    .replace(/[^a-z0-9$%]+/g, ' ')
+    .trim();
+
 // The site and the PDF résumé must not drift: every highlight on the site has to appear, word for
 // word, in the LaTeX source. Returns the highlights that don't. Text is compared after undoing
 // LaTeX markup (\$, \textbf{…}, ``quotes'', --) and ignoring case and punctuation.
 export function missingFromResume(content: Content, tex: string): string[] {
-  const norm = (s: string) =>
-    s
-      .replace(/\\(?:textbf|textit|textsuperscript)\{([^}]*)\}/g, '$1')
-      .replace(/\\([$%&])/g, '$1')
-      .replace(/``|''/g, '"')
-      .replace(/²/g, '2')
-      .toLowerCase()
-      .replace(/[^a-z0-9$%]+/g, ' ')
-      .trim();
-  const source = norm(tex);
+  const source = plainWords(tex);
   return content.timeline.chapters
     .flatMap((ch) => ch.roles.flatMap((r) => r.highlights))
+    .filter((h) => h.pdf !== false)
     .map((h) => h.text)
-    .filter((text) => !source.includes(norm(text)));
+    .filter((text) => !source.includes(plainWords(text)));
 }

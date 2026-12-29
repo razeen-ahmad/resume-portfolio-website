@@ -102,7 +102,8 @@ const contentJson = readFileSync(path('generated/content.json'), 'utf8');
 // and where each skill is used, with the note that explains an empty list).
 const parsedContent = JSON.parse(contentJson) as Content;
 const served = { computed_from_dates: computedDates(parsedContent, new Date()), skills_as_served: skillsView(parsedContent) };
-const record = JSON.stringify({ ...parsedContent, ...served }, null, 1);
+const { resumes: _pdfOnly, ...onTheSite } = parsedContent; // the PDF versions' own wording: the MCP doesn't serve it
+const record = JSON.stringify({ ...onTheSite, ...served }, null, 1);
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
 const dirtyContent = execFileSync('git', ['status', '--porcelain', 'content'], { encoding: 'utf8' }).trim() !== '';
 if (dirtyContent && !local && !args.regrade) console.warn('Warning: content/ has uncommitted changes. The live MCP may not match the record the judge sees.');

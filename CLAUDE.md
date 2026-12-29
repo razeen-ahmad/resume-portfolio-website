@@ -30,6 +30,11 @@ See PLAN.md for the thesis, phases and open items.
   check, which sorts each message into a kind: career, job posting, this site, a request of Razeen, a greeting,
   thanks or off-topic; Razeen refines its wording and threshold), `routing.ts` (what each kind gets: a fixed reply, or Claude and, if it declines a request, the contact line; for the Worker and the eval), `assistant.ts` (Claude with the MCP's tools), `cited-answer.ts` (checks every quote, the lead and the follow-ups, and lays out the answer: the three groups for a job posting, a straight answer otherwise), `follow-ups.ts` (Jev's check on the questions shown under an answer, run before it's sent; for the Worker and the eval), `numbers.ts` (amounts and percents, for the eval's and the lead's checks), `plain-text.ts` (strips any markdown from its answers), `progress.ts` (how fast the page's progress bar fills, from the eval's answer times, and the bar and the faint lines under it drawn as blocks), `wait.ts` (what the page says while an answer is written: a phrase for each lookup, and which phrase shows next), `chat-stream.ts` (Claude's reply streams each lookup, then the answer). Never log or store a
   question's text.
+- The résumé download (`/resume` → `POST /api/resume`, handled by `src/worker/resume.ts`): `content/resumes.yaml` (the ready-made
+  versions, one per kind of role, and the lines only they use), `resume-tex.ts` (sets a version in the LaTeX template),
+  `resume-pick.ts` (Claude matches a pasted posting to a version, by id only), `resume-config.ts` (its wording and limits), `handoff.ts` (carries a pasted posting from the résumé page to the chat, once, in that tab's storage),
+  `turnstile-widget.ts` (the bot check in the browser, for this page and /ask), `src/worker/guard.ts` (the request and budget
+  checks it shares with the chat). It spends from the chat's budget and pauses with it. Never log or store a posting.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
@@ -53,5 +58,6 @@ See PLAN.md for the thesis, phases and open items.
   orders, on the subscription. The pass rate counts mistakes; this says which answer is better. Read both
 - `npx astro check`: types
 - `npm run check-drafts`: checks the project drafts in `.private/drafts/` with the content checks, without touching `content/`
-- `npm run resume`: website PDF → `public/resume.pdf` (needs `brew install tectonic`); `npm run resume:private`:
-  your own copy with phone, in `resume/`. `npm run build` includes the website PDF, and fails if a block's link has no anchor on its page.
+- `npm run resume`: website PDFs → `public/resume.pdf` and `public/resumes/<version>.pdf`, each held to one page (needs
+  `brew install tectonic`); `npm run resume:private`:
+  your own copy with phone, in `resume/`. `npm run build` includes the website PDFs, and fails if a block's link has no anchor on its page.

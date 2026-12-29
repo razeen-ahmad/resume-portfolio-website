@@ -9,10 +9,11 @@ describe('blocks', () => {
   const all = blocks(content);
   const byId = blockIndex(content, NOW);
 
-  // 44 ids approved 2026-12-07, and 100 more with the project entries he approved on 2026-12-21.
-  it('covers the 144 ids Razeen approved, each once, each with text', () => {
-    expect(all).toHaveLength(144);
-    expect(new Set(all.map((b) => b.id)).size).toBe(144);
+  // 44 ids approved 2026-12-07, 100 more with the project entries he approved on 2026-12-21, and the program-management
+  // assistant's own bullet and this site's three, Carlson Funds' and his main languages (2026-12-28).
+  it('covers the 150 ids Razeen approved, each once, each with text', () => {
+    expect(all).toHaveLength(150);
+    expect(new Set(all.map((b) => b.id)).size).toBe(150);
     for (const b of all) expect(b.text.length).toBeGreaterThan(0);
   });
 

@@ -2,12 +2,14 @@
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { FIELD_IDS } from '../lib/blocks.ts';
+import { PDF_NAME, STANDARD_PDF } from '../lib/resume-config.ts';
 const p = content.profile;
 // What's built and what's next, about the site rather than his career, so it lives here, not in content/
 // (Razeen, 2026-12-10). One line each, no dates; marked like a markdown task list, done items crossed out.
 const backlog = [
   { text: 'Answers that show where each claim comes from in my résumé or work portfolio.', done: true },
   { text: 'A set of evals that tests the answers.', done: true },
+  { text: 'A résumé matched to the job posting you paste.', done: true },
   { text: 'Write-ups for the projects behind my résumé.', done: false },
   { text: 'Search by meaning (RAG), so answers find related work even when it uses different words.', done: false },
   { text: 'Self-improving loops, where how people use the site shapes what gets added next.', done: false },
@@ -38,7 +40,7 @@ const backlog = [
     </p>
     <h3 class="sub">How to use it</h3>
     <ul>
-      <li>Read the <a href="/resume/">résumé</a>, or download the <a href="/resume.pdf">PDF</a>.</li>
+      <li>Read the <a href="/resume/">résumé</a>, or download the <a href={STANDARD_PDF} download={PDF_NAME}>PDF</a>.</li>
       <li>Connect your own AI assistant to the <a href="/mcp/">MCP server</a> and ask it about my background.</li>
       <li><a href="/ask/">Ask the chat</a> on this site.</li>
     </ul>
