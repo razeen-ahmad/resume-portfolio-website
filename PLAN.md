@@ -10,10 +10,10 @@ résumé content is what that product runs on.
 central piece by hand per slice, so I keep learning instead of handing off the thinking. The site
 should show that with evidence (decisions, commits, the pieces I wrote), not claim it.
 
-**Positioning:** the headline in `content/profile.yaml`: an engineer who takes AI into production on
-business-critical systems at $800B/year scale, and brings teams along with it. Target widened
-(2026-12-06) to AI and product engineering roles, described by the work (own systems end to end,
-present and build, work directly with the people who use it) rather than titles. Forward-deployed
+**Positioning:** the headline in `content/profile.yaml`: a software engineer at Amazon taking AI into production on
+payment systems that process $800B a year, interested in product engineering roles that connect product strategy with
+technical execution. Target narrowed (2026-12-28) from AI and product engineering roles to product engineering, with
+AI as the credential and the way he builds. The homepage paragraph gives his view on AI. Forward-deployed
 roles: undecided, not named. Long-term direction: technical/AI PM.
 
 ## Phases

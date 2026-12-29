@@ -29,6 +29,12 @@ export interface Block {
 /** Ids for the profile's single fields, which have no place in the YAML to write one. */
 export const FIELD_IDS = { headline: 'headline', open_to: 'location', contact: 'contact' } as const;
 
+/**
+ * Lines that say what he wants, so they're never evidence of what he has done. The headline says both; the work in it
+ * is in summary-amazon too.
+ */
+export const WANTS = [FIELD_IDS.headline, 'looking-for'] as const;
+
 /** Between the entries of a list block that holds several (the contact line). */
 export const LIST_SEPARATOR = ' · ';
 

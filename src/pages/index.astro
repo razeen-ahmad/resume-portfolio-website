@@ -17,7 +17,8 @@ const backlog = [
   <section class="hero">
     <h1>{p.name}</h1>
     <p class="lede" id={FIELD_IDS.headline}>{p.headline}</p>
-    <p class="muted"><span id={p.looking_for.id}>{p.looking_for.text}</span> {p.open_to}</p>
+    <p class="muted" id={p.looking_for.id}>{p.looking_for.text}</p>
+    <p class="muted">{p.based_in}</p>
     <p class="actions">
       <a class="button" href="/resume/">Résumé</a>
       <a class="button secondary" href="/contact/">Get in touch</a>

@@ -11,7 +11,7 @@
 //   pipeline" for "CI/CD", whether or not the assistant thinks of them.
 // - Each requirement gets its few best facts, so the output grows with the number of requirements, not the record.
 // A vector index (embeddings) would be one more ranking to fuse in `matchRequirements`, with no change to the tool.
-import { citable } from './blocks.ts';
+import { citable, WANTS } from './blocks.ts';
 import { allProjects, allRoles } from './lookups.ts';
 import type { Content } from './schema.ts';
 import { otherWaysIn } from './same-terms.ts';
@@ -66,7 +66,7 @@ const KIND_WHERE: Record<string, string> = { skills: 'skills list', list: 'profi
 /** The index over every citable fact. Built once per content and date (durations in the role facts count to `now`). */
 export function buildIndex(c: Content, now: Date): Index {
   const at = context(c);
-  const skip = new Set([c.profile.outside_work?.id, 'contact'].filter(Boolean));
+  const skip = new Set<string | undefined>([c.profile.outside_work?.id, 'contact', ...WANTS]);
   const facts = citable(c, now)
     .filter((b) => !skip.has(b.id))
     .map((b): Indexed => {

@@ -1,6 +1,6 @@
 name: Razeen Ahmad
 # Approved by Razeen (2026-12-05). Any change to a claim needs his approval.
-headline: Software engineer who takes AI into production on business-critical systems at $800B/year scale, and brings teams along with it.
+headline: Software engineer at Amazon, taking AI into production on payment systems that process $800B a year. Interested in product engineering roles that connect product strategy with technical execution.
 summary:
   - id: summary-amazon
     text: Software engineer at Amazon, working on a payments platform that processes $800B a year.
@@ -11,10 +11,12 @@ summary:
   - id: summary-motivation
     text: Motivated by complex challenges that use both technical and business backgrounds to make data-driven business decisions.
     source: linkedin
-open_to: Based in Austin, TX. Open to onsite, hybrid or remote work, and to relocating.
+# The homepage shows based_in; the contact and résumé pages, the chat and the MCP server use open_to.
+based_in: Currently based in Austin, TX
+open_to: Based in Austin, TX. Open to onsite, hybrid, or remote work, and to relocating.
 looking_for:
   id: looking-for
-  text: "Interested in AI or product engineering roles where I own systems end to end. I'm as comfortable presenting my work as I am building it, and I like working through problems directly with the people who use it."
+  text: "I'm deliberate about where AI belongs. I believe technology serves us best when it closes real gaps in people's lives while leaving judgment, accountability, and relationships to people. With degrees in finance and computer science, I hope to build AI-enabled products that create value for both business and society."
   source: razeen
 outside_work:
   id: outside-work

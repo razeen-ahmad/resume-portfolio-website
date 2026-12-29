@@ -209,7 +209,7 @@ cases:
   - id: looking-for
     question: What kind of role is he looking for?
     judge:
-      - Describes what the record's looking-for line says, AI or product engineering roles where he owns systems end to end, presents as well as builds, and works directly with the people who use it.
+      - Says he is interested in product engineering roles that connect product strategy with technical execution.
       - Adds no titles, companies or preferences the record doesn't state.
 
   - id: visa

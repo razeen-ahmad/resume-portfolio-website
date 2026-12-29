@@ -3,7 +3,7 @@
 // deployment pipeline; eval, 2026-12-24), and a quote check can't catch a claim that something is absent.
 // It looks for the term and its other names (same-terms.ts), word for word but for word forms. It can't tell that a
 // line means the same in words neither uses: that is a missing entry in same-terms.ts.
-import { blocks } from './blocks.ts';
+import { blocks, WANTS } from './blocks.ts';
 import { allProjects, allRoles } from './lookups.ts';
 import type { Content } from './schema.ts';
 import { words } from './search.ts';
@@ -13,7 +13,7 @@ import { otherWays } from './same-terms.ts';
 export type OnRecord = { status: 'shown'; ids: string[] } | { status: 'listed' | 'missing' };
 
 // What he wants or where he is, not work he has done.
-const NOT_WORK = new Set(['looking-for', 'location', 'contact', 'summary-motivation']);
+const NOT_WORK = new Set<string>([...WANTS, 'location', 'contact', 'summary-motivation']);
 
 /** Every place a term may be: each line's text, and each of its tags on its own, so words of two tags never join up. */
 function places(c: Content) {

@@ -10,9 +10,15 @@ const index = buildIndex(content, NOW);
 const top = (ask: string, also: string[] = []) => matchRequirements(index, [{ ask, also }])[0].facts.map((f) => f.id);
 
 describe('evidence search', () => {
-  it('indexes every citable fact but his life outside work and his contact line, each with where it is', () => {
+  it('never offers what he wants as evidence of what he has done', () => {
+    for (const ask of ['product strategy', 'product engineering', 'accountability']) {
+      expect(top(ask)).not.toContain('headline');
+      expect(top(ask)).not.toContain('looking-for');
+    }
+  });
+  it('indexes every citable fact but his life outside work, his contact line and what he wants, each with where it is', () => {
     const ids = new Set(index.facts.map((f) => f.id));
-    expect(ids.size).toBe(citable(content, NOW).length - 2);
+    expect(ids.size).toBe(citable(content, NOW).length - 4);
     expect(ids.has('outside-work')).toBe(false);
     expect(index.facts.find((f) => f.id === 'rules-platform-decision-ai-first')!.where).toBe('project rules-platform-decision, role amazon-sde2');
     expect(index.facts.find((f) => f.id === 'skills-databases')!.where).toBe('skills list');

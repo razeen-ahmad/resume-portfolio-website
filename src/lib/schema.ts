@@ -66,6 +66,8 @@ export const Profile = z.object({
   name: z.string(),
   headline: z.string(),
   summary: z.array(Claim),
+  /** The homepage's short location line; open_to is the full one, used everywhere else. */
+  based_in: z.string(),
   open_to: z.string(),
   looking_for: Claim,
   outside_work: Claim.optional(),
