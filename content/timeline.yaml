@@ -629,3 +629,39 @@ chapters:
             source: razeen
             pdf: false # Razeen, 2026-12-28: on the site so the chat can cite it; too technical for the one-page PDFs
             skills: [LLM APIs, TypeScript]
+        projects:
+          - id: portfolio-site-strategy
+            title: Product strategy for this website
+            resume_line: portfolio-site-chat
+            context:
+              id: portfolio-site-strategy-context
+              text: A résumé is fixed, so every reader sees the same experience in the same order. Recruiters and hiring managers each need the parts that matter for their role. I built this site so AI, working from the work history here, can show them those parts on demand. I set its product strategy, meaning who it's for, what to build first, and what to leave out.
+              source: razeen
+            sections:
+              - heading: Who it's for
+                points:
+                  - id: portfolio-site-strategy-users
+                    text: "Prioritized recruiters and hiring managers, so the site leads with my work history and makes it easy to ask about. How it's built is public too, for engineers who want the details: the code is on GitHub, and the MCP page summarizes how the server works."
+                    source: razeen
+              - heading: What I cut
+                points:
+                  - id: portfolio-site-strategy-cut
+                    text: "Cut the idea of building a new résumé for every job posting. I tried it on seven postings, and the résumés shared 13 of 15 lines: only the order changed. Creating them live would also have added a monthly hosting cost for almost the same result."
+                    source: razeen
+                  - id: portfolio-site-strategy-match
+                    text: Shipped a simpler version instead, where AI matches a posting to the closest of three résumés I vetted myself. Each match costs about a cent, and in testing it gave the same answer every time. That made it easier to build confidence in an AI tool.
+                    source: razeen
+              - heading: What I learned from testing
+                points:
+                  - id: portfolio-site-strategy-evals
+                    text: "Running evals on the chat and MCP server showed that the same question could get a better or worse answer from one run to the next, and that new rules exposed edge cases I hadn't expected. Rules also struggle to connect different words for the same thing. That is why RAG is on the roadmap: it will work under the hood of both, finding related experience by meaning."
+                    source: razeen
+              - heading: Roadmap and measures
+                points:
+                  - id: portfolio-site-strategy-roadmap
+                    text: "Planned in order: deeper write-ups of my projects, so visitors can see how the work relates to their role; then RAG behind the chat and MCP server, with evals to check whether it makes answers more reliable; then a site that improves from how visitors use it."
+                    source: razeen
+                  - id: portfolio-site-strategy-measures
+                    text: After I share the site on LinkedIn, I'll start tracking how visitors use it. Success will mean more and longer visits, more questions in the chat, and more recruiters reaching out on their own.
+                    source: razeen
+            skills: [evals, MCP]

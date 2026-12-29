@@ -21,7 +21,7 @@ roles: undecided, not named. Long-term direction: technical/AI PM.
 | Phase | Scope | Done when |
 |---|---|---|
 | **v1: static + signal** ✅ live 2026-12-05 | Home, résumé page + PDF, contact, privacy, read-only MCP (timeline page dropped; revisit with real usage) | Live on the domain; MCP connects from Claude: done |
-| **v2: ask** | First: project entries, eventually one for every résumé bullet: a full write-up for the flagship work, a short one (context, what I did, result) for the rest. Amazon agent work first. Razeen supplies the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval goes through the MCP, for the chat too (2026-12-10: no switch around it); RAG behind find_experience when the eval set (accuracy, cost, latency) says so. Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
+| **v2: ask** | First: project entries, eventually one for every résumé bullet: a full write-up for the flagship work, a short one (context, what I did, result) for the rest. Amazon agent work first. Razeen supplies the facts. The site itself becomes a project entry as each part ships, never ahead of it. Retrieval goes through the MCP, for the chat too (2026-12-10: no switch around it); RAG behind find_experience is next after the project write-ups, with evals (accuracy, cost, latency) to check whether it helps (Razeen, 2026-12-29). Then the chatbot: Jev picks an approved answer → LLM fallback that must cite claims → logs every question. MCP gains an `ask` tool | Every answer carries citations; monthly LLM spend capped |
 | **v3: the loop** | Nightly job clusters missed questions and opens a PR with draft answers and content gaps; question analytics; public changelog | First PR from real traffic merged |
 | **later** | Demo video or talk; posts as I write them | |
 
@@ -136,7 +136,8 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         has its note and source links, without the quotes. Turned down: opening each match on its own, two columns (lost on a phone),
         cards (heavy), a count on top (reads as a score, and depends on how Claude splits the posting). For later: their
         own posting marked up, which needs exact phrases from Claude, checked in code.
-      - This website is on the résumé under Projects, in all three versions (2026-12-28). Next: its full project entry; then
+      - This website is on the résumé under Projects, in all three versions (2026-12-28). Its product strategy entry is in
+        (2026-12-29). Next: an entry on how it's built; then
         the same download under the chat's answer to a posting pasted straight into Ask.
       - From the résumé to the chat (Razeen, 2026-12-28): under a matched résumé, "See how I match each requirement" fades
         into the Ask page with the posting already sent and the résumé's download above the conversation. A button, not
@@ -238,7 +239,7 @@ the design of question-to-approved-answer matching (what to precompute, model, c
         line that uses other words ("cost tradeoff" missed "$0.10/month" in the eval), so an empty find_experience now
         says to read get_resume, for every assistant. If misses continue, the MCP serves the whole résumé as a
         resource (about 5,700 tokens today) for the chat to load, still through the MCP; no switch around it, no tags.
-        Next: search by meaning (RAG) behind find_experience, chosen by the eval. An embedding service would see every
+        Next, after the project write-ups: search by meaning (RAG) behind find_experience, with evals to check whether it helps (Razeen, 2026-12-29). An embedding service would see every
         question, so the privacy page changes first. The home page's backlog says RAG is being looked into.
       - Tried and dropped (Razeen, 2026-12-24): a check in code that sent back the lines of a posting the chat's
         requirement list left out, before its facts. On three postings the pass rate went from 63% to 72%, but most of the gain

@@ -21,13 +21,18 @@ describe('what he wants', () => {
 
   it('is never found as evidence for something the model found nothing for', () => {
     expect(headline).toContain(phrase); // or this tests nothing
-    const { cited } = cite(item('product strategy', 'none'), item('technical execution', 'none'), item('AI-enabled products', 'none'));
+    const { cited } = cite(item('technical execution', 'none'), item('AI-enabled products', 'none'));
     expect(cited.closest).toEqual([]);
-    expect(cited.notMentioned).toEqual(['product strategy', 'technical execution', 'AI-enabled products']);
+    expect(cited.notMentioned).toEqual(['technical execution', 'AI-enabled products']);
+  });
+  it('gives way to work that shows it: product strategy cites this website, not the headline', () => {
+    const [found] = cite(item('product strategy', 'none')).cited.closest;
+    expect(found.quotes.length).toBeGreaterThan(0);
+    for (const q of found.quotes) expect(q.id).toMatch(/^portfolio-site-strategy/);
   });
   it('is never a direct match for a role, but still answers what he is looking for', () => {
-    const wants = item('product strategy', 'direct', [['headline', phrase]]);
-    expect(cite(wants).cited).toMatchObject({ direct: [], closest: [], notMentioned: ['product strategy'] });
+    const wants = item('technical execution', 'direct', [['headline', phrase]]);
+    expect(cite(wants).cited).toMatchObject({ direct: [], closest: [], notMentioned: ['technical execution'] });
     expect(straight('', 'What role does he want?', { ...wants, ask: 'the role he wants' }).cited.direct[0].quotes[0].id).toBe('headline');
   });
 });

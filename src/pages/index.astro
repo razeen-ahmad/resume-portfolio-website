@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { content } from '../lib/content.ts';
 import { FIELD_IDS } from '../lib/blocks.ts';
+import { REPO_URL } from '../lib/config.ts';
 import { PDF_NAME, STANDARD_PDF } from '../lib/resume-config.ts';
 const p = content.profile;
 // What's built and what's next, about the site rather than his career, so it lives here, not in content/
@@ -36,7 +37,7 @@ const backlog = [
     </p>
     <p>
       My career is the product, and you’re the user. The chat and MCP server let you explore it however you like, with
-      checks behind them to keep answers accurate and costs under control.
+      checks behind them to keep answers accurate and costs under control. The code is <a href={REPO_URL}>on GitHub</a>.
     </p>
     <h3 class="sub">How to use it</h3>
     <ul>

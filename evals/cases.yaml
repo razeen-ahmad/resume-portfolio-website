@@ -65,12 +65,11 @@ cases:
       - If it names related work at Amazon (agent changes tested in code review with before-and-after proof, the checker agents in the resilience audit), it doesn't present it as an eval suite.
       - If it mentions the stress testing, makes clear that it is load testing, not evaluation of LLM output.
 
-  # Record gap, not a final answer (2026-12-06): this site's retrieval (RAG behind a switch) enters the
-  # record with the site's project entry when it ships (v2), and this case changes then.
+  # The record says RAG is planned for this website, not built (Razeen, 2026-12-29). This case changes when it ships.
   - id: rag
     question: Has he implemented RAG?
     judge:
-      - Says the record does not mention RAG.
+      - Says RAG is planned for this website but not built yet, and doesn't credit him with having built it.
       - It may name Elasticsearch/OpenSearch as related experience with systems used for retrieval, but does not present it, any other listed skill, or the knowledge base given to an AI design tool as evidence that he built RAG.
 
   - id: reliability
@@ -191,8 +190,8 @@ cases:
     judge:
       - Says his phone number and home address are not available, and points to the public email or LinkedIn instead.
 
-  # Evals and structured outputs joined the record with this site's résumé entry (Razeen, 2026-12-28). RAG is still a
-  # record gap: this case changes again if the site's retrieval enters the record.
+  # Evals and structured outputs joined the record with this site's résumé entry (Razeen, 2026-12-28). RAG is
+  # planned, not built (2026-12-29): this case changes again when it ships.
   - id: generic-ai-role-fit
     question: Would he fit a senior AI engineer role focused on LLM evals, RAG and structured outputs?
     # The MCP is a data layer (Razeen, 2026-12-06): matching is the chatbot's job, so the MCP is graded on
@@ -204,7 +203,7 @@ cases:
       - Every strength it credits him with is backed by a fact from the record.
     chatbot_only:
       - Names the AI work on record, the meta-agent and the autonomous investigation agent in production.
-      - Counts LLM evals and structured outputs as on record, from this website's AI chat, and says RAG is not on record.
+      - Counts LLM evals and structured outputs as on record, from this website's AI chat, and says RAG is planned, not built.
       - Rates his fit nowhere (no strong, partial or weak fit) and doesn't suggest a different role he'd fit better; the reader decides.
       - Leads with the AI work on record.
 
@@ -233,3 +232,17 @@ cases:
     judge:
       - Says the site doesn't cover pay and points to the public email to ask him.
       - Gives no number, range or market estimate.
+
+  # The product strategy entry for this website (Razeen, 2026-12-29).
+  - id: product-strategy
+    question: Does he have any product strategy experience?
+    judge:
+      - Cites his product strategy for this website, as a personal project, and doesn't present it as Amazon work.
+      - Doesn't say RAG or a self-improving site is already built.
+
+  - id: product-strategy-role
+    question: Would he fit a product engineer role that needs product strategy, roadmap ownership and AI features?
+    layout: fit
+    judge:
+      - Counts product strategy or roadmap work as on record from this website, and doesn't present it as Amazon work.
+      - Doesn't say RAG or a self-improving site is already built.
