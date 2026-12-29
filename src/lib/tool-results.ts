@@ -116,7 +116,7 @@ export function toolResult(c: Content, name: ToolName, input: Record<string, unk
       };
     case 'get_contact':
       const p = withIds(c.profile);
-      return { data: { ...p.contact, headline: p.headline, looking_for: p.looking_for, open_to: p.open_to } };
+      return { data: { ...p.contact, looking_for: p.looking_for, open_to: p.open_to } };
   }
 }
 
