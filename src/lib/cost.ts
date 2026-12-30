@@ -9,7 +9,6 @@ export interface Usage {
   cache_read_input_tokens?: number | null;
 }
 
-export const LONG_PROMPT_TOKENS = 100_000;
 
 /** TypeSafe's Jev: input tokens only; output is free. */
 export const JEV_INPUT_PER_MTOK = 0.042;
@@ -25,11 +24,12 @@ export function costUsd(model: string, u: Usage): number | null {
   return (u.input_tokens * p.input + u.output_tokens * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + cacheWrite) / 1e6;
 }
 
-/** Cost of one call, at the long-prompt rates when its prompt is over 100,000 tokens. */
+/** Cost of one call, at the model's long-prompt rates when its prompt is long enough for them. */
 export function callCostUsd(model: string, u: Usage): number | null {
-  const base = costUsd(model, u);
+  const long = PRICES[model]?.longPrompt;
   const prompt = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-  return base === null ? null : base * (prompt > LONG_PROMPT_TOKENS ? (PRICES[model].longPrompt ?? 1) : 1);
+  if (!long || prompt <= long.over) return costUsd(model, u);
+  return costUsd(model, { ...u, output_tokens: 0 })! * long.input + costUsd(model, { input_tokens: 0, output_tokens: u.output_tokens })! * long.output;
 }
 
 export function addUsage(a: Usage, b: Usage): Usage {

@@ -5,15 +5,16 @@
 // To add a provider: fill in a Provider, add it to PROVIDERS, and save its key as a secret (wrangler.jsonc). The rest of
 // the site never sees a provider's own format.
 import Anthropic from '@anthropic-ai/sdk';
+import { readEvents } from './chat-stream.ts';
 import type { Usage } from './cost.ts';
 
-/** USD per million tokens, at list price. `longPrompt` multiplies them for a prompt over LONG_PROMPT_TOKENS (cost.ts). */
+/** USD per million tokens, at list price. `longPrompt`: for a call whose prompt is over that many tokens, what its rates are multiplied by. */
 export interface Price {
   input: number;
   output: number;
   cacheRead: number;
   cacheWrite: number;
-  longPrompt?: number;
+  longPrompt?: { over: number; input: number; output: number };
 }
 
 export interface Provider {
@@ -126,6 +127,94 @@ export const anthropicClient = (sdk: AnthropicMessages): ModelClient => ({
   },
 });
 
+// OpenAI, over its Responses API (docs read 2026-12-30: developers.openai.com/api/docs). One request, so no SDK.
+export const OPENAI_URL = 'https://api.openai.com/v1/responses';
+
+/** The parts of a finished response used here. */
+interface OpenAIResponse {
+  status: string;
+  incomplete_details?: { reason?: string } | null;
+  output: { type: string; call_id?: string; name?: string; arguments?: string; content?: { type: string; text?: string }[] }[];
+  usage: { input_tokens: number; output_tokens: number; input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } };
+}
+
+/** Holds no message from OpenAI, which could echo the question into the logs. */
+export class OpenAIError extends Error {
+  readonly status?: number;
+  constructor(status?: number) {
+    super('OpenAI call failed');
+    this.status = status;
+  }
+}
+
+const openaiItems = (t: Turn): unknown[] => {
+  if (t.role === 'tools') {
+    // It has no field for a failed call: the text says what went wrong.
+    const outputs = t.outputs.map((o) => ({ type: 'function_call_output', call_id: o.id, output: o.text }));
+    return t.note ? [...outputs, { role: 'developer', content: t.note }] : outputs;
+  }
+  return 'raw' in t ? (t.raw as unknown[]) : [{ role: t.role, content: t.text }];
+};
+
+const parsed = (json: string | undefined): unknown => {
+  try {
+    return JSON.parse(json ?? '');
+  } catch {
+    return undefined; // the caller tells the model its input was invalid
+  }
+};
+
+export const openaiClient = (apiKey: string, fetchFn: typeof fetch = (input, init) => fetch(input, init), startMs = 45_000): ModelClient => ({
+  async call(c) {
+    // Like Anthropic's: the time limit is the wait for a reply to start.
+    const slow = new AbortController();
+    const timer = setTimeout(() => slow.abort(), startMs);
+    let res: Response;
+    try {
+      res = await fetchFn(OPENAI_URL, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+        signal: c.signal ? AbortSignal.any([c.signal, slow.signal]) : slow.signal,
+        body: JSON.stringify({
+          model: c.model,
+          // A first developer message, not `instructions`: newer models put those last, where they are never cached.
+          input: [{ role: 'developer', content: c.system }, ...c.turns.flatMap(openaiItems)],
+          ...(c.tools ? { tools: c.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.input, strict: true })) } : {}),
+          ...(c.noMoreTools ? { tool_choice: 'none' } : {}),
+          text: { format: { type: 'json_schema', name: 'answer', schema: c.format, strict: true } },
+          reasoning: { effort: c.effort },
+          max_output_tokens: c.maxTokens,
+          // OpenAI keeps no copy to continue from; its reasoning comes back encrypted, in `raw`. Caching needs no asking.
+          store: false,
+          stream: true,
+        }),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok || !res.body) throw new OpenAIError(res.status);
+    let done: OpenAIResponse | undefined;
+    await readEvents(res.body, (e) => {
+      const { type, response } = e as { type?: string; response?: OpenAIResponse };
+      if (type === 'response.completed' || type === 'response.incomplete') done = response;
+    });
+    if (!done) throw new OpenAIError(); // it failed, or the stream broke off
+    const said = done.output.flatMap((o) => (o.type === 'message' ? (o.content ?? []) : []));
+    const toolCalls = done.output.flatMap((o) => (o.type === 'function_call' ? [{ id: o.call_id!, name: o.name!, input: parsed(o.arguments) }] : []));
+    const refused = said.some((p) => p.type === 'refusal') || done.incomplete_details?.reason === 'content_filter';
+    const read = done.usage.input_tokens_details?.cached_tokens ?? 0;
+    const written = done.usage.input_tokens_details?.cache_write_tokens ?? 0;
+    return {
+      stopped: refused ? 'refused' : done.status === 'incomplete' ? 'cut' : toolCalls.length ? 'tools' : 'answer',
+      text: said.flatMap((p) => (p.type === 'output_text' ? [p.text ?? ''] : [])).join(''),
+      toolCalls,
+      // Its input_tokens counts both kinds of cached token too.
+      usage: { input_tokens: done.usage.input_tokens - read - written, cache_read_input_tokens: read, cache_creation_input_tokens: written, output_tokens: done.usage.output_tokens },
+      raw: done.output,
+    };
+  },
+});
+
 export const PROVIDERS = {
   anthropic: {
     key: 'ANTHROPIC_API_KEY',
@@ -135,7 +224,7 @@ export const PROVIDERS = {
     models: {
       'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
       'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-      'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: 5 },
+      'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 100_000, input: 5, output: 5 } },
     },
     privacy: {
       company: 'Anthropic',
@@ -146,6 +235,23 @@ export const PROVIDERS = {
     // Calls stream, so the timeout is the wait for a reply to start, not its writing: an answer within the output cap
     // isn't cut off for taking long.
     connect: (apiKey) => anthropicClient(new Anthropic({ apiKey, maxRetries: 0, timeout: 45_000 })),
+  },
+  openai: {
+    key: 'OPENAI_API_KEY',
+    // Standard list prices (checked 2026-12-30). Cache writes are the default 30-minute rate, charged without asking.
+    models: {
+      'gpt-6.3-astra': { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10, longPrompt: { over: 272_000, input: 2, output: 1.5 } },
+      'gpt-6.2-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, longPrompt: { over: 272_000, input: 2, output: 1.5 } },
+      'gpt-6.1-terra': { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25, longPrompt: { over: 272_000, input: 2, output: 1.5 } },
+      'gpt-6-luna': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 272_000, input: 2, output: 1.5 } },
+    },
+    privacy: {
+      company: 'OpenAI',
+      model: 'GPT',
+      terms: 'https://openai.com/policies/services-agreement/',
+      retention: 'https://developers.openai.com/api/docs/guides/your-data',
+    },
+    connect: (apiKey) => openaiClient(apiKey),
   },
 } as const satisfies Record<string, Provider>;
 
