@@ -38,7 +38,7 @@ See PLAN.md for the thesis, phases and open items.
 - Modules take their inputs as arguments (such as the content), so they compose and can be tested alone.
 - Create a module when its code exists, not ahead of it (scripted answers and the question log come in v2).
 - `evals/`: the eval. `cases.yaml` is Razeen's (job-fit cases live in `.private/evals/`); never change a case or
-  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `as-chat` (asks as the site's chat on the subscription, for `--chat` and the local preview), `local-mcp` (serves it this checkout's tools: `--chat` needs no preview running), `judge`,
+  the judge's rules without his approval. Modules: `cases`, `checks`, `answer` (API), `claude-code` (subscription), `codex` (the ChatGPT subscription, for OpenAI's models), `as-chat` (asks as the site's chat on the model's subscription, for `--chat` and the local preview), `local-mcp` (serves it this checkout's tools: `--chat` needs no preview running), `judge`,
   `report`, run by `run.ts` (prices in `src/lib/cost.ts`), and `compare` (which of two runs' answers is better), run by `run-compare.ts`. Results stay local in `evals/results/`.
 
 ## Commands (Node 22: `nvm use`)

@@ -55,6 +55,8 @@ export interface RunMeta {
   target?: string;
   /** The Claude Code version, on the subscription. */
   claudeCode?: string;
+  /** The Codex version that answered, for an OpenAI model on the ChatGPT subscription. */
+  codex?: string;
   /** Set when the answers came from the site's own chat at this URL (as-site.ts), on the API. */
   site?: string;
 }
@@ -158,7 +160,7 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
   const lines = [
     `# Eval run ${meta.run}`,
     '',
-    `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}${meta.claudeCode ? ` (Claude Code ${meta.claudeCode})` : ''}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
+    `Answer model ${meta.model} (effort ${meta.effort}), judge ${meta.judgeModel}, via ${meta.backend}${meta.claudeCode ? ` (Claude Code ${meta.claudeCode}${meta.codex ? `, answers by Codex ${meta.codex}` : ''})` : ''}, ${meta.reps} reps, commit ${meta.commit}, content ${meta.contentHash}, MCP ${meta.mcpUrl}${meta.nullAnswer ? ', **null answers (harness test)**' : ''}.`,
     ...(meta.target === 'chat'
       ? ['', `**Asked as the site's chat**: its instructions and answer format, checked by its own code; \`chatbot_only\` rules graded too. Quotes dropped by the checks: ${sum(rows.map((r) => r.chat?.dropped ?? 0))} of ${sum(rows.map((r) => r.chat?.quoted ?? 0))}. Layouts: ${tally(rows.map((r) => r.chat?.layout))}. Leads: ${tally(rows.map((r) => r.chat?.lead))}. Follow-ups: ${sum(rows.map((r) => r.chat?.followUps?.written ?? 0))} written, ${sum(rows.map((r) => r.chat?.followUps?.shown.length ?? 0))} shown after code's and Jev's checks.`,
         site

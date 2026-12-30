@@ -1,3 +1,4 @@
+import { answerFromCodex } from '../evals/codex.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
@@ -247,5 +248,23 @@ describe('Claude Code on the subscription', () => {
       if (saved === undefined) delete process.env.ANTHROPIC_API_KEY;
       else process.env.ANTHROPIC_API_KEY = saved;
     }
+  });
+});
+
+describe('answers by Codex', () => {
+  const call = (type: string, tool: string, extra = {}) => ({ type, item: { type: 'mcp_tool_call', server: 'razeenahmad', tool, arguments: {}, error: null, ...extra } });
+  const done = { type: 'turn.completed', usage: { input_tokens: 1000, cached_input_tokens: 600, cache_write_input_tokens: 100, output_tokens: 50 } };
+  const said = { type: 'item.completed', item: { type: 'agent_message', text: '{"on_topic":true}' } };
+  it('reads the lookups in rounds, the answer, and each token once', () => {
+    const both = [call('item.started', 'get_resume'), call('item.started', 'get_contact'), call('item.completed', 'get_resume'), call('item.completed', 'get_contact')];
+    const a = answerFromCodex([...both, call('item.started', 'get_project'), call('item.completed', 'get_project', { status: 'failed' }), said, done], 'gpt-6.2-sol', 5);
+    expect(a.toolCalls.map((t) => [t.name, t.round, t.isError])).toEqual([['get_resume', 0, false], ['get_contact', 0, false], ['get_project', 1, true]]);
+    expect(a.structured).toEqual({ on_topic: true });
+    expect(a.usage).toEqual({ input_tokens: 300, cache_read_input_tokens: 600, cache_creation_input_tokens: 100, output_tokens: 50 });
+  });
+  it('stops a run at the plan limit, and says when Codex failed', () => {
+    const failed = (message: string) => () => answerFromCodex([{ type: 'turn.failed', error: { message } }], 'gpt-6.2-sol', 5);
+    expect(failed("You've hit your usage limit.")).toThrow(UsageLimitError);
+    expect(failed('stream disconnected')).toThrow('codex failed: stream disconnected');
   });
 });

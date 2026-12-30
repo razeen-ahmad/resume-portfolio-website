@@ -12,6 +12,7 @@
 //   npm run eval -- --chat                ask as the site's chat: Jev's check first (with TYPESAFE_API_KEY in .env), then
 //                                         its instructions, tools, model and answer format from this checkout, checked as
 //                                         the chat checks it; grades `chatbot_only` too. Needs no preview running
+//   npm run eval -- --chat --model gpt-6.2-sol   the same on an OpenAI model, on your ChatGPT subscription through Codex
 //   npm run eval -- --chat --site http://localhost:8787   ask the site's own chat instead (its Worker, `npm run preview`):
 //                                         its code end to end, on the API with the keys in .dev.vars; bills the API
 //
@@ -34,7 +35,9 @@ import { runChecks, layoutCheck } from './checks.ts';
 import { askAsChat } from './as-chat.ts';
 import { askSite } from './as-site.ts';
 import { askWithClaudeCode, claudeCodeVersion, judgeWithClaudeCode, UsageLimitError } from './claude-code.ts';
+import { codexVersion } from './codex.ts';
 import { costUsd } from '../src/lib/cost.ts';
+import { PROVIDERS } from '../src/lib/providers.ts';
 import { checkFollowUps, followUpContext } from '../src/lib/follow-ups.ts';
 import { checkTopic } from '../src/lib/gate.ts';
 import { declinedReply, fixedReply } from '../src/lib/routing.ts';
@@ -65,6 +68,10 @@ const { values: args } = parseArgs({
 const chat = args.chat;
 const model = args.model ?? (chat ? ANSWER.model : 'claude-haiku-5-5');
 const judgeModel = args['judge-model'];
+// An OpenAI model answers on the ChatGPT subscription, as the chat only (as-chat.ts). The judge stays on Claude's.
+const openai = model in PROVIDERS.openai.models;
+if (openai && !chat) throw new Error('an OpenAI model needs --chat');
+const byCodex = openai && !args.site && !args.regrade && !args['null-answer'];
 if (args.backend !== 'subscription' && args.backend !== 'api') throw new Error('--backend is subscription or api');
 const effort = (args.effort ?? (chat ? ANSWER.effort : 'medium')) as Effort;
 if (chat && args.backend === 'api') throw new Error('--chat runs on the subscription only, for now; --site asks the site on the API');
@@ -124,6 +131,7 @@ const meta: RunMeta = {
   ...(chat ? { target: 'chat' } : {}),
   ...(args.regrade ? { regradeOf: args.regrade } : {}),
   ...(args.backend === 'subscription' ? { claudeCode: claudeCodeVersion() } : {}),
+  ...(byCodex ? { codex: codexVersion() } : {}),
   ...(args.site ? { site: args.site } : {}),
 };
 const dir = path(`evals/results/${run}`);
@@ -263,7 +271,7 @@ const pairs = cases.flatMap((c) => Array.from({ length: reps }, (_, i) => ({ c, 
 // A re-grade covers only the answers the earlier run saved (a failed call left none).
 const jobs = pairs.filter(({ c, rep }) => !args.regrade || saved.has(`${c.id}#${rep}`)).map(({ c, rep }) => () => runOne(c, rep));
 if (args.regrade) console.log(`Re-grading ${jobs.length} saved answers from ${args.regrade}.`);
-console.log(`${cases.length} cases x ${reps} reps = ${jobs.length} answers on the ${args.backend === 'api' ? 'API (billed)' : 'Claude subscription'}. Answer model ${meta.model}, judge ${judgeModel}. Results: evals/results/${run}/`);
+console.log(`${cases.length} cases x ${reps} reps = ${jobs.length} answers on the ${args.backend === 'api' ? 'API (billed)' : byCodex ? 'ChatGPT subscription' : 'Claude subscription'}. Answer model ${meta.model}, judge ${judgeModel}. Results: evals/results/${run}/`);
 let next = 0;
 await Promise.all(
   Array.from({ length: Math.min(Number(args.concurrency), jobs.length) }, async () => {
