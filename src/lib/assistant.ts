@@ -8,7 +8,7 @@ import { ANSWER, FOLLOW_UPS, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
 import { answerSchema, finishAnswer, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
 import { callCostUsd, type Usage } from './cost.ts';
-import type { ModelClient, ModelReply, ToolCall, ToolOutput, ToolSpec, Turn } from './providers.ts';
+import { providerOf, type ModelClient, type ModelReply, type ToolCall, type ToolOutput, type ToolSpec, type Turn } from './providers.ts';
 import type { Content } from './schema.ts';
 import { toolInputSchema, toolResult, toolText } from './tool-results.ts';
 import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
@@ -35,7 +35,11 @@ export const OVERHEAD_TOKENS = 4000;
 // the model's only free text beyond the notes, and is checked by code too. A question about his best work gets his
 // work labeled by the kind of role it suits, and code asks what role they hire for (Razeen, 2026-12-08).
 // 2026-12-10 (Razeen): the lead leaves what the site doesn't cover to code's closing line, which it had repeated.
-export const chatInstructions = (name: string) =>
+/** The same for every model, then whatever its provider adds (providers.ts). */
+export const chatInstructions = (name: string, model: string = ANSWER.model) =>
+  [sharedInstructions(name), providerOf(model).instructions].filter(Boolean).join('\n\n');
+
+const sharedInstructions = (name: string) =>
   [
     serverInstructions(name),
     '',

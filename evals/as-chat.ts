@@ -27,7 +27,7 @@ export async function askAsChat(c: Content, question: string, history: ChatMessa
   // Each provider's models run on its own subscription: Claude Code for Anthropic's, Codex for OpenAI's.
   const ask = providerOf(o.model) === PROVIDERS.openai ? askWithCodex : askWithClaudeCode;
   const answer = await ask(chatPrompt(question, history), { ...o, mcpUrl: mcp.url }, {
-    system: chatInstructions(c.profile.name),
+    system: chatInstructions(c.profile.name, o.model),
     schema: answerFormat(c, now),
     maxTokens: ANSWER.maxTokens,
     onTool,

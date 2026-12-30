@@ -1,6 +1,6 @@
 // The one file a provider lives in: what a switch needs, and what it must not break.
 import { describe, expect, it } from 'vitest';
-import { answerQuestion, chatTools } from '../src/lib/assistant.ts';
+import { answerQuestion, chatInstructions, chatTools } from '../src/lib/assistant.ts';
 import { ANSWER } from '../src/lib/chat-config.ts';
 import { eventBytes } from '../src/lib/chat-stream.ts';
 import { content } from '../src/lib/content.ts';
@@ -109,5 +109,13 @@ describe('OpenAI', () => {
     walk(text.format.schema, 0);
     for (const t of tools) walk(t.parameters, 0);
     expect(values).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe("a provider's own instructions", () => {
+  it("follow the shared ones for its models only: Claude's are the shared ones alone", () => {
+    const claude = chatInstructions('Razeen', 'claude-sonnet-5-5');
+    const gpt = chatInstructions('Razeen', 'gpt-6.2-sol');
+    expect(gpt).toBe(`${claude}\n\n${PROVIDERS.openai.instructions}`);
   });
 });

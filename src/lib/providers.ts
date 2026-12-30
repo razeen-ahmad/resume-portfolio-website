@@ -18,6 +18,8 @@ export interface Price {
 }
 
 export interface Provider {
+  /** Added after the chat's own instructions, for what this provider's models read differently. Leave it out unless an eval shows the need. */
+  instructions?: string;
   /** The Worker secret that holds its API key. */
   key: string;
   /** Its models the site may use, with their prices. A model with no price can't be used: the cap depends on it. */
@@ -251,6 +253,19 @@ export const PROVIDERS = {
       terms: 'https://openai.com/policies/services-agreement/',
       retention: 'https://developers.openai.com/api/docs/guides/your-data',
     },
+    // GPT-6.2 Sol takes "an item for each" at its word: about 53 items a posting, where Claude groups them into about 19
+    // (20 postings, 2026-12-30). Not for Claude: the same rule made its answers slightly worse.
+    instructions: [
+      'For a pasted posting, these rules replace the ones above on what makes an item and how long a quote is:',
+      '- Look up everything the posting asks for, as above. Then group it into about 20 items for a full posting, fewer for ' +
+        'a short one. Asks that the same work answers are one item (designing, building, testing and deploying services), ' +
+        'and so is an ask the posting repeats in other words. Keep asks apart when his record answers them differently: ' +
+        'when he has done one and the site only shows related work for the other, they are two items, so a gap never ' +
+        'hides inside a match. Several smaller asks with the same gap are one item that names them.',
+      '- The quote itself must show what was asked. If a reader would have to infer it, the item is closest.',
+      '- Quote only the part that shows it, usually 8 to 20 words, still copied word for word. Keep the words that say who ' +
+        'did it (such as "co-built" or "the team") and its result.',
+    ].join('\n'),
     connect: (apiKey) => openaiClient(apiKey),
   },
 } as const satisfies Record<string, Provider>;
