@@ -1,11 +1,12 @@
 // The answer step: Claude with the MCP's tools, run in-process, within the caps.
 import { describe, it, expect } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import { answerFormat, answerMaxUsd, answerQuestion, callMaxUsd, chatInstructions, chatTools, TOOL_OUTPUT_MAX_BYTES, type MessagesClient } from '../src/lib/assistant.ts';
+import { answerFormat, answerMaxUsd, answerQuestion, callMaxUsd, chatInstructions, chatTools, TOOL_OUTPUT_MAX_BYTES } from '../src/lib/assistant.ts';
 import { citable } from '../src/lib/blocks.ts';
 import { ANSWER, notChecked, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 import { callCostUsd } from '../src/lib/cost.ts';
+import { anthropicClient, type AnthropicMessages } from '../src/lib/providers.ts';
 import { toolResult, toolText } from '../src/lib/tool-results.ts';
 import { serverInstructions, TOOLS } from '../src/lib/tools.ts';
 
@@ -23,7 +24,7 @@ const tools = (...calls: [string, Record<string, unknown>][]) =>
 /** A fake client that replies from a script, and records what it was sent. */
 function fake(...replies: (Anthropic.Message | Error)[]) {
   const sent: Anthropic.MessageStreamParams[] = [];
-  const client: MessagesClient = {
+  const sdk: AnthropicMessages = {
     messages: {
       stream: (p) => {
         sent.push(structuredClone(p));
@@ -33,7 +34,7 @@ function fake(...replies: (Anthropic.Message | Error)[]) {
       },
     },
   };
-  return { client, sent };
+  return { client: anthropicClient(sdk), sent };
 }
 
 const lastResults = (p: Anthropic.MessageStreamParams) => p.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
@@ -43,7 +44,7 @@ describe('answer step', () => {
     const { client, sent } = fake(answer());
     await answerQuestion(client, content, 'Has Razeen used Python?', [], NOW);
     const p = sent[0];
-    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'high', format: answerFormat(content, NOW) } });
+    expect(p).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: ANSWER.maxTokens, cache_control: { type: 'ephemeral' }, output_config: { effort: 'high', format: { type: 'json_schema', schema: answerFormat(content, NOW) } } });
     expect(p.system).toBe(chatInstructions(content.profile.name));
     expect(p.system as string).toContain(serverInstructions(content.profile.name));
     expect(p.system as string).toContain('no rating of his fit');
@@ -54,7 +55,7 @@ describe('answer step', () => {
   });
 
   it('gives tools JSON schemas from the MCP input shapes', () => {
-    const byName = Object.fromEntries(chatTools().map((t) => [t.name, t.input_schema]));
+    const byName = Object.fromEntries(chatTools().map((t) => [t.name, t.input]));
     expect(byName.get_project).toMatchObject({ type: 'object', required: ['id'], properties: { id: { type: 'string' } } });
     expect(byName.find_experience).toMatchObject({ required: ['query'], properties: { query: { minLength: 2 } } });
     expect(byName.get_profile).toMatchObject({ type: 'object', properties: {} });
@@ -168,7 +169,7 @@ describe('answer step', () => {
     const fewer = structuredClone(content);
     for (const ch of fewer.timeline.chapters) for (const r of ch.roles) r.projects = [];
     expect(answerMaxUsd(content, 'q', [], NOW)).toBeGreaterThan(answerMaxUsd(fewer, 'q', [], NOW));
-    expect(answerFormat(content, NOW).schema).toMatchObject({ type: 'object' });
+    expect(answerFormat(content, NOW)).toMatchObject({ type: 'object' });
     expect(citable(content, NOW).length).toBeGreaterThan(44);
   });
 

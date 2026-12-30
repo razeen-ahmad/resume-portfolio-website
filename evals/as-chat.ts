@@ -24,7 +24,7 @@ export async function askAsChat(c: Content, question: string, history: ChatMessa
   const mcp = await serveMcp(c, now);
   const answer = await askWithClaudeCode(chatPrompt(question, history), { ...o, mcpUrl: mcp.url }, {
     system: chatInstructions(c.profile.name),
-    schema: answerFormat(c, now).schema,
+    schema: answerFormat(c, now),
     maxTokens: ANSWER.maxTokens,
     onTool,
     signal,

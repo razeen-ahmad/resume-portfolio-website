@@ -1,6 +1,7 @@
 // The site chat's fixed settings and wording, in one place. The Worker, the /ask page and the tests
 // all read them from here.
 import { REPO_URL } from './config.ts';
+import type { ModelName } from './providers.ts';
 
 export const EMAIL = 'hello@razeenahmad.com';
 
@@ -135,6 +136,9 @@ export const pasteCut = (cut: number) =>
   `Only the first ${LIMIT_CHARS} characters fit. The last ${cut.toLocaleString('en-US')} of your paste won't be checked. Trim parts like benefits or legal text to fit.`;
 export const CUT_ANSWER_NOTE = `This covers the first ${LIMIT_CHARS} characters of what you pasted.`;
 
+/** The model behind the chat and the résumé match: any one listed in providers.ts, which holds all else a switch needs. */
+export const MODEL: ModelName = 'claude-sonnet-5-5';
+
 /**
  * The answering model and its caps. Each call's output, the tool rounds and the tools per round are all bounded.
  * Sonnet since 2026-12-07 (Razeen's call): on the same 9 eval cases it passed 23/27 against Haiku's 6/27.
@@ -146,7 +150,7 @@ export const CUT_ANSWER_NOTE = `This covers the first ${LIMIT_CHARS} characters 
  * the record covers (2 of 21 passed the eval); high made about 10 (8 of 21), for about twice the time and cost on a
  * posting (30 s, $0.13) and about 1 s and 1 cent more on other questions, which scored the same.
  */
-export const ANSWER = { model: 'claude-sonnet-5-5', maxTokens: 16000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'high' } as const;
+export const ANSWER = { model: MODEL, maxTokens: 16000, maxToolRounds: 5, maxToolsPerRound: 5, effort: 'high' } as const;
 
 /** Where the /ask page sends questions. A GET there returns whether the chat is on and the Turnstile site key. */
 export const CHAT_PATH = '/api/chat';

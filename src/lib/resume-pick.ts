@@ -1,11 +1,13 @@
 // Matches a pasted job posting to one of the ready-made résumé versions (content/resumes.yaml). Claude returns only a
 // version's id, or "none", held to that list by the API: it writes nothing a visitor sees, and nothing on a résumé.
-import { errorName, type MessagesClient } from './assistant.ts';
+import { errorName } from './assistant.ts';
+import { MODEL } from './chat-config.ts';
 import { callCostUsd, type Usage } from './cost.ts';
+import type { ModelClient } from './providers.ts';
 import type { ResumeVersion } from './schema.ts';
 
 /** `maxTokens` includes thinking. Low effort: it's a choice between a few names. */
-export const PICK = { model: 'claude-sonnet-5-5', maxTokens: 4000, effort: 'low' } as const;
+export const PICK = { model: MODEL, maxTokens: 4000, effort: 'low' } as const;
 export const NONE = 'none';
 
 export const PICK_INSTRUCTIONS =
@@ -36,7 +38,7 @@ export function pickedVersion(versions: ResumeVersion[], reply: unknown): Resume
 
 function priced(u: Usage): number {
   const usd = callCostUsd(PICK.model, u);
-  if (usd === null) throw new Error(`no price for ${PICK.model} in src/lib/cost.ts`);
+  if (usd === null) throw new Error(`no price for ${PICK.model} in src/lib/providers.ts`);
   return usd;
 }
 
@@ -58,22 +60,20 @@ export interface PickResult {
   error?: string;
 }
 
-export async function pickVersion(client: MessagesClient, versions: ResumeVersion[], posting: string): Promise<PickResult> {
+export async function pickVersion(client: ModelClient, versions: ResumeVersion[], posting: string): Promise<PickResult> {
   let costUsd = pickMaxUsd(versions, posting);
   try {
-    const res = await client.messages
-      .stream({
-        model: PICK.model,
-        max_tokens: PICK.maxTokens,
-        system: PICK_INSTRUCTIONS,
-        messages: [{ role: 'user', content: pickPrompt(versions, posting) }],
-        output_config: { effort: PICK.effort, format: { type: 'json_schema', schema: pickSchema(versions) } },
-      })
-      .finalMessage();
+    const res = await client.call({
+      model: PICK.model,
+      system: PICK_INSTRUCTIONS,
+      turns: [{ role: 'user', text: pickPrompt(versions, posting) }],
+      format: pickSchema(versions),
+      maxTokens: PICK.maxTokens,
+      effort: PICK.effort,
+    });
     costUsd = priced(res.usage);
-    if (res.stop_reason !== 'end_turn') return { costUsd, error: `stopped: ${res.stop_reason}` };
-    const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-    return { version: pickedVersion(versions, JSON.parse(text)), costUsd };
+    if (res.stopped !== 'answer') return { costUsd, error: `stopped: ${res.stopped}` };
+    return { version: pickedVersion(versions, JSON.parse(res.text)), costUsd };
   } catch (e) {
     return { costUsd, error: errorName(e) };
   }

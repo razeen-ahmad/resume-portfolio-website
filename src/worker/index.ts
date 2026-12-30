@@ -1,13 +1,13 @@
 // Cloudflare Worker: /mcp goes to the MCP server, /api/chat to the site's chat, /api/resume to the résumé match;
 // everything else is the static site.
-import Anthropic from '@anthropic-ai/sdk';
 import type { AnswerResult, OnTool } from '../lib/assistant.ts';
-import { CHAT_PATH } from '../lib/chat-config.ts';
+import { ANSWER, CHAT_PATH } from '../lib/chat-config.ts';
 import type { ChatMessage } from '../lib/chat-request.ts';
 import { readEvents } from '../lib/chat-stream.ts';
 import { content } from '../lib/content.ts';
+import { connect, type ModelKeys } from '../lib/providers.ts';
 import { RESUME_PATH } from '../lib/resume-config.ts';
-import type { PickResult } from '../lib/resume-pick.ts';
+import { PICK, type PickResult } from '../lib/resume-pick.ts';
 import { ChatBudget } from './budget.ts';
 import { handleChat, type ChatEnv } from './chat.ts';
 import { handleMcp } from './mcp.ts';
@@ -15,10 +15,9 @@ import { handleResume } from './resume.ts';
 
 export { ChatBudget };
 
-interface Env extends ChatEnv {
+interface Env extends ChatEnv, ModelKeys {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CHAT_BUDGET?: DurableObjectNamespace<ChatBudget>;
-  ANTHROPIC_API_KEY?: string;
   /** Set only by `npm run preview:subscription`, never in wrangler.jsonc: see localAnswers. */
   CHAT_SUBSCRIPTION_URL?: string;
 }
@@ -56,16 +55,12 @@ export function localPicks(url: string | undefined) {
   };
 }
 
-// No retries: each call is counted against the budget exactly once. Calls stream, so the timeout is the wait for
-// a reply to start; the output cap bounds how long one takes to write.
-const claude = (env: Env) => (env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 45_000 }) : null);
-
 function resume(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> | Response {
   if (!env.CHAT_BUDGET) return Response.json({ error: 'The résumé match is not configured.' }, { status: 503 });
   return handleResume(request, env, {
     versions: content.resumes.versions,
     ledger: env.CHAT_BUDGET.getByName('total'), // the chat's ledger: one cap for all spend
-    claude: claude(env),
+    model: connect(PICK.model, env),
     pick: localPicks(env.CHAT_SUBSCRIPTION_URL),
     fetch: (input, init) => fetch(input, init),
     log: (entry) => console.log(JSON.stringify({ resume: entry })),
@@ -78,7 +73,7 @@ function chat(request: Request, env: Env, ctx?: ExecutionContext): Promise<Respo
   return handleChat(request, env, {
     content,
     ledger: env.CHAT_BUDGET.getByName('total'), // one ledger for all spend
-    claude: claude(env),
+    model: connect(ANSWER.model, env),
     answer: localAnswers(env.CHAT_SUBSCRIPTION_URL),
     fetch: (input, init) => fetch(input, init),
     now: new Date(),

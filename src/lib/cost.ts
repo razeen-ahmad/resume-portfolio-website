@@ -1,6 +1,7 @@
 // Dollar cost of a call from its recorded token usage, for the eval and the chatbot alike. Prices are USD per
-// million tokens: Anthropic list prices for prompts up to 100,000 tokens (checked 2026-12-07), and TypeSafe's
-// Jev (checked 2026-12-07). Cache writes use the 5-minute rate (1.25x input).
+// million tokens: each model's are with its provider (providers.ts), and TypeSafe's Jev's are here (checked 2026-12-07).
+import { PRICES } from './providers.ts';
+
 export interface Usage {
   input_tokens: number;
   output_tokens: number;
@@ -8,14 +9,6 @@ export interface Usage {
   cache_read_input_tokens?: number | null;
 }
 
-// `longPrompt`: every rate is multiplied by this factor when a prompt is over 100,000 tokens (Haiku 5.5's
-// published tiers). Opus 5.5 and Sonnet 5.5 have none: their whole context window is at these rates (checked
-// 2026-12-10), so the chat's worst-case bound holds at any prompt size.
-export const PRICES: Record<string, { input: number; output: number; cacheRead: number; longPrompt?: number }> = {
-  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 },
-  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
-  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, longPrompt: 5 },
-};
 export const LONG_PROMPT_TOKENS = 100_000;
 
 /** TypeSafe's Jev: input tokens only; output is free. */
@@ -28,7 +21,7 @@ export const JEV_INPUT_PER_MTOK = 0.042;
 export function costUsd(model: string, u: Usage): number | null {
   const p = PRICES[model];
   if (!p) return null;
-  const cacheWrite = (u.cache_creation_input_tokens ?? 0) * p.input * 1.25;
+  const cacheWrite = (u.cache_creation_input_tokens ?? 0) * p.cacheWrite;
   return (u.input_tokens * p.input + u.output_tokens * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + cacheWrite) / 1e6;
 }
 

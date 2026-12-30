@@ -2,7 +2,7 @@
 // request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check (which
 // kind of message it is), then Claude with the MCP's tools, whose reply streams each lookup before the answer.
 // The question itself is never stored or logged.
-import { answerMaxUsd, answerQuestion, type AnswerResult, type MessagesClient, type OnTool } from '../lib/assistant.ts';
+import { answerMaxUsd, answerQuestion, type AnswerResult, type OnTool } from '../lib/assistant.ts';
 import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
@@ -10,6 +10,7 @@ import { eventStream } from '../lib/chat-stream.ts';
 import { checkFollowUps, followUpContext, followUpsMaxUsd } from '../lib/follow-ups.ts';
 import { checkTopic, gateMaxUsd, type GateResult } from '../lib/gate.ts';
 import { declinedReply, fixedReply } from '../lib/routing.ts';
+import type { ModelClient } from '../lib/providers.ts';
 import type { Content } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
 import { stepPhrase } from '../lib/wait.ts';
@@ -35,9 +36,9 @@ export interface Ledger {
 export interface ChatDeps {
   content: Content;
   ledger: Ledger;
-  /** Null without an Anthropic key: the chat then answers with an error and spends nothing. */
-  claude: MessagesClient | null;
-  /** Local only (`npm run preview:subscription`): answers come from here instead of Claude on the API. */
+  /** Null without the model provider's key: the chat then answers with an error and spends nothing. */
+  model: ModelClient | null;
+  /** Local only (`npm run preview:subscription`): answers come from here instead of the model's API. */
   answer?: (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal) => Promise<AnswerResult>;
   fetch: typeof fetch;
   now: Date;
@@ -82,8 +83,8 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     log('error', { reason: 'bot check failed' });
     return reply('error', NOT_HUMAN_REPLY, 403);
   }
-  if (!deps.claude && !deps.answer) {
-    log('error', { reason: 'no Anthropic key' });
+  if (!deps.model && !deps.answer) {
+    log('error', { reason: 'no model key' });
     return reply('error', ERROR_REPLY, 503);
   }
 
@@ -136,7 +137,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     try {
       const a = deps.answer
         ? await deps.answer(question, history, onTool, left)
-        : await answerQuestion(deps.claude!, deps.content, question, history, deps.now, onTool, left);
+        : await answerQuestion(deps.model!, deps.content, question, history, deps.now, onTool, left);
       // Jev checks the follow-ups before the answer goes, so each shows with its match (Razeen, 2026-12-12).
       const follow = a.cited && !left.aborted ? await checkFollowUps(a.cited, context, env.TYPESAFE_API_KEY, deps.fetch) : undefined;
       const cited = follow?.cited ?? a.cited;

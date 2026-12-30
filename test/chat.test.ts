@@ -1,12 +1,11 @@
 // /api/chat end to end, with fakes for Turnstile, Jev, Claude and the ledger.
 import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import type { MessagesClient } from '../src/lib/assistant.ts';
+import { anthropicClient, PRICES, type ModelClient } from '../src/lib/providers.ts';
 import type { CitedAnswer } from '../src/lib/cited-answer.ts';
 import { memoryStore, reserve, settle, status } from '../src/lib/budget.ts';
 import { ANSWER, CONTACT_REPLY, ERROR_REPLY, GREETING_REPLY, NOT_HUMAN_REPLY, OFF_TOPIC_REPLY, PAUSED_REPLY, SITE_REPLY, STEPS, THANKS_REPLY } from '../src/lib/chat-config.ts';
 import { eventBytes, readEvents, STREAM_TYPE } from '../src/lib/chat-stream.ts';
-import { PRICES } from '../src/lib/cost.ts';
 import { content } from '../src/lib/content.ts';
 import { JEV_URL, type Scores } from '../src/lib/gate.ts';
 import { SITEVERIFY_URL } from '../src/lib/turnstile.ts';
@@ -54,9 +53,9 @@ function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?
     const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS], ...(o.followUps ? { follow_ups: o.followUps } : {}) });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
-  const claude: MessagesClient | null = o.claude === null ? null : { messages: { stream: (p) => ({ finalMessage: () => create(p) }) } };
+  const model: ModelClient | null = o.claude === null ? null : anthropicClient({ messages: { stream: (p) => ({ finalMessage: () => create(p) }) } });
   const logs: Record<string, unknown>[] = [];
-  const deps = { content, ledger, claude, fetch: fetch as unknown as typeof globalThis.fetch, now: NOW, log: (e: Record<string, unknown>) => logs.push(e) };
+  const deps = { content, ledger, model, fetch: fetch as unknown as typeof globalThis.fetch, now: NOW, log: (e: Record<string, unknown>) => logs.push(e) };
   return { store, ledger, fetch, create, logs, deps };
 }
 
@@ -246,17 +245,17 @@ describe('/api/chat', () => {
     const s = setup({ lookups: [['get_resume', {}]] });
     let calls = 0;
     // The first call looks something up; the second, the answer, is still being written when the visitor leaves.
-    const claude: MessagesClient = {
+    const model = anthropicClient({
       messages: {
         stream: (p, o) => ({
           finalMessage: () => (++calls === 1 ? s.create(p) : new Promise((_, reject) => o?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))),
         }),
       },
-    };
+    });
     const kept: Promise<unknown>[] = [];
     const visit = new AbortController(); // Cloudflare aborts the request's signal when the visitor disconnects
     const request = new Request(ask(), { signal: visit.signal });
-    const res = await handleChat(request, ENV, { ...s.deps, claude, waitUntil: (p) => kept.push(p) });
+    const res = await handleChat(request, ENV, { ...s.deps, model, waitUntil: (p) => kept.push(p) });
     const reader = res.body!.getReader();
     await reader.read(); // the lookup's phrase
     visit.abort(); // the page closes

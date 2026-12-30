@@ -1,7 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import { ANSWER } from '../lib/chat-config.ts';
 import { content } from '../lib/content.ts';
+import { providerOf } from '../lib/providers.ts';
+import { PICK } from '../lib/resume-pick.ts';
 const { name, contact } = content.profile;
+// Who gets a visitor's words follows the model in use (chat-config.ts), so a switch can't leave this page wrong.
+const chat = providerOf(ANSWER.model).privacy;
+const match = providerOf(PICK.model).privacy;
 ---
 <Base title="Privacy" description="What this site collects, and what it doesn't.">
   <h1>Privacy policy</h1>
@@ -49,11 +55,11 @@ const { name, contact } = content.profile;
       <a href="https://typesafe.ai/legal/mca">customer agreement</a>.
     </li>
     <li>
-      <strong>Anthropic.</strong> Unless Jev says it’s off-topic, a greeting, thanks or a question about this site, your question and up to two of your
-      earlier questions and answers go to Anthropic, whose Claude model writes the answer from my résumé and the rest
+      <strong>{chat.company}.</strong> Unless Jev says it’s off-topic, a greeting, thanks or a question about this site, your question and up to two of your
+      earlier questions and answers go to {chat.company}, whose {chat.model} model writes the answer from my résumé and the rest
       of this site. For how it handles them, see its
-      <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a> and
-      <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">how long it
+      <a href={chat.terms}>commercial terms</a> and
+      <a href={chat.retention}>how long it
       keeps data</a>.
     </li>
     <li>
@@ -77,8 +83,8 @@ const { name, contact } = content.profile;
   </p>
   <ul>
     <li>
-      <strong>Anthropic.</strong> The posting goes to Anthropic, whose Claude model picks the résumé of mine that fits it
-      best. Anthropic handles it under the same terms as the chat, above.
+      <strong>{match.company}.</strong> The posting goes to {match.company}, whose {match.model} model picks the résumé of mine that fits it
+      best. {match.company} handles it under the same terms as the chat, above.
     </li>
     <li>
       <strong>Cloudflare Turnstile.</strong> When you click into the box to paste a posting, Turnstile checks that you’re a person

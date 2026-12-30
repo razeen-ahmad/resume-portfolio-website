@@ -1,10 +1,10 @@
 // /api/resume: a pasted job posting, matched to the closest ready-made résumé version. In order, as for the chat: the
 // kill switch, the request's shape, Turnstile's bot check, a reservation against the total budget, then one Claude
 // call. The reply names a version whose PDF is already on the site. The posting itself is never stored or logged.
-import type { MessagesClient } from '../lib/assistant.ts';
 import { NOT_HUMAN_REPLY } from '../lib/chat-config.ts';
 import { POSTING_CHARS, POSTING_ERROR, POSTING_PAUSED } from '../lib/resume-config.ts';
 import { pickMaxUsd, pickVersion, type PickResult } from '../lib/resume-pick.ts';
+import type { ModelClient } from '../lib/providers.ts';
 import type { ResumeVersion } from '../lib/schema.ts';
 import { verifyTurnstile } from '../lib/turnstile.ts';
 import type { ChatEnv, Ledger } from './chat.ts';
@@ -13,9 +13,9 @@ import { readJson, reserveBudget } from './guard.ts';
 export interface ResumeDeps {
   versions: ResumeVersion[];
   ledger: Ledger;
-  /** Null without an Anthropic key: the match then fails and spends nothing. */
-  claude: MessagesClient | null;
-  /** Local only (`npm run preview:subscription`): matches come from here instead of Claude on the API. */
+  /** Null without the model provider's key: the match then fails and spends nothing. */
+  model: ModelClient | null;
+  /** Local only (`npm run preview:subscription`): matches come from here instead of the model's API. */
   pick?: (posting: string) => Promise<PickResult>;
   fetch: typeof fetch;
   /** One line per posting: which version it got and what it cost, never what was pasted. */
@@ -45,8 +45,8 @@ export async function handleResume(request: Request, env: ChatEnv, deps: ResumeD
   if (typeof turnstileToken !== 'string' || !turnstileToken) return error('Missing the bot check token.', 400);
 
   if (!(await verifyTurnstile(turnstileToken, env.TURNSTILE_SECRET_KEY, deps.fetch))) return error(NOT_HUMAN_REPLY, 403, 'bot check failed');
-  const { claude, pick, versions } = deps;
-  if (!claude && !pick) return error(POSTING_ERROR, 503, 'no Anthropic key');
+  const { model, pick, versions } = deps;
+  if (!model && !pick) return error(POSTING_ERROR, 503, 'no model key');
 
   const id = crypto.randomUUID();
   const maxUsd = pickMaxUsd(versions, posting);
@@ -55,7 +55,7 @@ export async function handleResume(request: Request, env: ChatEnv, deps: ResumeD
   if (budget === 'full') return paused('budget reached', { maxUsd });
 
   const work = (async () => {
-    const r = await (pick ? pick(posting) : pickVersion(claude!, versions, posting)).catch((): PickResult => ({ costUsd: maxUsd, error: 'unexpected' }));
+    const r = await (pick ? pick(posting) : pickVersion(model!, versions, posting)).catch((): PickResult => ({ costUsd: maxUsd, error: 'unexpected' }));
     // If this fails, the reservation expires and counts as spent in full.
     await deps.ledger.settle(id, r.costUsd).catch(() => {});
     log(r.version === undefined ? 'error' : 'version', { version: r.version?.id ?? null, costUsd: r.costUsd, maxUsd, ...(r.error ? { reason: r.error } : {}) });

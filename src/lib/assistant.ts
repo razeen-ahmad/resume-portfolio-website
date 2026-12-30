@@ -2,13 +2,13 @@
 // descriptions (tools.ts), the same instructions and the same tool output (tool-results.ts) as an AI
 // assistant connected to /mcp, so the chat is a proxy for the MCP. It answers in JSON the API holds to a
 // schema, and code checks every quote before a visitor sees it (cited-answer.ts).
-import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { citable } from './blocks.ts';
 import { ANSWER, FOLLOW_UPS, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
 import { answerSchema, finishAnswer, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
 import { callCostUsd, type Usage } from './cost.ts';
+import type { ModelClient, ModelReply, ToolCall, ToolOutput, ToolSpec, Turn } from './providers.ts';
 import type { Content } from './schema.ts';
 import { toolInputSchema, toolResult, toolText } from './tool-results.ts';
 import { serverInstructions, TOOLS, type ToolName } from './tools.ts';
@@ -147,34 +147,23 @@ export const chatInstructions = (name: string) =>
     "Visitors can't see your tools: never name a tool or describe how you looked something up in a lead or a note.",
   ].join('\n');
 
-export function chatTools(): Anthropic.Tool[] {
+export function chatTools(): ToolSpec[] {
   return (Object.keys(TOOLS) as ToolName[]).map((name) => {
     const { $schema: _omit, ...schema } = z.toJSONSchema(toolInputSchema(name));
-    return { name, description: TOOLS[name].forAgents, input_schema: schema as Anthropic.Tool.InputSchema };
+    return { name, description: TOOLS[name].forAgents, input: schema };
   });
-}
-
-/**
- * The one SDK method the loop uses, so tests can pass a fake. Each call streams: the client's timeout then covers the
- * wait for a reply to start, not its writing, so an answer within the output cap isn't cut off for taking long.
- */
-export interface MessagesClient {
-  messages: {
-    stream(params: Anthropic.MessageStreamParams, options?: { signal?: AbortSignal }): { finalMessage(): PromiseLike<Anthropic.Message> };
-  };
 }
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 function priced(u: Usage): number {
   const usd = callCostUsd(ANSWER.model, u);
-  if (usd === null) throw new Error(`no price for ${ANSWER.model} in src/lib/cost.ts`);
+  if (usd === null) throw new Error(`no price for ${ANSWER.model} in src/lib/providers.ts`);
   return usd;
 }
 
 /** The format the API holds the answer to: ids limited to what the site can cite. */
-export const answerFormat = (c: Content, now: Date) =>
-  ({ type: 'json_schema', schema: answerSchema(citable(c, now).map((b) => b.id)) }) as const;
+export const answerFormat = (c: Content, now: Date) => answerSchema(citable(c, now).map((b) => b.id));
 
 // The prompt's own size, in bytes: the instructions, the tool definitions, the answer format, the history and
 // the question. The format lists every citable id, so it is measured rather than allowed for: it grows with each
@@ -238,7 +227,7 @@ export type OnTool = (name: string, input: unknown) => void;
  * cut off and counted at its maximum, since it may have been billed.
  */
 export async function answerQuestion(
-  client: MessagesClient,
+  client: ModelClient,
   c: Content,
   question: string,
   history: ChatMessage[],
@@ -249,7 +238,7 @@ export async function answerQuestion(
   const system = chatInstructions(c.profile.name);
   const tools = chatTools();
   const prompt = promptBytes(c, question, history, now);
-  const messages: Anthropic.MessageParam[] = [...history.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: question }];
+  const turns: Turn[] = [...history.map((m) => ({ role: m.role, text: m.content })), { role: 'user', text: question }];
   let costUsd = 0;
   const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mostOutput: 0 };
   let toolBytes = 0;
@@ -263,12 +252,12 @@ export async function answerQuestion(
   });
 
   // Runs one tool call. Every call gets a result, even one over a limit, as the API requires.
-  const run = (block: Anthropic.ToolUseBlock, index: number): Anthropic.ToolResultBlockParam => {
-    const fail = (content: string): Anthropic.ToolResultBlockParam => ({ type: 'tool_result', tool_use_id: block.id, content, is_error: true });
+  const run = (asked: ToolCall, index: number): ToolOutput => {
+    const fail = (text: string): ToolOutput => ({ id: asked.id, text, failed: true });
     if (index >= ANSWER.maxToolsPerRound) return fail(`At most ${ANSWER.maxToolsPerRound} tool calls at a time.`);
-    if (!Object.hasOwn(TOOLS, block.name)) return fail(`No tool named "${block.name}".`);
-    const name = block.name as ToolName;
-    const input = toolInputSchema(name).safeParse(block.input);
+    if (!Object.hasOwn(TOOLS, asked.name)) return fail(`No tool named "${asked.name}".`);
+    const name = asked.name as ToolName;
+    const input = toolInputSchema(name).safeParse(asked.input);
     if (!input.success) return fail(`Invalid input for ${name}: ${z.prettifyError(input.error)}`);
     const r = toolResult(c, name, input.data, now);
     const text = toolText(r);
@@ -279,26 +268,25 @@ export async function answerQuestion(
     toolBytes += bytes(text);
     used.push(name);
     onTool?.(name, input.data);
-    return { type: 'tool_result', tool_use_id: block.id, content: text, ...('error' in r ? { is_error: true } : {}) };
+    return { id: asked.id, text, ...('error' in r ? { failed: true } : {}) };
   };
 
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) {
     if (signal?.aborted) return done('error', '', call, 'stopped');
-    let res: Anthropic.Message;
+    let res: ModelReply;
     try {
-      res = await client.messages.stream({
+      res = await client.call({
         model: ANSWER.model,
-        max_tokens: ANSWER.maxTokens,
-        // Each call resends the last one's prompt, so the API keeps it for 5 minutes and the next call reads it at a
-        // twentieth of the input price (src/lib/cost.ts). No raw text is stored: the privacy page's 30 days still holds (checked 2026-12-10).
-        cache_control: { type: 'ephemeral' },
         system,
+        turns,
         tools,
-        messages,
-        output_config: { effort: ANSWER.effort, format },
-        // The last call may only answer, with what was found.
-        ...(call === ANSWER.maxToolRounds ? { tool_choice: { type: 'none' as const } } : {}),
-      }, { signal }).finalMessage();
+        format,
+        maxTokens: ANSWER.maxTokens,
+        effort: ANSWER.effort,
+        resent: true, // each call resends the last one's prompt
+        noMoreTools: call === ANSWER.maxToolRounds, // the last call may only answer, with what was found
+        signal,
+      });
     } catch (e) {
       costUsd += callMaxUsd(call, prompt);
       return done('error', '', call + 1, errorName(e));
@@ -310,28 +298,19 @@ export async function answerQuestion(
     tokens.output += res.usage.output_tokens;
     tokens.mostOutput = Math.max(tokens.mostOutput, res.usage.output_tokens);
 
-    if (res.stop_reason === 'tool_use') {
+    if (res.stopped === 'tools') {
       if (call === ANSWER.maxToolRounds) return done('incomplete', '', call + 1);
-      messages.push({ role: 'assistant', content: res.content });
-      const calls = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
-      const results: Anthropic.ContentBlockParam[] = calls.map(run);
-      if (call === ANSWER.maxToolRounds - 1) {
-        cutShort = true;
-        results.push({ type: 'text', text: `Those were your last lookups. ${LAST_LOOKUP}` });
-      }
-      messages.push({ role: 'user', content: results });
+      const last = call === ANSWER.maxToolRounds - 1;
+      if (last) cutShort = true;
+      turns.push({ role: 'assistant', raw: res.raw }, { role: 'tools', outputs: res.toolCalls.map(run), ...(last ? { note: `Those were your last lookups. ${LAST_LOOKUP}` } : {}) });
       continue;
     }
 
-    if (res.stop_reason === 'refusal') return done('off_topic', OFF_TOPIC_REPLY, call + 1);
-    if (res.stop_reason === 'max_tokens') return done('incomplete', '', call + 1); // the JSON is cut off
-    const raw = res.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('');
+    if (res.stopped === 'refused') return done('off_topic', OFF_TOPIC_REPLY, call + 1);
+    if (res.stopped === 'cut') return done('incomplete', '', call + 1); // the JSON is cut off
     let answer: ModelAnswer;
     try {
-      answer = JSON.parse(raw);
+      answer = JSON.parse(res.text);
     } catch {
       return done('error', '', call + 1, 'answer not JSON');
     }
