@@ -30,7 +30,7 @@ function setup(o: { human?: boolean; says?: string; stop?: string; claude?: 'thr
     if (o.claude === 'throw') throw new Error('overloaded');
     return { stop_reason: o.stop ?? 'end_turn', usage: USAGE, content: [{ type: 'text', text: o.says ?? '{"version":"ai-engineering"}' }] } as unknown as Anthropic.Message;
   });
-  const model: ModelClient | null = o.claude === null ? null : anthropicClient({ messages: { stream: (p) => ({ finalMessage: () => create(p) }) } });
+  const model: ModelClient | null = o.claude === null ? null : anthropicClient({ messages: { stream: (p) => ({ on: () => {}, finalMessage: () => create(p) }) } });
   const logs: Record<string, unknown>[] = [];
   const fetch = vi.fn(async () => Response.json({ success: o.human ?? true })) as unknown as typeof globalThis.fetch;
   return { store, ledger, create, logs, fetch, deps: { versions, ledger, model, fetch, log: (e: Record<string, unknown>) => logs.push(e) } };

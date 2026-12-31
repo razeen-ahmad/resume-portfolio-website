@@ -1,8 +1,8 @@
 // /api/chat: a visitor's question, answered with quotes from the site. In order: the kill switch, the
 // request's shape, Turnstile's bot check, a reservation against the total budget, Jev's topic check (which
-// kind of message it is), then Claude with the MCP's tools, whose reply streams each lookup before the answer.
+// kind of message it is), then Claude with the MCP's tools, whose reply streams each lookup, and a posting's matches as they're written, before the answer.
 // The question itself is never stored or logged.
-import { answerMaxUsd, answerQuestion, type AnswerResult, type OnTool } from '../lib/assistant.ts';
+import { answerMaxUsd, answerQuestion, type AnswerResult, type OnMatches, type OnTool } from '../lib/assistant.ts';
 import type { CitedAnswer } from '../lib/cited-answer.ts';
 import { ERROR_REPLY, INCOMPLETE_REPLY, NOT_HUMAN_REPLY, PAUSED_REPLY } from '../lib/chat-config.ts';
 import { MAX_BODY_CHARS, parseChatRequest, type ChatMessage } from '../lib/chat-request.ts';
@@ -39,7 +39,7 @@ export interface ChatDeps {
   /** Null without the model provider's key: the chat then answers with an error and spends nothing. */
   model: ModelClient | null;
   /** Local only (`npm run preview:subscription`): answers come from here instead of the model's API. */
-  answer?: (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal) => Promise<AnswerResult>;
+  answer?: (question: string, history: ChatMessage[], onTool?: OnTool, signal?: AbortSignal, onMatches?: OnMatches) => Promise<AnswerResult>;
   fetch: typeof fetch;
   now: Date;
   /** One line per question: what happened and what it cost, never what was asked. */
@@ -131,13 +131,19 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
     const step = stepPhrase(deps.content, name, input);
     if (step) void stream.send({ step });
   };
+  let firstMatchMs: number | undefined;
+  const onMatches: OnMatches = (matches) => {
+    if (left.aborted) return;
+    firstMatchMs ??= Date.now() - started;
+    void stream.send({ matches });
+  };
   const answered = (async () => {
     let spentUsd = maxUsd; // until the calls report their cost, assume the most
     let final = replyBody('error', ERROR_REPLY);
     try {
       const a = deps.answer
-        ? await deps.answer(question, history, onTool, left)
-        : await answerQuestion(deps.model!, deps.content, question, history, deps.now, onTool, left);
+        ? await deps.answer(question, history, onTool, left, onMatches)
+        : await answerQuestion(deps.model!, deps.content, question, history, deps.now, onTool, left, onMatches);
       // Jev checks the follow-ups before the answer goes, so each shows with its match (Razeen, 2026-12-12).
       const follow = a.cited && !left.aborted ? await checkFollowUps(a.cited, context, env.TYPESAFE_API_KEY, deps.fetch) : undefined;
       const cited = follow?.cited ?? a.cited;
@@ -145,7 +151,7 @@ export async function handleChat(request: Request, env: ChatEnv, deps: ChatDeps)
       const declined = a.kind === 'off_topic' ? declinedReply(gate) : undefined;
       const kind: ChatKind = declined ? declined.kind : a.kind === 'answer' ? 'answer' : 'error';
       const followUps = follow?.given ? { given: follow.given, shown: cited?.followUps?.length ?? 0, ...(follow.error ? { error: follow.error } : {}) } : undefined;
-      log(left.aborted ? 'left' : kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens, ...(followUps ? { followUps } : {}) });
+      log(left.aborted ? 'left' : kind, { ...gateLog, answer: a.kind, calls: a.calls, tools: a.tools, error: a.error, costUsd: spentUsd, maxUsd, tokens: a.tokens, ...(firstMatchMs ? { firstMatchMs } : {}), ...(followUps ? { followUps } : {}) });
       if (a.kind === 'answer') final = replyBody('answer', a.text, cited);
       else if (declined) final = replyBody(declined.kind, declined.text);
       else if (a.kind === 'incomplete') final = replyBody('error', INCOMPLETE_REPLY);

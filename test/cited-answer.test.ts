@@ -247,6 +247,17 @@ describe('the first view', () => {
   });
 });
 
+describe('the first view while more is being written', () => {
+  const some = (n: number) => cite(...Array.from({ length: n }, (_, i) => item(`Java ${i}`, 'direct', [['sde1-jdk17-migration', 'Drove zero-downtime JDK 17 migration']]))).cited;
+  const view = (n: number) => parts(some(n), true).map((p) => (p.kind === 'more' ? `more ${p.count}` : p.kind));
+  it('never shows a match it would take back, and keeps the place of the button', () => {
+    expect(view(2)).toEqual(['text', 'item', 'item']);
+    expect(view(3)).toEqual(['text', 'item', 'item', 'item', 'more 0']);
+    expect(view(4)).toEqual(['text', 'item', 'item', 'item', 'more 1']);
+    expect(parts(some(4)).map((p) => p.kind)).toEqual(['text', 'item', 'item', 'item', 'item']); // whole: a single one left just shows
+  });
+});
+
 describe('a straight answer (the answer layout)', () => {
   const PYTHON = item('Python', 'direct', [['att-ml-pipeline', 'deploying an ML pipeline (Python, PySpark']]);
 

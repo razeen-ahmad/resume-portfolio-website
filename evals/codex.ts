@@ -81,7 +81,8 @@ export function answerFromCodex(events: CodexEvent[], model: string, latencyMs: 
   };
 }
 
-export async function askWithCodex(prompt: string, o: AskOptions, chat: { system: string; schema: object; onTool?: OnTool; signal?: AbortSignal }): Promise<Answer> {
+/** With no `mcpUrl` it gets no tools, as the résumé match needs. */
+export async function askWithCodex(prompt: string, o: Omit<AskOptions, 'mcpUrl' | 'maxTokens'> & { mcpUrl?: string }, chat: { system: string; schema: object; onTool?: OnTool; signal?: AbortSignal }): Promise<Answer> {
   const setup = mkdtempSync(join(tmpdir(), 'razeen-codex-setup-'));
   const work = mkdtempSync(join(tmpdir(), 'razeen-codex-'));
   const system = join(setup, 'instructions.md');
@@ -91,9 +92,11 @@ export async function askWithCodex(prompt: string, o: AskOptions, chat: { system
   const mcp = `mcp_servers.${SERVER}`;
   const config = [
     `model_instructions_file=${JSON.stringify(system)}`, 'project_doc_max_bytes=0', 'skills.include_instructions=false', 'approval_policy="never"',
-    `${mcp}.url=${JSON.stringify(o.mcpUrl)}`, `${mcp}.required=true`, `${mcp}.default_tools_approval_mode="approve"`,
-    `${mcp}.omit_tools_from=["code_mode","deferred"]`, // called directly, as in the chat, not from scripts Codex writes
-    ...Object.keys(TOOLS).map((t) => `${mcp}.tools.${t}.output_token_limit=${TOOL_OUTPUT_TOKENS}`),
+    ...(o.mcpUrl ? [
+      `${mcp}.url=${JSON.stringify(o.mcpUrl)}`, `${mcp}.required=true`, `${mcp}.default_tools_approval_mode="approve"`,
+      `${mcp}.omit_tools_from=["code_mode","deferred"]`, // called directly, as in the chat, not from scripts Codex writes
+      ...Object.keys(TOOLS).map((t) => `${mcp}.tools.${t}.output_token_limit=${TOOL_OUTPUT_TOKENS}`),
+    ] : []),
   ];
   const args = [
     'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check', '-s', 'read-only', '-C', work, '-m', o.model, '--effort', o.effort,

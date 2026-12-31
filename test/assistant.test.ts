@@ -7,6 +7,7 @@ import { ANSWER, notChecked, OFF_TOPIC_REPLY } from '../src/lib/chat-config.ts';
 import { content } from '../src/lib/content.ts';
 import { callCostUsd } from '../src/lib/cost.ts';
 import { anthropicClient, type AnthropicMessages } from '../src/lib/providers.ts';
+import type { CitedAnswer } from '../src/lib/cited-answer.ts';
 import { toolResult, toolText } from '../src/lib/tool-results.ts';
 import { serverInstructions, TOOLS } from '../src/lib/tools.ts';
 
@@ -30,7 +31,16 @@ function fake(...replies: (Anthropic.Message | Error)[]) {
         sent.push(structuredClone(p));
         const r = replies[Math.min(sent.length - 1, replies.length - 1)];
         // Like the SDK, a failed call surfaces when the message is awaited.
-        return { finalMessage: async () => { if (r instanceof Error) throw r; return r; } };
+        const heard: ((piece: string) => void)[] = [];
+        return {
+          on: (_, listener) => heard.push(listener),
+          finalMessage: async () => {
+            if (r instanceof Error) throw r;
+            // In small pieces, as it is written.
+            for (const b of r.content) if (b.type === 'text') for (const piece of b.text.match(/[^]{1,7}/g) ?? []) heard.forEach((h) => h(piece));
+            return r;
+          },
+        };
       },
     },
   };
@@ -38,6 +48,36 @@ function fake(...replies: (Anthropic.Message | Error)[]) {
 }
 
 const lastResults = (p: Anthropic.MessageStreamParams) => p.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
+
+describe('showing matches as they are written', () => {
+  const jdk = { ask: 'Java', match: 'direct', priority: 'required', note: '', evidence: [{ id: 'sde1-jdk17-migration', quote: 'Drove zero-downtime JDK 17 migration' }] };
+  const say = (items: unknown[], extra = {}) =>
+    text(JSON.stringify({ on_topic: true, layout: 'fit', lead: '', items, follow_ups: [{ question: 'What did the JDK 17 migration save?', item: '' }], ...extra }));
+  const watch = async (reply: Anthropic.Message) => {
+    const shown: CitedAnswer[] = [];
+    const r = await answerQuestion(fake(reply).client, content, 'Fit?', [], NOW, undefined, undefined, (m) => shown.push(structuredClone(m)));
+    return { shown, r };
+  };
+  const named = (n: number, x = {}) => ({ ...jdk, ask: `Java ${n} "}],{`, ...x }); // its own brackets and quotes don't end it
+
+  it('gives each once it is finished and checked, then the whole answer', async () => {
+    const made = named(2, { evidence: [{ id: 'sde1-jdk17-migration', quote: 'Rewrote the kernel in Rust overnight' }] });
+    const { shown, r } = await watch(say([named(1), made, named(3)]));
+    expect(shown.map((s) => s.direct.map((i) => i.ask.slice(0, 6)))).toEqual([['Java 1'], ['Java 1'], ['Java 1', 'Java 3']]);
+    for (const s of shown) expect(s).toMatchObject({ closest: [], notMentioned: [] }); // the made-up quote never shows
+    expect(r.cited!.direct).toEqual(shown.at(-1)!.direct);
+  });
+  it('holds back what would move later: preferred items, and closest ones until the first direct ones are in', async () => {
+    const near = named(9, { match: 'closest', note: 'It is Java work.' });
+    const { shown, r } = await watch(say([near, named(1), named(2, { priority: 'preferred' }), named(3), named(4)]));
+    expect(shown.map((s) => [s.direct.length, s.closest.length])).toEqual([[1, 0], [1, 0], [2, 0], [3, 1]]);
+    expect(r.cited!.direct.slice(0, 3)).toEqual(shown.at(-1)!.direct);
+  });
+  it('gives nothing early for any other answer, or one that is off topic', async () => {
+    expect((await watch(say([jdk], { layout: 'answer' }))).shown).toEqual([]);
+    expect((await watch(say([jdk], { on_topic: false }))).shown).toEqual([]);
+  });
+});
 
 describe('answer step', () => {
   it('sends Claude the MCP instructions, the five tools as the MCP describes them, the caps and the answer format', async () => {

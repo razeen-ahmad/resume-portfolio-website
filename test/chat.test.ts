@@ -53,7 +53,7 @@ function setup(o: { human?: boolean; scores?: Partial<Scores> | 'error'; claude?
     const t = JSON.stringify(o.claude === 'off_topic' ? { on_topic: false, items: [] } : { on_topic: true, layout: 'fit', lead: '', items: [PAYMENTS], ...(o.followUps ? { follow_ups: o.followUps } : {}) });
     return { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null, usage: HAIKU_USAGE, content: [{ type: 'text', text: t, citations: null }] } as unknown as Anthropic.Message;
   });
-  const model: ModelClient | null = o.claude === null ? null : anthropicClient({ messages: { stream: (p) => ({ finalMessage: () => create(p) }) } });
+  const model: ModelClient | null = o.claude === null ? null : anthropicClient({ messages: { stream: (p) => ({ on: () => {}, finalMessage: () => create(p) }) } });
   const logs: Record<string, unknown>[] = [];
   const deps = { content, ledger, model, fetch: fetch as unknown as typeof globalThis.fetch, now: NOW, log: (e: Record<string, unknown>) => logs.push(e) };
   return { store, ledger, fetch, create, logs, deps };
@@ -248,6 +248,7 @@ describe('/api/chat', () => {
     const model = anthropicClient({
       messages: {
         stream: (p, o) => ({
+          on: () => {},
           finalMessage: () => (++calls === 1 ? s.create(p) : new Promise((_, reject) => o?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))),
         }),
       },

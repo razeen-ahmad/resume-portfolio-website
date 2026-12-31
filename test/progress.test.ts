@@ -1,6 +1,7 @@
 // The chat's progress bar: paced from the eval's answer times, slow then fast, smooth, never full before the answer.
 import { describe, it, expect } from 'vitest';
-import { ANSWER_MS, answerMs, BAND, blockBar, POSTING_CHARS, progressAt, shadeLines } from '../src/lib/progress.ts';
+import { MODEL } from '../src/lib/chat-config.ts';
+import { ANSWER_MS, answerMs, answerTimes, BAND, blockBar, POSTING_CHARS, progressAt, shadeLines } from '../src/lib/progress.ts';
 
 describe('the progress bar', () => {
   const T = 10_000;
@@ -39,9 +40,14 @@ describe('the progress bar', () => {
   });
 
   it('expects longer for a pasted posting than for a question, and calls an answer slow only after the typical time', () => {
-    expect(answerMs('Has he used Kafka?')).toBe(ANSWER_MS.question);
-    expect(answerMs('x'.repeat(POSTING_CHARS))).toBe(ANSWER_MS.posting);
-    for (const t of Object.values(ANSWER_MS)) expect(t.slow).toBeGreaterThan(t.typical);
+    const times = answerTimes(MODEL);
+    expect(answerMs('Has he used Kafka?', times)).toBe(times.question);
+    expect(answerMs('x'.repeat(POSTING_CHARS), times)).toBe(times.posting);
+    for (const m of Object.values(ANSWER_MS)) for (const t of Object.values(m)) expect(t.slow).toBeGreaterThan(t.typical);
+  });
+
+  it('gives a model not timed yet times to go by', () => {
+    expect(answerTimes('claude-opus-5-5').posting.typical).toBeGreaterThan(0);
   });
 });
 

@@ -68,6 +68,8 @@ export interface ModelCall {
   effort: 'low' | 'medium' | 'high';
   /** The next call resends this one's prompt, so keep it cached if the provider needs telling. */
   resent?: boolean;
+  /** Told each piece of the reply's text as it's written. */
+  onText?: (piece: string) => void;
   signal?: AbortSignal;
 }
 
@@ -89,7 +91,10 @@ export interface ModelClient {
 /** The one SDK method used, so tests can pass a fake. */
 export interface AnthropicMessages {
   messages: {
-    stream(params: Anthropic.MessageStreamParams, options?: { signal?: AbortSignal }): { finalMessage(): PromiseLike<Anthropic.Message> };
+    stream(params: Anthropic.MessageStreamParams, options?: { signal?: AbortSignal }): {
+      on(event: 'text', listener: (piece: string) => void): unknown;
+      finalMessage(): PromiseLike<Anthropic.Message>;
+    };
   };
 }
 
@@ -105,8 +110,8 @@ const ANTHROPIC_STOPS: Partial<Record<string, ModelReply['stopped']>> = { tool_u
 
 export const anthropicClient = (sdk: AnthropicMessages): ModelClient => ({
   async call(c) {
-    const res = await sdk.messages
-      .stream({
+    const stream = sdk.messages.stream(
+      {
         model: c.model,
         max_tokens: c.maxTokens,
         // Kept for 5 minutes, and read at a twentieth of the input price. No raw text is stored: the privacy page's 30
@@ -117,8 +122,11 @@ export const anthropicClient = (sdk: AnthropicMessages): ModelClient => ({
         messages: c.turns.map(anthropicTurn),
         output_config: { effort: c.effort, format: { type: 'json_schema', schema: c.format } },
         ...(c.noMoreTools ? { tool_choice: { type: 'none' as const } } : {}),
-      }, { signal: c.signal })
-      .finalMessage();
+      },
+      { signal: c.signal },
+    );
+    if (c.onText) stream.on('text', c.onText);
+    const res = await stream.finalMessage();
     return {
       stopped: ANTHROPIC_STOPS[res.stop_reason ?? ''] ?? 'answer',
       text: res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(''),
@@ -179,6 +187,7 @@ export const openaiClient = (apiKey: string, fetchFn: typeof fetch = (input, ini
         signal: c.signal ? AbortSignal.any([c.signal, slow.signal]) : slow.signal,
         body: JSON.stringify({
           model: c.model,
+          service_tier: 'default', // Keep the site's requests at the standard rates used by its budget.
           // A first developer message, not `instructions`: newer models put those last, where they are never cached.
           input: [{ role: 'developer', content: c.system }, ...c.turns.flatMap(openaiItems)],
           ...(c.tools ? { tools: c.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.input, strict: true })) } : {}),
@@ -197,7 +206,8 @@ export const openaiClient = (apiKey: string, fetchFn: typeof fetch = (input, ini
     if (!res.ok || !res.body) throw new OpenAIError(res.status);
     let done: OpenAIResponse | undefined;
     await readEvents(res.body, (e) => {
-      const { type, response } = e as { type?: string; response?: OpenAIResponse };
+      const { type, response, delta } = e as { type?: string; response?: OpenAIResponse; delta?: string };
+      if (type === 'response.output_text.delta' && delta) c.onText?.(delta);
       if (type === 'response.completed' || type === 'response.incomplete') done = response;
     });
     if (!done) throw new OpenAIError(); // it failed, or the stream broke off
@@ -253,9 +263,17 @@ export const PROVIDERS = {
       terms: 'https://openai.com/policies/services-agreement/',
       retention: 'https://developers.openai.com/api/docs/guides/your-data',
     },
-    // GPT-6.2 Sol takes "an item for each" at its word: about 53 items a posting, where Claude groups them into about 19
+    // On plain questions it filed work he did as closest (evals: 1 of 8 passed, Claude 4 of 4) and left the agent builder
+    // out of his agents (0 of 8, Claude 3 of 4). On postings, GPT-6.2 Sol takes "an item for each" at its word: about 53 items a posting, where Claude groups them into about 19
     // (20 postings, 2026-12-30). Not for Claude: the same rule made its answers slightly worse.
     instructions: [
+      'For a question (the "answer" layout):',
+      '- When the site shows he did what it asks about, the item is direct and the lead says yes plainly. What the site ' +
+        "doesn't say about how he did it doesn't make the item closest, and isn't an item unless the question asks for it. " +
+        'A personal project is his own work: what the site says he shipped there, he designed and built.',
+      '- When it asks what he has built or shipped, give each system its own item, including one that his other systems ' +
+        'were built with.',
+      '',
       'For a pasted posting, these rules replace the ones above on what makes an item and how long a quote is:',
       '- Look up everything the posting asks for, as above. Then group it into about 20 items for a full posting, fewer for ' +
         'a short one. Asks that the same work answers are one item (designing, building, testing and deploying services), ' +

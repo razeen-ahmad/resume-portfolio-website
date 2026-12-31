@@ -389,6 +389,19 @@ export function finishAnswer(c: Content, a: ModelAnswer, now: Date, question = '
   return { kind: 'answer' as const, text: answerText(cited), cited, dropped, quoted, leadDropped, gaps };
 }
 
+/**
+ * What a posting's answer can show while the rest is written, checked as the whole will be. Only what won't move or
+ * change later: preferred items wait, since code puts them after every required one; closest matches wait until the
+ * direct ones shown first are in; and what the site doesn't cover comes last. Undefined while there is nothing to show,
+ * and for the "answer" layout: its lead comes first and is checked against all its quotes.
+ */
+export function matchesSoFar(c: Content, a: ModelAnswer, now: Date): CitedAnswer | undefined {
+  if (!a.on_topic || String(a.layout).toLowerCase() !== 'fit') return undefined;
+  const { cited } = citeAnswer(c, { ...a, items: a.items.filter((i) => i.priority !== 'preferred'), follow_ups: [] }, now);
+  if (!cited.direct.length) return undefined;
+  return { ...cited, closest: cited.direct.length >= FIRST_SHOWN ? cited.closest : [], notMentioned: [] };
+}
+
 export const isEmpty = (a: CitedAnswer) => !a.direct.length && !a.closest.length && !a.notMentioned.length;
 
 /** A button that asks a question: it shows `label` and sends `question`. */
@@ -418,8 +431,9 @@ export type Part =
  * ends by asking what role they hire for. Each group shows its first FIRST_SHOWN matches, in the model's order
  * (strongest first), and one button for the rest (Razeen, 2026-12-28); a single one left just shows, since a button
  * takes as much room. A match's follow-ups come right after it (Razeen, 2026-12-12); those tied to no match, last.
+ * `writing`: more may come (matchesSoFar), so a full group keeps its button, with a count of 0 until there is a rest.
  */
-export function parts(a: CitedAnswer): Part[] {
+export function parts(a: CitedAnswer, writing = false): Part[] {
   const fit = a.layout === 'fit';
   // A best-work answer's labels name the kind of role each suits: they always show.
   const labeled = fit || a.askRole || a.direct.length !== 1 || a.closest.length > 0 || a.notMentioned.length > 0;
@@ -431,12 +445,12 @@ export function parts(a: CitedAnswer): Part[] {
         { kind: 'item', match, marked: fit, ...(labeled ? { label: i.ask } : {}), ...(i.note ? { note: i.note } : {}), quotes: i.quotes },
         ...followUps(i.ask),
       ]);
-    const first = items.length > FIRST_SHOWN + 1 ? FIRST_SHOWN : items.length;
+    const first = items.length > FIRST_SHOWN + (writing ? 0 : 1) ? FIRST_SHOWN : items.length;
     const rest = items.slice(first);
     return [
       ...(heading ? [{ kind: 'text', role: 'group-name', text: heading } as const] : []),
       ...draw(items.slice(0, first)),
-      ...(rest.length ? [{ kind: 'more', match, count: rest.length, rest: draw(rest) } as const] : []),
+      ...(rest.length || (writing && first === FIRST_SHOWN) ? [{ kind: 'more', match, count: rest.length, rest: draw(rest) } as const] : []),
     ];
   };
   const followUps = (item?: string): Part[] => {

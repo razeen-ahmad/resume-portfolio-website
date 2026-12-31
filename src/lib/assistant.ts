@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { citable } from './blocks.ts';
 import { ANSWER, FOLLOW_UPS, OFF_TOPIC_REPLY } from './chat-config.ts';
 import type { ChatMessage } from './chat-request.ts';
-import { answerSchema, finishAnswer, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
+import { answerReader } from './answer-reader.ts';
+import { answerSchema, finishAnswer, matchesSoFar, MAX_QUOTES, MIN_QUOTE_WORDS, type CitedAnswer, type ModelAnswer } from './cited-answer.ts';
 import { callCostUsd, type Usage } from './cost.ts';
 import { providerOf, type ModelClient, type ModelReply, type ToolCall, type ToolOutput, type ToolSpec, type Turn } from './providers.ts';
 import type { Content } from './schema.ts';
@@ -226,6 +227,9 @@ export interface AnswerResult {
 /** Told of each lookup as it runs, so the page can say what the chat is doing. */
 export type OnTool = (name: string, input: unknown) => void;
 
+/** Given a posting's checked matches so far, each time there is another to show (matchesSoFar). */
+export type OnMatches = (soFar: CitedAnswer) => void;
+
 /**
  * `signal` stops the answer, such as when the visitor leaves: no further call starts, and the call being written is
  * cut off and counted at its maximum, since it may have been billed.
@@ -238,6 +242,7 @@ export async function answerQuestion(
   now: Date,
   onTool?: OnTool,
   signal?: AbortSignal,
+  onMatches?: OnMatches,
 ): Promise<AnswerResult> {
   const system = chatInstructions(c.profile.name);
   const tools = chatTools();
@@ -275,6 +280,11 @@ export async function answerQuestion(
     return { id: asked.id, text, ...('error' in r ? { failed: true } : {}) };
   };
 
+  const showSoFar = (a: ModelAnswer) => {
+    const soFar = matchesSoFar(c, a, now);
+    if (soFar) onMatches!(soFar);
+  };
+
   for (let call = 0; call <= ANSWER.maxToolRounds; call++) {
     if (signal?.aborted) return done('error', '', call, 'stopped');
     let res: ModelReply;
@@ -289,6 +299,7 @@ export async function answerQuestion(
         effort: ANSWER.effort,
         resent: true, // each call resends the last one's prompt
         noMoreTools: call === ANSWER.maxToolRounds, // the last call may only answer, with what was found
+        ...(onMatches ? { onText: answerReader(showSoFar) } : {}),
         signal,
       });
     } catch (e) {

@@ -136,8 +136,12 @@ export const pasteCut = (cut: number) =>
   `Only the first ${LIMIT_CHARS} characters fit. The last ${cut.toLocaleString('en-US')} of your paste won't be checked. Trim parts like benefits or legal text to fit.`;
 export const CUT_ANSWER_NOTE = `This covers the first ${LIMIT_CHARS} characters of what you pasted.`;
 
-/** The model behind the chat and the résumé match: any one listed in providers.ts, which holds all else a switch needs. */
-export const MODEL: ModelName = 'claude-sonnet-5-5';
+/**
+ * The model behind the chat and the résumé match: any one listed in providers.ts, which holds all else a switch needs.
+ * GPT-6.2 Sol since 2026-12-30 (Razeen's call): on 13 unseen postings, judged blind, it won 11 against Sonnet 5.5's 2, with
+ * as many mistakes (2 each), in 79 s against 28 s.
+ */
+export const MODEL: ModelName = 'gpt-6.2-sol';
 
 /**
  * The answering model and its caps. Each call's output, the tool rounds and the tools per round are all bounded.

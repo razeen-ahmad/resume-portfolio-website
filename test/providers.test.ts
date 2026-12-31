@@ -51,9 +51,16 @@ describe('OpenAI', () => {
     expect(await client.call(CALL)).toMatchObject({ stopped: 'answer', text: '{}', toolCalls: [] });
     expect(sent[0]).toMatchObject({ url: 'https://api.openai.com/v1/responses', headers: { authorization: 'Bearer sk-test' } });
     expect(sent[0].body).toEqual({
-      model: 'gpt-6.2-sol', input: [{ role: 'developer', content: 'Rules.' }, { role: 'user', content: 'Hi' }], reasoning: { effort: 'low' }, max_output_tokens: 100,
+      model: 'gpt-6.2-sol', service_tier: 'default', input: [{ role: 'developer', content: 'Rules.' }, { role: 'user', content: 'Hi' }], reasoning: { effort: 'low' }, max_output_tokens: 100,
       text: { format: { type: 'json_schema', name: 'answer', schema: { type: 'object' }, strict: true } }, store: false, stream: true,
     });
+  });
+  it('passes on the text as it is written', async () => {
+    const pieces: string[] = [];
+    const events = [...['{"a"', ':1}'].map((delta) => ({ type: 'response.output_text.delta', delta })), done([says('{"a":1}')])];
+    const fetchFn = (async () => new Response(new Blob(events.map(eventBytes)).stream())) as unknown as typeof fetch;
+    await openaiClient('k', fetchFn).call({ ...CALL, onText: (p) => pieces.push(p) });
+    expect(pieces).toEqual(['{"a"', ':1}']);
   });
   it('counts a cached token once, and long prompts at their own rates', async () => {
     const r = await fake(done([says('{}')])).client.call(CALL);

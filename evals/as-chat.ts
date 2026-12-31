@@ -21,11 +21,13 @@ export function chatPrompt(question: string, history: ChatMessage[]): string {
   return `Earlier in this conversation:\n\n${turns}\n\nThe visitor now asks:\n\n${question}`;
 }
 
-/** `signal` stops Claude Code, as a visitor leaving stops the chat's answer. */
+export const isOpenAI = (model: string) => providerOf(model) === PROVIDERS.openai;
+
+/** `signal` stops Claude Code or Codex, as a visitor leaving stops the chat's answer. */
 export async function askAsChat(c: Content, question: string, history: ChatMessage[], o: Omit<AskOptions, 'mcpUrl'>, now = new Date(), onTool?: OnTool, signal?: AbortSignal) {
   const mcp = await serveMcp(c, now);
   // Each provider's models run on its own subscription: Claude Code for Anthropic's, Codex for OpenAI's.
-  const ask = providerOf(o.model) === PROVIDERS.openai ? askWithCodex : askWithClaudeCode;
+  const ask = isOpenAI(o.model) ? askWithCodex : askWithClaudeCode;
   const answer = await ask(chatPrompt(question, history), { ...o, mcpUrl: mcp.url }, {
     system: chatInstructions(c.profile.name, o.model),
     schema: answerFormat(c, now),

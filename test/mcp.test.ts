@@ -189,3 +189,15 @@ describe('routing', () => {
     expect(((await res.json()) as any).result.tools.length).toBeGreaterThan(0);
   });
 });
+
+describe('a chat question', () => {
+  const settings = { ASSETS: { fetch: async () => new Response('page') }, CHAT_BUDGET: { getByName: () => ({}) } };
+  const asked: Request[] = [];
+  const CHAT_RUNNER = { newUniqueId: () => 'one', get: () => ({ fetch: async (r: Request) => (asked.push(r), new Response('ran')) }) };
+  const send = (method: string) => route(new Request('https://razeenahmad.com/api/chat', { method, ...(method === 'POST' ? { body: '{}' } : {}) }), { ...settings, CHAT_RUNNER } as never);
+  it('runs in its own object, for the CPU time; reading the settings does not', async () => {
+    expect(await (await send('POST')).text()).toBe('ran');
+    await send('GET');
+    expect(asked).toHaveLength(1);
+  });
+});

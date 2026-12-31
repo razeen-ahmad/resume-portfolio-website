@@ -182,6 +182,9 @@ main:has(> .chat) { flex: 1; min-height: 0; width: 100%; padding-bottom: .75rem;
    an error's bar folds away instead. */
 .turn .a .pending { overflow: hidden; margin-bottom: .4rem; transition: opacity .3s var(--ease), max-height .3s var(--ease), margin .3s var(--ease); }
 .turn .a .pending.gone { opacity: 0; max-height: 0 !important; margin-bottom: 0; }
+/* Under the matches already written (Razeen, 2026-12-30). */
+.turn .a .body + .pending { margin: 1.25rem 0 0; color: var(--muted); }
+.turn .a .body + .pending.gone { margin-top: 0; }
 .turn .a .pending .wait, .turn .a .pending .sketch { transition: opacity .25s var(--ease), max-height .3s var(--ease), margin .3s var(--ease); }
 .turn .a .pending.checking .wait { opacity: 0; max-height: 0 !important; margin: 0; }
 .turn .a .pending.checking .sketch { opacity: 0; }

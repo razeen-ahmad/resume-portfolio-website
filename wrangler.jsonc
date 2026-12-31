@@ -4,14 +4,16 @@
   "main": "src/worker/index.ts",
   // On or after 2026-11-17, request.signal aborts when a visitor disconnects, which stops the chat's answer.
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // request_signal_passthrough carries that signal on to the chat's runner, a Durable Object (src/worker/index.ts).
+  "compatibility_flags": ["nodejs_compat", "request_signal_passthrough"],
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/mcp", "/mcp/", "/api/*"], "not_found_handling": "404-page" },
   "routes": [
     { "pattern": "razeenahmad.com", "custom_domain": true }
   ],
-  // The chat's budget ledger (src/worker/budget.ts): one SQLite-backed Durable Object.
-  "durable_objects": { "bindings": [{ "name": "CHAT_BUDGET", "class_name": "ChatBudget" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatBudget"] }],
+  // The chat's budget ledger (src/worker/budget.ts), one SQLite-backed Durable Object for all spending, and the chat's
+  // runner (src/worker/index.ts), one for each question, for its larger CPU allowance.
+  "durable_objects": { "bindings": [{ "name": "CHAT_BUDGET", "class_name": "ChatBudget" }, { "name": "CHAT_RUNNER", "class_name": "ChatRunner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatBudget"] }, { "tag": "v2", "new_sqlite_classes": ["ChatRunner"] }],
   // The chat's settings. Secrets (TYPESAFE_API_KEY, TURNSTILE_SECRET_KEY, and the key
   // of the model's provider: `key` in src/lib/providers.ts) are set with
   // `wrangler secret put`, never here. TURNSTILE_SITE_KEY is public and works only on razeenahmad.com:

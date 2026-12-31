@@ -6,12 +6,24 @@
 //   it to full while the answer appears.
 // - A slower answer may crawl toward the 90% ceiling; past the time 9 in 10 answers take, the page says so.
 
+import type { ModelName } from './providers.ts';
+
 /**
- * How long answers take in the eval (2026-12-10: 63 questions, and the 21 postings of the run with every requirement
- * listed). `typical`: half were done by then; the bar is paced to it. `slow`: 9 in 10 were done by then; past it, the
+ * How long each model's answers take in the eval. Sonnet: 2026-12-10, 63 questions and 21 postings. GPT: 2026-12-30,
+ * 13 postings on the API; its questions, 25 through Codex, not yet timed on the API. `typical`: half were done by then; the bar is paced to it. `slow`: 9 in 10 were done by then; past it, the
  * page says this one is taking longer than most.
  */
-export const ANSWER_MS = { question: { typical: 8_000, slow: 11_000 }, posting: { typical: 26_000, slow: 38_000 } } as const;
+export interface AnswerTimes {
+  question: { typical: number; slow: number };
+  posting: { typical: number; slow: number };
+}
+export const ANSWER_MS = {
+  'claude-sonnet-5-5': { question: { typical: 8_000, slow: 11_000 }, posting: { typical: 26_000, slow: 38_000 } },
+  'gpt-6.2-sol': { question: { typical: 23_000, slow: 40_000 }, posting: { typical: 79_000, slow: 87_000 } },
+} as const satisfies Partial<Record<ModelName, AnswerTimes>>;
+
+/** A model not timed yet gets the slowest one's times: a bar that finishes early looks better than one that stalls. */
+export const answerTimes = (model: ModelName): AnswerTimes => (ANSWER_MS as Partial<Record<ModelName, AnswerTimes>>)[model] ?? ANSWER_MS['gpt-6.2-sol'];
 
 const START = 0.05; // enough to show it has begun
 const AT_TYPICAL = 0.8; // where the bar is when a typical answer arrives: most of the way, so the finish is short
@@ -26,7 +38,7 @@ const SHAPE = 1.5;
 /** A question this long is taken for a pasted job posting: the eval's postings are 2,000+ characters, its questions under 100. */
 export const POSTING_CHARS = 1_000;
 
-export const answerMs = (question: string) => (question.length >= POSTING_CHARS ? ANSWER_MS.posting : ANSWER_MS.question);
+export const answerMs = (question: string, times: AnswerTimes) => (question.length >= POSTING_CHARS ? times.posting : times.question);
 
 /**
  * The bar as text: `cells` blocks, the leading one filled in eighths, so a slow answer's crawl toward the ceiling

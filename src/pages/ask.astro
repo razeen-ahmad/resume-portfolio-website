@@ -3,16 +3,17 @@
 // tools as the MCP server. The Worker hands this page its Turnstile site key, so the key can differ
 // between razeenahmad.com and local preview without a rebuild.
 import Base from '../layouts/Base.astro';
-import { EARLY_VERSION_NOTE, LIMITS, starters } from '../lib/chat-config.ts';
+import { EARLY_VERSION_NOTE, LIMITS, MODEL, starters } from '../lib/chat-config.ts';
 import { content } from '../lib/content.ts';
 import { HANDOFF_KEY } from '../lib/handoff.ts';
+import { answerTimes } from '../lib/progress.ts';
 import { DOWNLOAD, PDF_NAME } from '../lib/resume-config.ts';
 const firstName = content.profile.name.split(' ')[0];
 ---
 <Base title="Ask" description="Ask about my work, skills and projects, or paste a job posting.">
   <!-- Before the first question, the heading, box and starters sit in the middle; after it, the conversation fills
        the window and the box drops to the bottom (Razeen, 2026-12-12). -->
-  <div id="chat" class="chat">
+  <div id="chat" class="chat" data-times={JSON.stringify(answerTimes(MODEL))}>
     <div class="chat-intro">
       <h1>Ask about my work</h1>
       <p>
@@ -58,10 +59,10 @@ const firstName = content.profile.name.split(' ')[0];
 <script>
   import { CHAT_PATH, CUT_ANSWER_NOTE, ERROR_REPLY, GROUP_NAMES, LIMITS, LOAD_FAILED_REPLY, NOT_HUMAN_REPLY, PASTE_PLACEHOLDER, PAUSED_REPLY, pasteCut, SHOW_ALL, SHOW_LESS, showMore, WAIT } from '../lib/chat-config.ts';
   import type { ChatMessage } from '../lib/chat-request.ts';
-  import { parts, type Ask, type CitedAnswer, type Part, type Quote } from '../lib/cited-answer.ts';
+  import { parts, type Ask, type CitedAnswer, type Match, type Part, type Quote } from '../lib/cited-answer.ts';
   import { REPO_URL, SITE_URL } from '../lib/config.ts';
   import { readEvents, STREAM_TYPE } from '../lib/chat-stream.ts';
-  import { answerMs, blockBar, progressAt, shadeLines } from '../lib/progress.ts';
+  import { answerMs, blockBar, progressAt, shadeLines, type AnswerTimes } from '../lib/progress.ts';
   import { takeHandoff } from '../lib/handoff.ts';
   import { matchedResume } from '../lib/resume-config.ts';
   import { loadTurnstile, type TokenSource } from '../lib/turnstile-widget.ts';
@@ -103,6 +104,7 @@ const firstName = content.profile.name.split(' ')[0];
     fit();
   }
   const chat = document.getElementById('chat')!;
+  const answerPace = JSON.parse(chat.dataset.times!) as AnswerTimes;
   const turns = document.getElementById('turns')!;
   // Starters ask for the visitor; the last opens the box for a pasted posting instead (Razeen, 2026-12-10).
   for (const b of document.querySelectorAll<HTMLButtonElement>('#starters button')) {
@@ -336,46 +338,114 @@ const firstName = content.profile.name.split(' ')[0];
     return row;
   }
 
-  // The answer's parts (cited-answer.ts). `cut`: the question was a paste cut to fit, so the answer opens by saying so.
-  function showCited(target: HTMLElement, c: CitedAnswer, cut: boolean) {
+  // The answer's parts (cited-answer.ts), drawn as they come: a posting's matches show as each is written (Razeen,
+  // 2026-12-30), then the whole answer. What's already there stays as it is; only what's new is added. `cut`: the
+  // question was a paste cut to fit, so the answer opens by saying so.
+  function citedView(target: HTMLElement, cut: boolean) {
     target.textContent = '';
     const refs = new Map<string, number>();
-    const draw = (p: Part): HTMLElement[] => {
-      switch (p.kind) {
-        case 'text':
-          return [el('p', p.role, p.text), ...(p.asks ? [askButtons(p.asks)] : [])];
-        case 'item':
-          return match(p, refs);
-        case 'list': {
-          if (p.asks) return [el('p', 'group-name', p.heading), askButtons(p.asks)];
-          const ul = el('ul', 'missing');
-          for (const x of p.items) ul.appendChild(el('li', undefined, x));
-          return [el('p', 'group-name', p.heading), ul];
-        }
-        case 'follow-ups':
-          return [followUpButtons(p.questions)];
-        case 'more': {
-          // The rest of the group rises in where the button was, so nothing already read moves (Razeen, 2026-12-28).
-          const more = el('button', 'button secondary more', showMore(p.count));
-          more.type = 'button';
-          more.setAttribute('aria-label', `${showMore(p.count)}: ${GROUP_NAMES[p.match].toLowerCase()}`);
-          more.addEventListener('click', () => {
-            const rest = p.rest.flatMap(draw);
-            rest.forEach((e, i) => {
-              e.style.setProperty('--i', String(Math.min(i, MOST_STEPS)));
-              target.insertBefore(e, more);
+    const drawn = new Map<string, HTMLElement[]>();
+    const opened = new Set<Match>(); // groups whose "Show more" was pressed
+    let current: { answer: CitedAnswer; writing: boolean };
+    let streamed = false;
+
+    const moreButton = (which: Match) => {
+      const more = el('button', 'button secondary more');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        opened.add(which);
+        // The rest of the group rises in where the button was, so nothing already read moves (Razeen, 2026-12-28). The
+        // button had the keyboard's focus: hand it to the first new match, so Tab goes on from there.
+        const [first] = render();
+        if (!first) return;
+        first.tabIndex = -1;
+        first.focus({ preventScroll: true });
+      });
+      return more;
+    };
+    // Each part under a key that stays the same as the answer grows: the third direct match is always the third.
+    type Piece = { key: string; draw: () => HTMLElement[]; update?: (e: HTMLElement) => void };
+    const pieces = (): Piece[] => {
+      const list: Piece[] = [];
+      const count = { direct: 0, closest: 0 };
+      const last: string[] = [];
+      const add = (p: Part): void => {
+        switch (p.kind) {
+          case 'text':
+            return void list.push({ key: `${p.role} ${p.text}`, draw: () => [el('p', p.role, p.text), ...(p.asks ? [askButtons(p.asks)] : [])] });
+          case 'item':
+            return void list.push({ key: `${p.match} ${count[p.match]++}`, draw: () => match(p, refs) });
+          case 'list':
+            return void list.push({
+              key: p.heading,
+              draw: () => {
+                if (p.asks) return [el('p', 'group-name', p.heading), askButtons(p.asks)];
+                const ul = el('ul', 'missing');
+                for (const x of p.items) ul.appendChild(el('li', undefined, x));
+                return [el('p', 'group-name', p.heading), ul];
+              },
             });
-            // The button had the keyboard's focus: hand it to the first new match, so Tab goes on from there.
-            rest[0].tabIndex = -1;
-            rest[0].focus({ preventScroll: true });
-            more.remove();
-          });
-          return [more];
+          case 'follow-ups':
+            // They come once the answer is whole. Under a match that's already showing, they'd push down what is being
+            // read, so an answer shown as it was written has them all at its end.
+            if (streamed) return void last.push(...p.questions);
+            return void list.push({ key: `next ${p.questions.join()}`, draw: () => [followUpButtons(p.questions)] });
+          case 'more':
+            if (opened.has(p.match)) return p.rest.forEach(add);
+            return void list.push({
+              key: `more ${p.match}`,
+              draw: () => [moreButton(p.match)],
+              // Until there is a rest to show, the button only holds its place.
+              update: (e) => {
+                const label = p.count ? showMore(p.count) : 'Show more';
+                if (e.textContent !== label) e.textContent = label;
+                (e as HTMLButtonElement).disabled = p.count === 0;
+                e.setAttribute('aria-label', `${label}: ${GROUP_NAMES[p.match].toLowerCase()}`);
+              },
+            });
+        }
+      };
+      if (cut) list.push({ key: 'cut', draw: () => [el('p', 'note', CUT_ANSWER_NOTE)] });
+      parts(current.answer, current.writing).forEach(add);
+      if (last.length) list.push({ key: 'next', draw: () => [followUpButtons(last)] });
+      return list;
+    };
+    // Adds what's new, each a step after the one before, and returns it.
+    function render(): HTMLElement[] {
+      const wanted = pieces();
+      const keys = new Set(wanted.map((p) => p.key));
+      for (const [key, es] of drawn) {
+        if (keys.has(key)) continue;
+        for (const e of es) e.remove();
+        drawn.delete(key);
+      }
+      const added: HTMLElement[] = [];
+      let at = target.firstElementChild;
+      for (const p of wanted) {
+        if (!drawn.has(p.key)) drawn.set(p.key, p.draw());
+        const es = drawn.get(p.key)!;
+        p.update?.(es[0]);
+        for (const e of es) {
+          if (e === at) at = at.nextElementSibling;
+          else {
+            e.style.setProperty('--i', String(Math.min(added.length, MOST_STEPS)));
+            target.insertBefore(e, at);
+            added.push(e);
+          }
         }
       }
+      return added;
+    }
+    return {
+      show(answer: CitedAnswer, writing: boolean) {
+        streamed ||= writing;
+        current = { answer, writing };
+        render();
+      },
+      get streamed() {
+        return streamed;
+      },
     };
-    if (cut) target.appendChild(el('p', 'note', CUT_ANSWER_NOTE));
-    for (const p of parts(c)) for (const e of draw(p)) target.appendChild(e);
   }
 
   // How many shade cells fit in each faint line, as shares of the box's width, measured once it's on the page.
@@ -474,7 +544,7 @@ const firstName = content.profile.name.split(' ')[0];
     const bar = waiting.querySelector<HTMLElement>('.blocks')!;
     const cells = bar.firstElementChild!;
     const started = performance.now();
-    const times = answerMs(question);
+    const times = answerMs(question, answerPace);
     const lines = [...waiting.querySelectorAll<HTMLElement>('.sketch span')];
     const lengths = lineCells(waiting.querySelector<HTMLElement>('.sketch')!);
     const drawLines = (ms: number) => shadeLines(lengths, ms).forEach((t, i) => (lines[i].textContent = t));
@@ -507,6 +577,25 @@ const firstName = content.profile.name.split(' ')[0];
     let kind = 'error';
     let answer = ERROR_REPLY;
     let cited: CitedAnswer | undefined;
+    const view = citedView(body, cutNote);
+    // The question goes to the top, to read on from there, as the answer grows under it: until the visitor scrolls.
+    let follow = true;
+    const stopFollowing = () => (follow = false);
+    for (const e of ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const) turns.addEventListener(e, stopFollowing, { passive: true });
+    const showSoFar = (matches: CitedAnswer) => {
+      const was = answerEl.getBoundingClientRect();
+      const first = !view.streamed;
+      if (first) {
+        // The bar and its phrase go on under the matches, where the next one will come.
+        waiting.querySelector('.sketch')?.remove();
+        answerEl.appendChild(waiting);
+        answerEl.dataset.kind = 'writing';
+        body.classList.add('reveal');
+      }
+      view.show(matches, true);
+      if (first) grow(answerEl, was);
+      if (follow) scroll(answerEl.closest<HTMLElement>('.turn')!, 'start');
+    };
     try {
       const turnstileToken = await tokens.take();
       const pending = fetch(CHAT_PATH, {
@@ -515,14 +604,15 @@ const firstName = content.profile.name.split(' ')[0];
         body: JSON.stringify({ question, history, turnstileToken }),
       });
       tokens.next(); // ready the next token while this answer is written
-      // Claude's reply streams each lookup, then the answer (chat-stream.ts); every other reply is one JSON.
+      // Claude's reply streams each lookup, a posting's matches so far, then the answer (chat-stream.ts); every other reply is one JSON.
       const res = await pending;
-      type Reply = { step?: string; answer?: string; kind?: string; cited?: CitedAnswer };
+      type Reply = { step?: string; matches?: CitedAnswer; answer?: string; kind?: string; cited?: CitedAnswer };
       let data: Reply = {};
       if (res.body && res.headers.get('content-type')?.startsWith(STREAM_TYPE)) {
         await readEvents(res.body, (e) => {
           const r = e as Reply;
           if (typeof r.step === 'string') steps.push(r.step);
+          else if (r.matches) showSoFar(r.matches);
           else data = r;
         });
       } else data = (await res.json()) as Reply;
@@ -555,15 +645,21 @@ const firstName = content.profile.name.split(' ')[0];
       fold(waiting);
       await pause(FINISH.shrink);
     }
+    const began = view.streamed; // its first matches are already showing
     const was = answerEl.getBoundingClientRect();
     for (const e of waiting.querySelectorAll('.wait, .sketch')) e.remove();
-    if (cited) showCited(body, cited, cutNote);
+    if (cited) view.show(cited, false);
+    // It broke off after some matches were shown: they were checked, so they stay, and the reply says what happened.
+    else if (began && !replied) body.appendChild(el('p', 'ask-him', answer));
     else showPlain(body, answer);
     answerEl.dataset.kind = kind; // before measuring: the waiting box has its own width
-    grow(answerEl, was);
-    reveal(body);
+    if (!began) {
+      grow(answerEl, was);
+      reveal(body);
+    }
     if (replied) setTimeout(() => fold(waiting), calm.matches ? 0 : revealMs(body) + FINISH.hold);
-    scroll(answerEl.closest<HTMLElement>('.turn')!, 'start'); // read from the question, not the answer's end
+    for (const e of ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const) turns.removeEventListener(e, stopFollowing);
+    if (!began || follow) scroll(answerEl.closest<HTMLElement>('.turn')!, 'start'); // read from the question, not the answer's end
     if (replied) remember(question, answer);
     else if (!box.value) setQuestion(question); // to try again, unless something else was typed during the wait
     busy = false;
