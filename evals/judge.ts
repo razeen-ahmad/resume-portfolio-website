@@ -92,14 +92,15 @@ export function judgePrompt({ record, question, answer, rules }: JudgeInput): st
   ].join('\n\n');
 }
 
-/** One verdict per rule, in rule order. Throws (a judge error, not a failed answer) if any rule is missing or repeated. */
+/** Reject incomplete or unverifiable grades so the runner can retry the judge on the same answer. */
 export function matchVerdicts(input: JudgeInput, raw: z.infer<typeof JudgeOutput>['verdicts']): RuleVerdict[] {
   return input.rules.map((rule, i) => {
     const found = raw.filter((v) => v.rule === i + 1);
     if (found.length !== 1) throw new Error(`judge gave ${found.length} verdicts for rule ${i + 1}`);
     const v = found[0];
     const quotesFound = v.quotes.every((q) => quoteInAnswer(q, input.answer));
-    return { rule, pass: v.pass && quotesFound, judgePass: v.pass, quotes: v.quotes, quotesFound, reasoning: v.reasoning };
+    if (!quotesFound) throw new Error(`judge quoted text missing from the answer for rule ${i + 1}`);
+    return { rule, pass: v.pass, judgePass: v.pass, quotes: v.quotes, quotesFound, reasoning: v.reasoning };
   });
 }
 

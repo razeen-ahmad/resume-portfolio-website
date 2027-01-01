@@ -152,7 +152,6 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
   const [lo, hi] = wilson(passed, graded.length);
   const count = (s: Row['status']) => rows.filter((r) => r.status === s).length;
   const latencies = rows.map((r) => r.latencyMs);
-  const unverified = rows.flatMap((r) => r.verdicts).filter((v) => v.judgePass && !v.quotesFound).length;
   const caseIds = [...new Set(rows.map((r) => r.case).concat(errors.map((e) => e.case)))];
   const tools = new Map<string, number>();
   for (const r of rows) for (const t of r.toolCalls) tools.set(t.name, (tools.get(t.name) ?? 0) + 1);
@@ -173,7 +172,6 @@ export function summarize(rows: Row[], errors: RunError[], meta: RunMeta): strin
     '',
     `**Pass rate: ${passed}/${graded.length} answers (${graded.length ? pct(passed / graded.length) : 'n/a'}, 95% interval ${pct(lo)} to ${pct(hi)}).**`,
     `Not graded: ${count('truncated')} truncated, ${count('refused')} refused, ${count('judge_error')} judge errors, ${errors.length} failed calls (errors.jsonl).`,
-    `Judge said yes but its quote wasn't in the answer: ${unverified} times (counted as fails; worth a look).`,
     '',
     `Cost${meta.backend === 'subscription' && !site ? ' at API prices (charged to the subscription, not billed)' : ''}: ${site
       ? `answers billed to the API, each one's cost in the preview's log (the reply doesn't say); judge ${usd(sum(rows.map(judgeCost)))} at API prices, charged to the subscription`

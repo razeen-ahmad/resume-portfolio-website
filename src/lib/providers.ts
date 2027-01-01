@@ -267,20 +267,45 @@ export const PROVIDERS = {
     // out of his agents (0 of 8, Claude 3 of 4). On postings, GPT-6.2 Sol takes "an item for each" at its word: about 53 items a posting, where Claude groups them into about 19
     // (20 postings, 2026-12-30). Not for Claude: the same rule made its answers slightly worse.
     instructions: [
+      'For technical leadership or influence, lead with the contested rules-platform decision. Quote how he ' +
+        'tested and scored the options to resolve the disagreement among senior engineers and, when relevant, ' +
+        'how he led the detailed design. In an answer organized by role, apply this to the leadership item only.',
+      '',
       'For a question (the "answer" layout):',
       '- When the site shows he did what it asks about, the item is direct and the lead says yes plainly. What the site ' +
         "doesn't say about how he did it doesn't make the item closest, and isn't an item unless the question asks for it. " +
         'A personal project is his own work: what the site says he shipped there, he designed and built.',
       '- When it asks what he has built or shipped, give each system its own item, including one that his other systems ' +
         'were built with.',
+      '- For an overview of personal projects, start with the résumé quote that describes the production chat ' +
+        'and MCP server together and what they do. Put implementation details after that overview.',
       '',
-      'For a pasted posting, these rules replace the ones above on what makes an item and how long a quote is:',
+      'For the "fit" layout, including a short question about a role, use these grouping and quoting rules:',
+      '- Lead with the direct match most specific to the role’s critical work, then show the strongest evidence ' +
+        'of the scale and responsibility required. Give a field or payment method priority only when central to ' +
+        'the work. A team’s stated responsibilities count even when prior industry experience is optional. ' +
+        'An older example can lead.',
+      '- In core_work, use both quotes for distinct systems when possible. For software roles, pair a system he ' +
+        'built that people use with a tool he built to create such systems, quoting a measured result for each. ' +
+        'Save a project that uniquely proves a specific skill for that skill instead of repeating it here. ' +
+        'Readers only see a note and links for closest matches.',
+      '- For broad AI engineering or LLM application work, lead core_work with the on-call investigator and the ' +
+        'agent builder when both directly match. Quote the investigator’s résumé line from the start through ' +
+        'both results and what he built, even if it also appears under a related skill. Include the builder’s impact too.',
+      '- For product engineering roles that ask about strategy, lead with a product decision. Use both core_work ' +
+        'quotes for that decision. For the résumé matcher, first quote the idea he cut and the test result that ' +
+        'explains why, then quote what he shipped instead. Keep enough context even if a quote needs more words.',
+      '- When a posting explicitly mentions a background in a field, even if optional, cite a relevant degree as ' +
+        'a separate closest item alongside the work evidence. A job title alone does not ask for education.',
       '- Look up everything the posting asks for, as above. Then group it into about 20 items for a full posting, fewer for ' +
         'a short one. Asks that the same work answers are one item (designing, building, testing and deploying services), ' +
         'and so is an ask the posting repeats in other words. Keep asks apart when his record answers them differently: ' +
         'when he has done one and the site only shows related work for the other, they are two items, so a gap never ' +
         'hides inside a match. Several smaller asks with the same gap are one item that names them.',
-      '- The quote itself must show what was asked. If a reader would have to infer it, the item is closest.',
+      '- Match the method and scope the quote shows. Coded trading strategies using historical data and momentum ' +
+        'indicators directly show data-driven and systematic strategy development. Judge live execution separately. ' +
+        'Tuning service capacity (connection limits, load shedding or health checks) alone is closest for networking ' +
+        'fundamentals in systems programming. If a reader would have to infer the skill, the item is closest.',
       '- Quote only the part that shows it, usually 8 to 20 words, still copied word for word. Keep the words that say who ' +
         'did it (such as "co-built" or "the team") and its result.',
     ].join('\n'),

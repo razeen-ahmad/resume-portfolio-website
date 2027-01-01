@@ -233,7 +233,7 @@ async function runOne(c: EvalCase, rep: number) {
     try {
       const input = { record, question: c.question, answer: a.text, rules };
       const o = { model: judgeModel, effort, timeoutMs: TIMEOUT_MS };
-      // One retry: a judge that skips or repeats a rule usually gets it right the second time.
+      // Retry the grade once on the same answer, including for misquotes. A second error leaves pass null.
       const j = await backend.judge(input, o).catch((e) => {
         if (e instanceof UsageLimitError) throw e;
         console.warn(`${c.id} #${rep}: judge failed (${String(e).slice(0, 120)}), retrying`);

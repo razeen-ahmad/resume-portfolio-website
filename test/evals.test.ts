@@ -104,12 +104,18 @@ describe('judge', () => {
     expect(quoteInAnswer('two agent\u200b systems', answer)).toBe(true); // invisible characters are ignored
   });
   const input = { record: '', question: 'q', answer, rules: ['rule one', 'rule two'] };
-  it('fail a rule when the judge says yes but its quote is made up', () => {
-    const v = matchVerdicts(input, [
+  it.each([true, false])('reject a misquoted grade even when the judge says pass=%s', (pass) => {
+    expect(() => matchVerdicts(input, [
       { rule: 1, quotes: ['two agent systems'], reasoning: '', pass: true },
-      { rule: 2, quotes: ['he used LangChain'], reasoning: '', pass: true },
+      { rule: 2, quotes: ['he used LangChain'], reasoning: '', pass },
+    ])).toThrow(/judge quoted text missing .*rule 2/);
+  });
+  it('keep a verified negative verdict as a failed rule', () => {
+    const v = matchVerdicts(input, [
+      { rule: 1, quotes: ['two agent systems'], reasoning: '', pass: false },
+      { rule: 2, quotes: [], reasoning: '', pass: true },
     ]);
-    expect(v.map((x) => [x.pass, x.quotesFound])).toEqual([[true, true], [false, false]]);
+    expect(v.map((x) => x.pass)).toEqual([false, true]);
   });
   it('treat a missing or doubled verdict as a judge error', () => {
     expect(() => matchVerdicts(input, [{ rule: 1, quotes: [], reasoning: '', pass: true }])).toThrow(/rule 2/);
@@ -198,12 +204,13 @@ describe('report', () => {
       stopReason: 'end_turn', toolCalls: [{ name: 'get_resume', input: {}, isError: false }], latencyMs: 4000,
       usage: { input_tokens: 10, output_tokens: 10 }, costUsd: 0.01,
       checks: [{ rule: 'numbers', kind: 'numbers', pass: true }],
-      verdicts: [{ rule: 'Says the record does not mention RAG.', pass: false, judgePass: true, quotes: ['x'], quotesFound: false, reasoning: '' }],
+      verdicts: [{ rule: 'Says the record does not mention RAG.', pass: false, judgePass: false, quotes: ['a'], quotesFound: true, reasoning: '' }],
       judge: { model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1 }, costUsd: 0.001, latencyMs: 1 },
     };
-    const md = summarize([row], [], { run: 'r', date: '', backend: 'api', commit: 'c', contentHash: 'h', model: 'm', judgeModel: 'j', effort: 'medium', reps: 1, mcpUrl: '', nullAnswer: false });
-    expect(md).toContain('Pass rate: 0/1');
-    expect(md).toContain("quote wasn't in the answer: 1 times");
+    const ungraded: Row = { ...row, status: 'judge_error', pass: null, verdicts: [], judge: { error: 'unverifiable quote' } };
+    const report = summarize([row, ungraded], [], { run: 'r', date: '', backend: 'api', commit: 'c', contentHash: 'h', model: 'm', judgeModel: 'j', effort: 'medium', reps: 2, mcpUrl: '', nullAnswer: false });
+    expect(report).toContain('Pass rate: 0/1');
+    expect(report).toContain('1 judge errors');
   });
 });
 
